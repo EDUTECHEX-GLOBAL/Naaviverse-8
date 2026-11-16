@@ -1048,7 +1048,7 @@ const DraftPathView = () => {
               {pathData?.status === "waitingforapproval" ? (
                 <span className="draft-badge" style={{ background: "#0284c7" }}>PENDING APPROVAL</span>
               ) : pathData?.status === "changesrequested" ? (
-                <span className="draft-badge" style={{ background: "#e11d48" }}>CHANGES REQUESTED</span>
+                <span className="draft-badge changes-requested-badge" style={{ background: "#e11d48" }}>CHANGES REQUESTED</span>
               ) : pathData?.status === "rejected" ? (
                 <span className="draft-badge" style={{ background: "#dc2626" }}>REJECTED</span>
               ) : pathData?.status === "active" ? (
@@ -1076,23 +1076,36 @@ const DraftPathView = () => {
     if (!latestCR) return null;
 
     return (
-      <div onClick={openReviewPanel} style={{
-        background: '#fff1f2',
-        border: '1px solid #fecaca',
-        borderRadius: '10px',
-        padding: '12px 16px',
-        marginBottom: '16px',
-        cursor: 'pointer',
-      }}>
+      <div
+        className="changes-requested-banner"
+        onClick={openReviewPanel}
+        style={{
+          background: '#fff1f2',
+          border: '1px solid #fecaca',
+          borderRadius: '10px',
+          padding: '12px 16px',
+          marginBottom: '16px',
+          cursor: 'pointer',
+        }}
+      >
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <span style={{
-            width: 7, height: 7, borderRadius: '50%',
-            background: '#ef4444', display: 'inline-block',
-          }} />
-          <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#be123c' }}>
+          <span
+            className="cr-banner-dot"
+            style={{
+              width: 7, height: 7, borderRadius: '50%',
+              background: '#ef4444', display: 'inline-block',
+            }}
+          />
+          <span
+            className="cr-banner-title"
+            style={{ fontSize: '0.82rem', fontWeight: 700, color: '#be123c' }}
+          >
             Changes Requested
           </span>
-          <span style={{ fontSize: '0.75rem', color: '#be123c', marginLeft: 'auto' }}>
+          <span
+            className="cr-banner-cta"
+            style={{ fontSize: '0.75rem', color: '#be123c', marginLeft: 'auto' }}
+          >
             View Feedback →
           </span>
         </div>
@@ -1104,7 +1117,7 @@ const DraftPathView = () => {
               <button className="btn-outline" onClick={() => setViewAllOpen(true)}>View All Steps</button>
 
               {pathData?.changeRequests?.length > 0 && (
-                <button className="btn-outline" onClick={openReviewPanel}>
+                <button className="btn-outline cr-feedback-btn" onClick={openReviewPanel}>
                   <SvgMessageCircle size={14} /> View Admin Feedback (
                   {(pathData.changeRequests.filter(cr => cr.status === "pending")).length} pending
                   )

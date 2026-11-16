@@ -127,17 +127,21 @@ exports.getApprovalByEmail = async (req, res) => {
       if (normalisedRole === "User") {
         const user = await User.findOne({ email: emailRegex });
         if (user && user.OTPverified && !user.isBlocked) {
+          const isUserApproved = user.status === "active";
           approval = await Approval.findOneAndUpdate(
             { email: emailRegex, role: "User" },
             {
-              $set: {
-                status: "approved",
+              $setOnInsert: {
+                status: isUserApproved ? "approved" : "pending",
                 role: "User",
                 email: user.email,
                 firstName: user.name || user.username || cleanEmail.split("@")[0],
                 businessName: user.username || cleanEmail.split("@")[0],
                 type: user.userType || "student",
                 country: user.country || "India",
+                date: new Date().toLocaleDateString("en-US", {
+                  weekday: "short", month: "short", day: "numeric", year: "numeric",
+                }),
               }
             },
             { upsert: true, new: true }
@@ -145,18 +149,22 @@ exports.getApprovalByEmail = async (req, res) => {
         }
       } else if (normalisedRole === "Partner") {
         const partner = await Partner.findOne({ email: emailRegex });
-        if (partner && partner.OTPverified && !partner.isBlocked && (partner.accountStatus === "active" || partner.status === true || partner.creationSource === "admin_created")) {
+        if (partner && partner.OTPverified && !partner.isBlocked) {
+          const isPartnerApproved = partner.creationSource === "admin_created" || (partner.accountStatus === "active" && partner.status === true);
           approval = await Approval.findOneAndUpdate(
             { email: emailRegex, role: "Partner" },
             {
-              $set: {
-                status: "approved",
+              $setOnInsert: {
+                status: isPartnerApproved ? "approved" : "pending",
                 role: "Partner",
                 email: partner.email,
                 firstName: partner.firstName || partner.username || cleanEmail.split("@")[0],
                 businessName: partner.businessName || partner.username || cleanEmail.split("@")[0],
-                type: partner.partnerType || "Mentor",
+                type: partner.partnerType || "Distributor",
                 country: partner.country || "India",
+                date: new Date().toLocaleDateString("en-US", {
+                  weekday: "short", month: "short", day: "numeric", year: "numeric",
+                }),
               }
             },
             { upsert: true, new: true }

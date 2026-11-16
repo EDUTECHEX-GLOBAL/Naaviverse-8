@@ -1,6 +1,8 @@
 const stepModel = require('../models/StepsModel');
 const serviceModel = require('../models/ServicesModel');
 const pathModel = require('../models/PathModel');
+const partnerModel = require('../models/PartnerModel');
+const approvalModel = require('../models/ApprovalModel');
 const axios = require('axios');
 const mongoose = require('mongoose');
 
@@ -38,6 +40,24 @@ const addStep = async (req, res) => {
     const existingPath = await pathModel.findById(pathId);
     if (!existingPath) {
       return res.json({ status: false, message: "Invalid path_id" });
+    }
+
+    // Verify partner is approved before allowing step creation
+    const partnerEmail = req.body.email || existingPath.email;
+    if (partnerEmail) {
+      const partnerDoc = await partnerModel.findOne({ email: partnerEmail }).lean();
+      const isInternal = partnerDoc?.creationSource === "admin_created" || String(partnerDoc?.partnerType).toLowerCase() === "internal";
+      if (!isInternal) {
+        const approvalDoc = await approvalModel.findOne({ email: partnerEmail, role: "Partner" }).lean();
+        const isApproved = approvalDoc?.status === "approved" || partnerDoc?.accountStatus === "active";
+        if (!isApproved) {
+          return res.status(403).json({
+            status: false,
+            code: "ACCOUNT_PENDING_APPROVAL",
+            message: "Your account is pending Super Admin approval. You cannot create steps until approved.",
+          });
+        }
+      }
     }
 
     const createStep = {

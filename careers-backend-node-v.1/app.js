@@ -157,6 +157,7 @@ app.use("/api/partner", partnerRouter);
 app.use("/api/admin", adminRouter);
 app.use("/api/personality", personalityRouter);
 app.use("/api/approvals", approvalRouter);
+app.use("/api/approval", approvalRouter);
 app.use("/api/dashboard", dashboardRouter);
 app.use("/api/admin/notifications", dashboardRouter);
 app.use("/api/activity",  activityRouter);

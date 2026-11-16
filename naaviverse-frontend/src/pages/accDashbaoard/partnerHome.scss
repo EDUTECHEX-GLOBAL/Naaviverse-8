@@ -2129,7 +2129,7 @@ table {
 
   @media (min-width: 768px) {
     flex-direction: row;
-    min-height: 500px;
+    min-height: 0;
   }
 }
 
@@ -2219,7 +2219,6 @@ table {
 .ph-notif-list-full {
   flex: 1;
   overflow-y: auto;
-  max-height: 500px;
 }
 
 .ph-notif-empty {

@@ -3421,10 +3421,12 @@ body {
 }
 
 /* ═════════════════════════════════════════════════════════════════════════
-   TABLET / IPAD VIEW (<= 1024px) - Non-wrapping badge and wrapping title
+   TABLET / IPAD PRO 10 VIEW (<= 1024px) - Non-wrapping badge and wrapping title
    Desktop (> 1024px) is left completely untouched.
+   Mobile (<= 768px) is handled in the dedicated section below.
    ═════════════════════════════════════════════════════════════════════════ */
-@media (max-width: 1024px) {
+@media (max-width: 1024px),
+       (min-width: 1025px) and (max-width: 1180px) and (max-height: 840px) {
   .path-title-section {
     display: flex !important;
     flex-wrap: wrap !important;
@@ -3432,6 +3434,11 @@ body {
     gap: 8px 12px !important;
 
     .draft-badge {
+      font-size: 0.62rem !important;
+      font-weight: 700 !important;
+      padding: 2.5px 8.5px !important;
+      line-height: 1.2 !important;
+      letter-spacing: 0.25px !important;
       white-space: nowrap !important;
       flex-shrink: 0 !important;
       display: inline-flex !important;
@@ -3440,11 +3447,23 @@ body {
       border-radius: 999px !important;
       width: fit-content !important;
       max-width: fit-content !important;
+      height: auto !important;
       box-sizing: border-box !important;
+
+      &.changes-requested-badge {
+        font-size: 0.61rem !important;
+        padding: 2px 8px !important;
+        letter-spacing: 0.2px !important;
+      }
     }
   }
 
   .draft-badge {
+    font-size: 0.62rem !important;
+    font-weight: 700 !important;
+    padding: 2.5px 8.5px !important;
+    line-height: 1.2 !important;
+    letter-spacing: 0.25px !important;
     white-space: nowrap !important;
     flex-shrink: 0 !important;
     display: inline-flex !important;
@@ -3453,7 +3472,40 @@ body {
     border-radius: 999px !important;
     width: fit-content !important;
     max-width: fit-content !important;
+    height: auto !important;
     box-sizing: border-box !important;
+
+    &.changes-requested-badge {
+      font-size: 0.61rem !important;
+      padding: 2px 8px !important;
+      letter-spacing: 0.2px !important;
+    }
+  }
+
+  /* Compact Changes Requested Banner for iPad Pro 10 / Tablet */
+  .changes-requested-banner {
+    padding: 8px 12px !important;
+    margin-bottom: 12px !important;
+    border-radius: 8px !important;
+    box-sizing: border-box !important;
+
+    .cr-banner-dot {
+      width: 6px !important;
+      height: 6px !important;
+    }
+
+    .cr-banner-title {
+      font-size: 0.74rem !important;
+    }
+
+    .cr-banner-cta {
+      font-size: 0.68rem !important;
+    }
+  }
+
+  .cr-feedback-btn {
+    font-size: 0.78rem !important;
+    padding: 6px 14px !important;
   }
 }
 

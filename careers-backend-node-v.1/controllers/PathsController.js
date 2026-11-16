@@ -34,6 +34,25 @@ const addPath = async (req, res) => {
       return res.status(400).json({ status: false, message: "Partner email is required" });
     }
 
+    // Verify partner is approved before allowing path creation
+    const Partner = require('../models/PartnerModel');
+    const Approval = require('../models/ApprovalModel');
+    const partnerEmailRegex = new RegExp(`^${String(body.email).trim().replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&')}$`, 'i');
+    const partnerDoc = await Partner.findOne({ email: partnerEmailRegex });
+    const approvalDoc = await Approval.findOne({ email: partnerEmailRegex, role: "Partner" });
+
+    const isPartnerApproved = partnerDoc?.creationSource === "admin_created" ||
+      approvalDoc?.status === "approved" ||
+      (partnerDoc?.accountStatus === "active" && partnerDoc?.status === true);
+
+    if (!isPartnerApproved) {
+      return res.status(403).json({
+        status: false,
+        code: "ACCOUNT_PENDING_APPROVAL",
+        message: "Your partner account is pending Super Admin approval. You cannot create paths until your account is approved."
+      });
+    }
+
     if (!body.nameOfPath || !String(body.nameOfPath).trim()) {
       return res.status(400).json({ status: false, message: "Path name is required" });
     }
@@ -256,6 +275,25 @@ const submitForApproval = async (req, res) => {
     const path = await pathModel.findById(pathId);
     if (!path) return res.status(404).json({ status: false, message: "Path not found" });
 
+    // Verify partner is approved before submitting path
+    const Partner = require('../models/PartnerModel');
+    const Approval = require('../models/ApprovalModel');
+    const partnerEmailRegex = new RegExp(`^${String(path.email).trim().replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&')}$`, 'i');
+    const partnerDoc = await Partner.findOne({ email: partnerEmailRegex });
+    const approvalDoc = await Approval.findOne({ email: partnerEmailRegex, role: "Partner" });
+
+    const isPartnerApproved = partnerDoc?.creationSource === "admin_created" ||
+      approvalDoc?.status === "approved" ||
+      (partnerDoc?.accountStatus === "active" && partnerDoc?.status === true);
+
+    if (!isPartnerApproved) {
+      return res.status(403).json({
+        status: false,
+        code: "ACCOUNT_PENDING_APPROVAL",
+        message: "Your partner account is pending Super Admin approval. Paths cannot be submitted or published until your partner account is approved."
+      });
+    }
+
     if (!path.the_ids || path.the_ids.length === 0) {
       return res.status(400).json({ status: false, message: "Cannot submit empty path. Add at least one step." });
     }
@@ -462,7 +500,27 @@ const uploadBulkPaths = async (req, res) => {
     if (!email) return res.status(400).json({ status: false, message: "Email is required" });
     if (!Array.isArray(records) || records.length === 0) return res.status(400).json({ status: false, message: "Records array is required" });
 
-    const formatted = records.map(r => ({ ...r, email, status: "active" }));
+    // Verify partner is approved before allowing bulk path upload
+    const Partner = require('../models/PartnerModel');
+    const Approval = require('../models/ApprovalModel');
+    const partnerEmailRegex = new RegExp(`^${String(email).trim().replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&')}$`, 'i');
+    const partnerDoc = await Partner.findOne({ email: partnerEmailRegex });
+    const approvalDoc = await Approval.findOne({ email: partnerEmailRegex, role: "Partner" });
+
+    const isPartnerApproved = partnerDoc?.creationSource === "admin_created" ||
+      approvalDoc?.status === "approved" ||
+      (partnerDoc?.accountStatus === "active" && partnerDoc?.status === true);
+
+    if (!isPartnerApproved) {
+      return res.status(403).json({
+        status: false,
+        code: "ACCOUNT_PENDING_APPROVAL",
+        message: "Your partner account is pending Super Admin approval. You cannot upload paths until your account is approved."
+      });
+    }
+
+    const defaultStatus = partnerDoc?.creationSource === "admin_created" ? "active" : "draft";
+    const formatted = records.map(r => ({ ...r, email, status: defaultStatus }));
     const inserted = await pathModel.insertMany(formatted);
 
     // [OK] Log bulk upload
@@ -680,6 +738,9 @@ const getPath = async (req, res) => {
 
     if (req.query.status) {
       if (req.query.status !== "all") filter.status = req.query.status;
+    } else if (!req.query.email) {
+      // Public / user browsing: show only approved active paths
+      filter.status = "active";
     } else {
       filter.status = { $ne: "delete" };
     }

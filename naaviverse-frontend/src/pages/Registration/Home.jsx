@@ -567,7 +567,7 @@ const NewHomePage = () => {
       {/* ── LEFT HERO PANEL (Logo above image in both desktop and mobile) ── */}
       <div className='regleftside'>
         <div className="auth-hero-header">
-          <img src={logo} alt="SkillNaav" className="auth-hero-logo" onClick={() => navigate("/")} />
+          <img src={logo} alt="Naaviverse" className="auth-hero-logo" onClick={() => navigate("/")} />
         </div>
         <div className="hero-visual-area">
           <img src={signupHero} alt="Join Naaviverse" className="hero-bg" />

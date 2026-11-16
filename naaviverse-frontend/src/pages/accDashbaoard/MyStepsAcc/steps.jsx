@@ -582,6 +582,7 @@ const LayerSection = ({ layerKey, data, onChange, onAddMarketplace, onEditMarket
 
 const MarketplaceModal = ({ layerKey, onAdd, onClose, editItem, onSaveEdit }) => {
   const [selectedRole, setSelectedRole] = useState(editItem?.role || editItem?.category || "");
+  const [loading, setLoading] = useState(false);
   const [form, setForm] = useState(
     editItem
       ? {
@@ -600,8 +601,9 @@ const MarketplaceModal = ({ layerKey, onAdd, onClose, editItem, onSaveEdit }) =>
 
   const set = (field, value) => setForm((f) => ({ ...f, [field]: value }));
 
-  const handleAdd = () => {
-    if (!form.name || !selectedRole) return;
+  const handleAdd = async () => {
+    if (!form.name || !selectedRole || loading) return;
+    setLoading(true);
     const itemData = {
       role: selectedRole,
       category: selectedRole,
@@ -616,10 +618,15 @@ const MarketplaceModal = ({ layerKey, onAdd, onClose, editItem, onSaveEdit }) =>
       discount: form.discount,
       features: form.features,
     };
-    if (editItem && onSaveEdit) {
-      onSaveEdit(itemData);
-    } else {
-      onAdd(itemData);
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      if (editItem && onSaveEdit) {
+        await onSaveEdit(itemData);
+      } else if (onAdd) {
+        await onAdd(itemData);
+      }
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -631,8 +638,9 @@ const MarketplaceModal = ({ layerKey, onAdd, onClose, editItem, onSaveEdit }) =>
         alignItems: "center",
         justifyContent: "center",
       }}
-      onClick={onClose}
+      onClick={loading ? undefined : onClose}
     >
+      <style>{`@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
       <div
         style={{
           ...styles.modalContent,
@@ -716,14 +724,48 @@ const MarketplaceModal = ({ layerKey, onAdd, onClose, editItem, onSaveEdit }) =>
         </div>
 
         <div style={styles.modalFooter} className="modal-footer">
-          <button style={styles.cancelBtn} className="btn-outline modal-cancel-btn" onClick={onClose}>Cancel</button>
           <button
-            style={{ ...styles.saveBtn, opacity: (!form.name || !selectedRole) ? 0.5 : 1 }}
+            style={{ ...styles.cancelBtn, opacity: loading ? 0.6 : 1, cursor: loading ? "not-allowed" : "pointer" }}
+            className="btn-outline modal-cancel-btn"
+            onClick={onClose}
+            disabled={loading}
+          >
+            Cancel
+          </button>
+          <button
+            style={{
+              ...styles.saveBtn,
+              opacity: (!form.name || !selectedRole || loading) ? 0.7 : 1,
+              cursor: (!form.name || !selectedRole || loading) ? "not-allowed" : "pointer",
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: "6px",
+            }}
             className="btn-primary modal-save-btn"
-            disabled={!form.name || !selectedRole}
+            disabled={!form.name || !selectedRole || loading}
             onClick={handleAdd}
           >
-            {editItem ? "Update Item" : "Add to Step"}
+            {loading ? (
+              <>
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  style={{
+                    animation: "spin 0.8s linear infinite",
+                    flexShrink: 0,
+                  }}
+                >
+                  <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" strokeOpacity="0.25" />
+                  <path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" opacity="0.9" />
+                </svg>
+                {editItem ? "Updating..." : "Adding..."}
+              </>
+            ) : (
+              editItem ? "Update Item" : "Add to Step"
+            )}
           </button>
         </div>
       </div>

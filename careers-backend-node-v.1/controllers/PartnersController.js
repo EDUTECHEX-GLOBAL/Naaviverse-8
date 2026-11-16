@@ -156,16 +156,9 @@ const login = async (req, res) => {
       });
     }
 
-    // Auto-heal partner status consistency on successful password verification
-    if (partner.accountStatus !== "active" || partner.isBlocked || !partner.status) {
-      partner.accountStatus = "active";
-      partner.isBlocked = false;
-      partner.status = true;
-      partner.OTPverified = true;
-      await partner.save();
-    }
+    const isInternal = partner.creationSource === "admin_created" || String(partner.partnerType).toLowerCase() === "internal";
 
-    // ── Check Approval status for this partner ────────────────────────
+    // ── Check Approval status for this partner without auto-approving ────────
     const existingApproval = await Approval.findOne({
       email: { $regex: new RegExp(`^${cleanEmail.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&')}$`, 'i') },
       role: "Partner",
@@ -179,8 +172,42 @@ const login = async (req, res) => {
     let effectiveCountry = partner.country || (existingApproval && existingApproval.country) || "India";
     let effectivePosition = partner.yourPosition || (existingApproval && existingApproval.position) || "";
 
-    // Sync partner document if any fields were missing
+    let approvalStatus = "pending";
+    if (isInternal) {
+      approvalStatus = "approved";
+    } else if (existingApproval) {
+      approvalStatus = existingApproval.status || "pending";
+    } else if (partner.accountStatus === "active" && partner.status === true) {
+      approvalStatus = "approved";
+    } else {
+      approvalStatus = "pending";
+      // Create pending Approval record if missing so partner appears in Super Admin approvals
+      await Approval.create({
+        role: "Partner",
+        email: partner.email,
+        businessName: effectiveBusinessName,
+        type: effectivePartnerType,
+        firstName: effectiveFirstName,
+        lastName: effectiveLastName,
+        website: effectiveWebsite,
+        country: effectiveCountry,
+        position: effectivePosition,
+        status: "pending",
+        date: new Date().toLocaleDateString("en-US", {
+          weekday: "short", month: "short", day: "numeric", year: "numeric",
+        }),
+      }).catch(() => {});
+    }
+
+    // Sync partner document status with approvalStatus
     let needPartnerSave = false;
+    if (approvalStatus === "approved") {
+      if (partner.accountStatus !== "active") { partner.accountStatus = "active"; needPartnerSave = true; }
+      if (!partner.status) { partner.status = true; needPartnerSave = true; }
+    } else {
+      if (partner.accountStatus === "active") { partner.accountStatus = "pending"; needPartnerSave = true; }
+      if (partner.status) { partner.status = false; needPartnerSave = true; }
+    }
     if (!partner.businessName && effectiveBusinessName) { partner.businessName = effectiveBusinessName; needPartnerSave = true; }
     if (!partner.firstName && effectiveFirstName) { partner.firstName = effectiveFirstName; needPartnerSave = true; }
     if (!partner.lastName && effectiveLastName) { partner.lastName = effectiveLastName; needPartnerSave = true; }
@@ -192,28 +219,7 @@ const login = async (req, res) => {
       await partner.save();
     }
 
-    // Ensure Approval record is synced to approved as well
-    await Approval.findOneAndUpdate(
-      { email: { $regex: new RegExp("^" + cleanEmail + "$", "i") }, role: "Partner" },
-      {
-        $set: {
-          status: "approved",
-          role: "Partner",
-          email: partner.email,
-          businessName: effectiveBusinessName,
-          type: effectivePartnerType,
-          firstName: effectiveFirstName,
-          lastName: effectiveLastName,
-          website: effectiveWebsite,
-          country: effectiveCountry,
-        }
-      },
-      { upsert: true, new: true }
-    ).catch(() => {});
-
-    const isInternal = partner.creationSource === "admin_created";
-    const profileCreated = true;
-    const approvalStatus = existingApproval ? existingApproval.status : "approved";
+    const profileCreated = Boolean(effectiveBusinessName && effectiveWebsite && (partner.street || partner.city || effectiveFirstName));
 
     const token = jwt.sign({ id: partner._id }, process.env.JWT_SECRET_KEY, { expiresIn: "1d" });
 
@@ -255,10 +261,10 @@ const login = async (req, res) => {
         partnerType:        effectivePartnerType,
         creationSource:     partner.creationSource || (isInternal ? "admin_created" : "self_registered"),
         mustChangePassword: partner.mustChangePassword === true || partner.mustChangePassword === "true",
-        accountStatus:      partner.isBlocked ? "inactive" : (partner.accountStatus || "active"),
+        accountStatus:      partner.isBlocked ? "inactive" : (approvalStatus === "approved" ? "active" : "pending"),
         profileCreated,
         approvalStatus,
-        status:             approvalStatus,
+        status:             approvalStatus === "approved",
       },
     });
   } catch (error) {
@@ -432,7 +438,7 @@ const verifyOtp = async (req, res) => {
         password: passwordToUse,
         partnerType: partnerTypeToUse,
         OTPverified: true,
-        status: true,
+        status: false,
         accountStatus: "pending",
         creationSource: "self_registered",
         createdBy: "self_registered",
@@ -451,6 +457,26 @@ const verifyOtp = async (req, res) => {
       newPartner.partnerId = partnerId;
       await newPartner.save();
 
+      // CREATE APPROVAL RECORD IN SUPER ADMIN APPROVALS
+      await Approval.findOneAndUpdate(
+        { email: emailRegex, role: "Partner" },
+        {
+          $setOnInsert: {
+            role: "Partner",
+            email: cleanEmail,
+            firstName: usernameToUse,
+            businessName: usernameToUse,
+            type: partnerTypeToUse,
+            country: "India",
+            status: "pending",
+            date: new Date().toLocaleDateString("en-US", {
+              weekday: "short", month: "short", day: "numeric", year: "numeric",
+            }),
+          }
+        },
+        { upsert: true, new: true }
+      ).catch(() => {});
+
       deletePendingRegistration(cleanEmail);
 
       const token = jwt.sign({ id: newPartner._id }, process.env.JWT_SECRET_KEY, { expiresIn: "1d" });
@@ -465,6 +491,9 @@ const verifyOtp = async (req, res) => {
           username: newPartner.username,
           email: newPartner.email,
           partnerType: newPartner.partnerType,
+          status: false,
+          accountStatus: "pending",
+          approvalStatus: "pending",
         },
       });
     }
@@ -719,7 +748,17 @@ const getPartnerByEmail = async (req, res) => {
       role: "Partner",
     });
 
-    const approvalStatus = approval ? approval.status : (partner.status ? "approved" : "pending");
+    const isInternal = partner.creationSource === "admin_created" || String(partner.partnerType).toLowerCase() === "internal";
+    let approvalStatus = "pending";
+    if (isInternal) {
+      approvalStatus = "approved";
+    } else if (approval) {
+      approvalStatus = approval.status || "pending";
+    } else if (partner.accountStatus === "active" && partner.status === true) {
+      approvalStatus = "approved";
+    } else {
+      approvalStatus = "pending";
+    }
 
     // Sync fields from Approval if partner fields are empty
     if (approval) {
@@ -742,7 +781,7 @@ const getPartnerByEmail = async (req, res) => {
     partnerObj.type = partnerObj.type || partnerObj.partnerType || "Distributor";
     partnerObj.approvalStatus = approvalStatus;
 
-    const isApproved = approvalStatus === "approved" || partner.status === true || partner.accountStatus === "active";
+    const isApproved = approvalStatus === "approved";
 
     // Auto-sync back to MongoDB Partner document if approved so fields are permanently populated
     if (isApproved) {
@@ -919,7 +958,7 @@ const createInternalPartner = async (req, res) => {
       desc: `Super Admin created internal partner: ${partnerName} (${cleanEmail})`,
     }).catch(() => {});
 
-    // Send Welcome Email with Login Credentials (with SkillNaav Logo Header)
+    // Send Welcome Email with Login Credentials (with Naaviverse Logo Header)
     const mailBody = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -936,7 +975,7 @@ const createInternalPartner = async (req, res) => {
           <!-- LIGHT HEADER WITH LOGO -->
           <tr>
             <td style="background-color: #ffffff; padding: 24px 24px 16px; text-align: center; border-bottom: 1px solid #EBE5D8;">
-              <img src="cid:naavi_logo" alt="SkillNaav" style="max-height: 44px; width: auto; max-width: 210px; display: block; margin: 0 auto 6px auto;" />
+              <img src="cid:naavi_logo" alt="Naaviverse" style="max-height: 44px; width: auto; max-width: 210px; display: block; margin: 0 auto 6px auto;" />
               <div style="color: #64748B; font-size: 10px; font-weight: 700; letter-spacing: 2.5px; text-transform: uppercase;">
                 PARTNER NETWORK
               </div>
@@ -1296,7 +1335,7 @@ const resetInternalPartnerPassword = async (req, res) => {
       { $set: { status: "approved" } }
     ).catch(err => console.log("Approval sync notice:", err.message));
 
-    // Send Password Reset Email with SkillNaav Logo Header
+    // Send Password Reset Email with Naaviverse Logo Header
     const resetMailBody = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -1313,7 +1352,7 @@ const resetInternalPartnerPassword = async (req, res) => {
           <!-- LIGHT HEADER WITH LOGO -->
           <tr>
             <td style="background-color: #ffffff; padding: 24px 24px 16px; text-align: center; border-bottom: 1px solid #EBE5D8;">
-              <img src="cid:naavi_logo" alt="SkillNaav" style="max-height: 44px; width: auto; max-width: 210px; display: block; margin: 0 auto 6px auto;" />
+              <img src="cid:naavi_logo" alt="Naaviverse" style="max-height: 44px; width: auto; max-width: 210px; display: block; margin: 0 auto 6px auto;" />
               <div style="color: #64748B; font-size: 10px; font-weight: 700; letter-spacing: 2.5px; text-transform: uppercase;">
                 PARTNER NETWORK
               </div>

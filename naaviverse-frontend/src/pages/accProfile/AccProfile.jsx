@@ -27,6 +27,7 @@ import "react-toastify/dist/ReactToastify.css";
 import Skeleton from "react-loading-skeleton";
 import "react-loading-skeleton/dist/skeleton.css";
 import AccDashsidebar from "../../components/accDashsidebar/accDashsidebar";
+import { PendingApprovalScreen } from "../dashboard/dashboard";
 import { validatePersonName, validateBusinessName, validatePostalCode, validateWebsite } from "../../utils/emailValidator";
 import {
   GetFollowersPerAccount,
@@ -1565,6 +1566,28 @@ const AccProfile = () => {
 
 
   // ─── JSX ────────────────────────────────────────────────────────────────────
+
+  if (!isLoadingProfile && accStatus !== "approved") {
+    const partnerEmail = userDetails?.email || localStorage.getItem("loginEmail") || "";
+    return (
+      <PendingApprovalScreen
+        email={partnerEmail}
+        role="Partner"
+        status={accStatus || "pending"}
+        reason={rejectionReason}
+        onLogout={() => {
+          import('../../components/LogoutModal/LogoutManager').then(({ triggerLogout }) => {
+            triggerLogout(() => {
+              localStorage.removeItem("partner");
+              localStorage.removeItem("loginEmail");
+              localStorage.removeItem("token");
+              navigate("/login");
+            });
+          });
+        }}
+      />
+    );
+  }
 
   return (
     <div style={{ height: "100vh", overflow: "hidden", display: "flex", flexDirection: "column" }}>

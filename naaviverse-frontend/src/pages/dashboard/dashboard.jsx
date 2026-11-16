@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import "./dashboard.scss";
+import logo from "../../assets/images/logo/naavi_final_logo2.png";
 import Directory from "../Directory";
 import Dashsidebar from "../../components/dashsidebar/dashsidebar";
 import searchic from "../../static/images/dashboard/searchic.svg";
@@ -52,6 +53,218 @@ const URL_TO_SIDENAV = {
   "/dashboard/users/paths": "Paths",
   "/dashboard/users/notifications": "Notifications",
   "/dashboard/users": "Home",
+};
+
+export const PendingApprovalScreen = ({ email, role = "User", status = "pending", reason = "", onLogout }) => {
+  const isRejected = status === "rejected";
+
+  return (
+    <div style={{
+      minHeight: "100vh",
+      width: "100%",
+      display: "flex",
+      flexDirection: "column",
+      background: "linear-gradient(135deg, #f0f7fc 0%, #ffffff 50%, #f4f8fb 100%)",
+      fontFamily: "'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+      color: "#0f172a",
+      boxSizing: "border-box",
+    }}>
+      {/* Top Header */}
+      <header style={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        padding: "16px 32px",
+        borderBottom: "1px solid rgba(226, 232, 240, 0.8)",
+        background: "rgba(255, 255, 255, 0.85)",
+        backdropFilter: "blur(8px)",
+      }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+          <img src={logo} alt="Naavi" style={{ height: "32px", objectFit: "contain" }} />
+        </div>
+        <button
+          onClick={onLogout}
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: "6px",
+            padding: "8px 16px",
+            borderRadius: "8px",
+            border: "1px solid #cbd5e1",
+            background: "#ffffff",
+            color: "#475569",
+            fontSize: "13px",
+            fontWeight: "600",
+            cursor: "pointer",
+            transition: "all 0.2s ease",
+          }}
+          onMouseEnter={(e) => { e.currentTarget.style.background = "#f8fafc"; e.currentTarget.style.borderColor = "#94a3b8"; }}
+          onMouseLeave={(e) => { e.currentTarget.style.background = "#ffffff"; e.currentTarget.style.borderColor = "#cbd5e1"; }}
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
+          </svg>
+          Sign Out
+        </button>
+      </header>
+
+      {/* Main Centered Content */}
+      <main style={{
+        flex: 1,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        padding: "24px 16px",
+      }}>
+        <div style={{
+          maxWidth: "560px",
+          width: "100%",
+          background: "#ffffff",
+          borderRadius: "20px",
+          boxShadow: "0 10px 30px rgba(15, 31, 61, 0.08), 0 2px 8px rgba(15, 31, 61, 0.04)",
+          border: "1px solid #e2e8f0",
+          padding: "36px 32px",
+          textAlign: "center",
+          boxSizing: "border-box",
+        }}>
+          {/* Status Icon */}
+          <div style={{
+            width: "68px",
+            height: "68px",
+            borderRadius: "50%",
+            background: isRejected ? "#fef2f2" : "#fffbeb",
+            border: isRejected ? "2px solid #fecaca" : "2px solid #fde68a",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            margin: "0 auto 20px auto",
+            color: isRejected ? "#dc2626" : "#d97706",
+          }}>
+            {isRejected ? (
+              <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="10" />
+                <line x1="15" y1="9" x2="9" y2="15" />
+                <line x1="9" y1="9" x2="15" y2="15" />
+              </svg>
+            ) : (
+              <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="10" />
+                <polyline points="12 6 12 12 16 14" />
+              </svg>
+            )}
+          </div>
+
+          {/* Heading */}
+          <h1 style={{
+            fontSize: "22px",
+            fontWeight: "700",
+            color: isRejected ? "#991b1b" : "#0f172a",
+            margin: "0 0 8px 0",
+          }}>
+            {isRejected ? "Application Not Approved" : "Waiting for Super Admin Approval"}
+          </h1>
+
+          {/* Status Badge */}
+          <div style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: "6px",
+            padding: "4px 12px",
+            borderRadius: "20px",
+            background: isRejected ? "#fee2e2" : "#fef3c7",
+            color: isRejected ? "#b91c1c" : "#92400e",
+            fontSize: "12px",
+            fontWeight: "600",
+            marginBottom: "18px",
+          }}>
+            <span style={{
+              width: "7px",
+              height: "7px",
+              borderRadius: "50%",
+              background: isRejected ? "#dc2626" : "#f59e0b",
+              display: "inline-block",
+            }} />
+            {isRejected ? "Status: Rejected" : "Status: Pending Super Admin Approval"}
+          </div>
+
+          {/* Description */}
+          <p style={{
+            fontSize: "14px",
+            color: "#475569",
+            lineHeight: "1.6",
+            margin: "0 0 22px 0",
+          }}>
+            {isRejected
+              ? (reason ? `Your account application was not approved. Reason: ${reason}` : "Your account application could not be approved at this time. Please contact support for further assistance.")
+              : "Thank you for registering. Your account is currently under review by the Super Admin. Dashboards, features, and paths will become accessible once your account is verified and approved."}
+          </p>
+
+          {/* Detail card */}
+          <div style={{
+            background: "#f8fafc",
+            borderRadius: "12px",
+            border: "1px solid #e2e8f0",
+            padding: "16px",
+            textAlign: "left",
+            fontSize: "13px",
+            marginBottom: "24px",
+          }}>
+            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "8px" }}>
+              <span style={{ color: "#64748b" }}>Registered Email:</span>
+              <span style={{ fontWeight: "600", color: "#0f172a" }}>{email || "—"}</span>
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "8px" }}>
+              <span style={{ color: "#64748b" }}>Account Role:</span>
+              <span style={{ fontWeight: "600", color: "#0f172a" }}>{role}</span>
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between" }}>
+              <span style={{ color: "#64748b" }}>Review Timeline:</span>
+              <span style={{ fontWeight: "600", color: "#0f172a" }}>Typically 1–2 business days</span>
+            </div>
+          </div>
+
+          {/* Support Line */}
+          <div style={{
+            fontSize: "12.5px",
+            color: "#64748b",
+            marginBottom: "24px",
+          }}>
+            Need help or urgent verification?{" "}
+            <a
+              href="mailto:support@naavi.com"
+              style={{ color: "#2c7cb2", fontWeight: "600", textDecoration: "none" }}
+            >
+              support@naavi.com
+            </a>
+          </div>
+
+          {/* Action button */}
+          <button
+            onClick={onLogout}
+            style={{
+              width: "100%",
+              padding: "12px 20px",
+              borderRadius: "10px",
+              border: "none",
+              background: "linear-gradient(135deg, #2c7cb2 0%, #1a5a8a 100%)",
+              color: "#ffffff",
+              fontSize: "14px",
+              fontWeight: "600",
+              cursor: "pointer",
+              boxShadow: "0 4px 12px rgba(44, 124, 178, 0.25)",
+              transition: "all 0.2s ease",
+            }}
+            onMouseEnter={(e) => { e.currentTarget.style.opacity = "0.92"; }}
+            onMouseLeave={(e) => { e.currentTarget.style.opacity = "1"; }}
+          >
+            Sign Out
+          </button>
+        </div>
+      </main>
+    </div>
+  );
 };
 
 const Dashboard = () => {
@@ -122,6 +335,7 @@ const Dashboard = () => {
 
   // [check] Access control states
   const [approvalStatus, setApprovalStatus] = useState(getCachedApproval);
+  const [rejectionReason, setRejectionReason] = useState("");
   const [isProfileIncomplete, setIsProfileIncomplete] = useState(false); 
   const [checkingAccess, setCheckingAccess] = useState(() => getCachedApproval() !== "approved");
 
@@ -155,42 +369,30 @@ const Dashboard = () => {
       setIsProfileIncomplete(!isComplete);
 
       // Check live approval status with backend
-      let liveStatus = parsed?.approvalStatus || "approved";
+      let liveStatus = parsed?.approvalStatus || "pending";
+      let reason = "";
       try {
         const approvalRes = await axios.get(
-          `${BASE_URL}/api/approvals/status?email=${email}&role=User`
+          `${BASE_URL}/api/approvals/status?email=${encodeURIComponent(email)}&role=User`
         );
         if (approvalRes.data?.data?.status) {
           liveStatus = approvalRes.data.data.status;
+          reason = approvalRes.data.data.reason || approvalRes.data.data.rejectionReason || "";
         }
       } catch (e) {
         console.warn("Could not fetch approval status:", e?.message);
       }
 
-      if (liveStatus !== "approved") {
-        const effectiveStatus = liveStatus || "pending";
-        setApprovalStatus(effectiveStatus);
-        const updated = { ...parsed, approvalStatus: effectiveStatus };
-        localStorage.setItem("user", JSON.stringify(updated));
-        navigate("/dashboard/users/profile", { replace: true });
-        setCheckingAccess(false);
-        return;
-      }
-
-      // User IS approved by admin
-      setApprovalStatus("approved");
-      const updated = { ...parsed, approvalStatus: "approved" };
+      setApprovalStatus(liveStatus);
+      setRejectionReason(reason);
+      const updated = { ...parsed, approvalStatus: liveStatus };
       localStorage.setItem("user", JSON.stringify(updated));
       setCheckingAccess(false);
 
     } catch (err) {
       console.error("Access check failed:", err);
       const cached = getCachedApproval();
-      if (cached !== "approved") {
-        navigate("/dashboard/users/profile", { replace: true });
-      } else {
-        setApprovalStatus("approved");
-      }
+      setApprovalStatus(cached || "pending");
       setCheckingAccess(false);
     }
   };
@@ -330,35 +532,47 @@ const Dashboard = () => {
   };
 
   // ── RENDER ───────────────────────────────────────────────────────────────
-  if (approvalStatus !== "approved" && checkingAccess) {
+  if (checkingAccess) {
     return (
-      <div>
-        <div className="dashboard-main">
-          <div className="dashboard-body">
-            <div onClick={() => setShowDrop(false)} style={{ display: "flex", height: "100%", flexShrink: 0 }}>
-              <Dashsidebar
-                approvalStatus={approvalStatus || "pending"}
-                isProfileIncomplete={isProfileIncomplete === true}
-              />
-            </div>
-            <div className="dashboard-screens" style={{ display: "flex", justifyContent: "center", alignItems: "center", minHeight: "100vh", background: "#f6f5ff" }}>
-              <div style={{ textAlign: "center", padding: "40px 20px" }}>
-                <div style={{
-                  width: "40px",
-                  height: "40px",
-                  border: "3px solid #e0f2fe",
-                  borderTopColor: "#0284c7",
-                  borderRadius: "50%",
-                  margin: "0 auto 16px"
-                }} />
-                <p style={{ color: "#64748b", fontSize: "14px", fontFamily: "'Poppins', sans-serif" }}>
-                  Verifying account access…
-                </p>
-              </div>
-            </div>
-          </div>
+      <div style={{ display: "flex", justifyContent: "center", alignItems: "center", minHeight: "100vh", background: "#f6f5ff" }}>
+        <div style={{ textAlign: "center", padding: "40px 20px" }}>
+          <div style={{
+            width: "40px",
+            height: "40px",
+            border: "3px solid #e0f2fe",
+            borderTopColor: "#0284c7",
+            borderRadius: "50%",
+            margin: "0 auto 16px",
+            animation: "spin 1s linear infinite",
+          }} />
+          <p style={{ color: "#64748b", fontSize: "14px", fontFamily: "'Poppins', sans-serif" }}>
+            Verifying account access…
+          </p>
         </div>
       </div>
+    );
+  }
+
+  if (approvalStatus !== "approved") {
+    const rawUser = JSON.parse(localStorage.getItem("user") || "{}");
+    const userEmail = rawUser?.email || rawUser?.user?.email || "";
+    return (
+      <PendingApprovalScreen
+        email={userEmail}
+        role="User"
+        status={approvalStatus}
+        reason={rejectionReason}
+        onLogout={() => {
+          import('../../components/LogoutModal/LogoutManager').then(({ triggerLogout }) => {
+            triggerLogout(() => {
+              localStorage.removeItem("user");
+              localStorage.removeItem("loginEmail");
+              localStorage.removeItem("token");
+              navigate("/login");
+            });
+          });
+        }}
+      />
     );
   }
 

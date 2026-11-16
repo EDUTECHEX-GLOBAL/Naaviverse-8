@@ -912,12 +912,12 @@ const CartDrawer = ({ cart, onRemove, onClose, onCheckout }) => {
                     <div className="ci-ico">
                       {LAYER_ICON[layer] || LAYER_ICON.macro}
                     </div>
-                    <div className="ci-inf">
-                      <div className="ci-name">{s.name}</div>
-                      <div className="ci-meta">
+                    <div className="ci-inf" style={{ display: "flex", flexDirection: "column", justifyContent: "center", gap: "2px" }}>
+                      <div className="ci-name" style={{ lineHeight: 1.2, margin: 0, padding: 0 }}>{s.name}</div>
+                      <div className="ci-meta" style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap", marginTop: 0, lineHeight: 1.2 }}>
                         <span className={`ci-layer ci-${layer}`}>{layer.charAt(0).toUpperCase() + layer.slice(1)}</span>
                         {s.role && <span>{s.role}</span>}
-                        <span>by {s.partner_email}</span>
+                        {s.partner_email && <span>by {s.partner_email}</span>}
                       </div>
                     </div>
                     <div className="ci-price">{fmtPrice(itemPrice(s))}</div>
@@ -1562,14 +1562,16 @@ const CheckoutPage = ({ cart, onConfirm, onBack }) => {
           </div>
           <div className="chk-section">
             <div className="chk-section-lbl">Payment</div>
-            <div className="rzp-pay-note">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: 6, verticalAlign: "middle", flexShrink: 0 }}>
+            <div className="rzp-pay-note" style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, display: "block" }}>
                 <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
                 <path d="M7 11V7a5 5 0 0 1 10 0v4" />
               </svg>
-              {total <= 0
-                ? "Free Item — No payment required. Click below to confirm enrollment."
-                : "100% Secure Checkout via Razorpay. Choose Pay Button Below To Proceed."}
+              <span style={{ lineHeight: 1.3 }}>
+                {total <= 0
+                  ? "Free Item — No payment required. Click below to confirm enrollment."
+                  : "100% Secure Checkout via Razorpay. Choose Pay Button Below To Proceed."}
+              </span>
             </div>
             {payError && <div className="rzp-pay-error">{payError}</div>}
           </div>

@@ -31,6 +31,7 @@ import "react-toastify/dist/ReactToastify.css";
 import Skeleton from "react-loading-skeleton";
 import "react-loading-skeleton/dist/skeleton.css";
 import AccDashsidebar from "../../components/accDashsidebar/accDashsidebar";
+import { PendingApprovalScreen } from "../dashboard/dashboard";
 import logo from "../../assets/images/logo/naavi_final_logo2.png";
 import CreateNewPath from './CreateNewPath';
 import CreateNewService from './CreateNewService';
@@ -122,6 +123,66 @@ const AccDashboard = () => {
   const [dashConfirmPassword, setDashConfirmPassword] = useState("");
   const [dashPasswordLoading, setDashPasswordLoading] = useState(false);
   const [dashPasswordError, setDashPasswordError] = useState("");
+
+  // Partner approval status checking
+  const getCachedPartnerApproval = () => {
+    try {
+      const currentPartner = getPartner();
+      if (!currentPartner || !currentPartner.email) return "";
+      const isInternal = currentPartner.creationSource === "admin_created" || String(currentPartner.partnerType).toLowerCase() === "internal";
+      if (isInternal) return "approved";
+      return currentPartner.approvalStatus || "";
+    } catch {
+      return "";
+    }
+  };
+
+  const [partnerApprovalStatus, setPartnerApprovalStatus] = useState(getCachedPartnerApproval);
+  const [partnerRejectionReason, setPartnerRejectionReason] = useState("");
+
+  useEffect(() => {
+    let isMounted = true;
+    const checkApproval = async () => {
+      try {
+        const currentPartner = getPartner();
+        const email = currentPartner?.email || localStorage.getItem("loginEmail");
+        if (!email) {
+          navigate("/login", { replace: true });
+          return;
+        }
+
+        const isInternal = currentPartner?.creationSource === "admin_created" || String(currentPartner?.partnerType).toLowerCase() === "internal";
+        if (isInternal) {
+          if (isMounted) setPartnerApprovalStatus("approved");
+          return;
+        }
+
+        let liveStatus = currentPartner?.approvalStatus || "pending";
+        let reason = "";
+        try {
+          const res = await axios.get(`${BASE_URL}/api/approvals/status?email=${encodeURIComponent(email)}&role=Partner`);
+          if (res.data?.data?.status) {
+            liveStatus = res.data.data.status;
+            reason = res.data.data.reason || res.data.data.rejectionReason || "";
+          }
+        } catch (e) {
+          console.warn("Could not fetch partner approval status:", e?.message);
+        }
+
+        if (isMounted) {
+          setPartnerApprovalStatus(liveStatus);
+          setPartnerRejectionReason(reason);
+          const updated = { ...currentPartner, approvalStatus: liveStatus };
+          localStorage.setItem("partner", JSON.stringify(updated));
+        }
+      } catch (err) {
+        console.error("Partner approval check error:", err);
+      }
+    };
+
+    checkApproval();
+    return () => { isMounted = false; };
+  }, []);
 
   useEffect(() => {
     const currentPartner = getPartner();
@@ -1806,6 +1867,29 @@ const AccDashboard = () => {
       resetpop();
     }, 300);
   };
+
+  if (partnerApprovalStatus !== "approved") {
+    const currentPartner = getPartner();
+    const partnerEmail = currentPartner?.email || localStorage.getItem("loginEmail") || "";
+    return (
+      <PendingApprovalScreen
+        email={partnerEmail}
+        role="Partner"
+        status={partnerApprovalStatus || "pending"}
+        reason={partnerRejectionReason}
+        onLogout={() => {
+          import('../../components/LogoutModal/LogoutManager').then(({ triggerLogout }) => {
+            triggerLogout(() => {
+              localStorage.removeItem("partner");
+              localStorage.removeItem("loginEmail");
+              localStorage.removeItem("token");
+              navigate("/login");
+            });
+          });
+        }}
+      />
+    );
+  }
 
   return (
     <div

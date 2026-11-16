@@ -29,6 +29,8 @@ export default function ResponsiveDatePicker({
   showToday = true,
   min,
   max,
+  disablePast,
+  allowPast,
   ...rest
 }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -70,6 +72,44 @@ export default function ResponsiveDatePicker({
 
   const selectedDate = parseDate(value);
   const today = new Date();
+  const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+
+  // Determine if past dates should be disabled:
+  // If explicitly allowPast is true, don't disable.
+  // If name/id is 'dob', or className contains 'filter-date', or placeholder contains 'birth'/'start'/'end', allow past by default.
+  // Otherwise, default disablePast to true to ensure booking/scheduling/preferred dates cannot pick past dates.
+  const isExcludedFromPastDisable =
+    allowPast === true ||
+    name === "dob" ||
+    id === "ne-dob" ||
+    (typeof className === "string" && className.includes("filter-date")) ||
+    (typeof placeholder === "string" && (
+      placeholder.toLowerCase().includes("start") ||
+      placeholder.toLowerCase().includes("end") ||
+      placeholder.toLowerCase().includes("birth")
+    ));
+
+  const shouldDisablePast = disablePast === true || (!isExcludedFromPastDisable && disablePast !== false);
+
+  const effectiveMin = min
+    ? (min === "today" ? startOfToday : parseDate(min))
+    : (shouldDisablePast ? startOfToday : null);
+
+  const effectiveMax = max ? parseDate(max) : null;
+
+  const isDateDisabled = (d) => {
+    if (!d) return false;
+    const startOfDay = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    if (effectiveMin) {
+      const startOfMin = new Date(effectiveMin.getFullYear(), effectiveMin.getMonth(), effectiveMin.getDate());
+      if (startOfDay.getTime() < startOfMin.getTime()) return true;
+    }
+    if (effectiveMax) {
+      const startOfMax = new Date(effectiveMax.getFullYear(), effectiveMax.getMonth(), effectiveMax.getDate());
+      if (startOfDay.getTime() > startOfMax.getTime()) return true;
+    }
+    return false;
+  };
 
   const [viewYear, setViewYear] = useState(() =>
     selectedDate ? selectedDate.getFullYear() : today.getFullYear()
@@ -208,6 +248,7 @@ export default function ResponsiveDatePicker({
   };
 
   const handleSelectDay = (dayDate) => {
+    if (isDateDisabled(dayDate)) return;
     triggerChange(dayDate);
     setMonthMenuOpen(false);
     setYearMenuOpen(false);
@@ -225,6 +266,7 @@ export default function ResponsiveDatePicker({
   const handleToday = (e) => {
     e.stopPropagation();
     const now = new Date();
+    if (isDateDisabled(now)) return;
     setViewYear(now.getFullYear());
     setViewMonth(now.getMonth());
     triggerChange(now);
@@ -233,9 +275,18 @@ export default function ResponsiveDatePicker({
     setIsOpen(false);
   };
 
+  const canGoPrevMonth = () => {
+    if (!effectiveMin) return true;
+    const lastDayOfPrevMonth = new Date(viewYear, viewMonth, 0);
+    const startOfPrevLast = new Date(lastDayOfPrevMonth.getFullYear(), lastDayOfPrevMonth.getMonth(), lastDayOfPrevMonth.getDate());
+    const startOfMin = new Date(effectiveMin.getFullYear(), effectiveMin.getMonth(), effectiveMin.getDate());
+    return startOfPrevLast.getTime() >= startOfMin.getTime();
+  };
+
   // Month navigation arrows
   const prevMonth = (e) => {
     e.stopPropagation();
+    if (!canGoPrevMonth()) return;
     setMonthMenuOpen(false);
     setYearMenuOpen(false);
     if (viewMonth === 0) {
@@ -350,10 +401,12 @@ export default function ResponsiveDatePicker({
           <div className="rdp-nav-header">
             <button
               type="button"
-              className="rdp-arrow-btn"
+              className={`rdp-arrow-btn ${!canGoPrevMonth() ? "disabled" : ""}`}
               onClick={prevMonth}
+              disabled={!canGoPrevMonth()}
+              style={!canGoPrevMonth() ? { opacity: 0.3, cursor: "not-allowed", pointerEvents: "none" } : undefined}
               aria-label="Previous month"
-              title="Previous month"
+              title={!canGoPrevMonth() ? "Previous month disabled" : "Previous month"}
             >
               ‹
             </button>
@@ -378,20 +431,33 @@ export default function ResponsiveDatePicker({
 
                 {monthMenuOpen && (
                   <div className="rdp-custom-menu rdp-month-menu">
-                    {MONTH_NAMES.map((name, idx) => (
-                      <button
-                        key={name}
-                        type="button"
-                        className={`rdp-menu-item ${idx === viewMonth ? "selected" : ""}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setViewMonth(idx);
-                          setMonthMenuOpen(false);
-                        }}
-                      >
-                        {name}
-                      </button>
-                    ))}
+                    {MONTH_NAMES.map((name, idx) => {
+                      const isMonthDisabled = () => {
+                        if (!effectiveMin) return false;
+                        const lastDay = new Date(viewYear, idx + 1, 0);
+                        const startOfLast = new Date(lastDay.getFullYear(), lastDay.getMonth(), lastDay.getDate());
+                        const startOfMin = new Date(effectiveMin.getFullYear(), effectiveMin.getMonth(), effectiveMin.getDate());
+                        return startOfLast.getTime() < startOfMin.getTime();
+                      };
+                      const mDisabled = isMonthDisabled();
+                      return (
+                        <button
+                          key={name}
+                          type="button"
+                          disabled={mDisabled}
+                          className={`rdp-menu-item ${idx === viewMonth ? "selected" : ""} ${mDisabled ? "disabled" : ""}`}
+                          style={mDisabled ? { opacity: 0.35, cursor: "not-allowed", pointerEvents: "none", color: "#94a3b8" } : undefined}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (mDisabled) return;
+                            setViewMonth(idx);
+                            setMonthMenuOpen(false);
+                          }}
+                        >
+                          {name}
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -415,21 +481,34 @@ export default function ResponsiveDatePicker({
 
                 {yearMenuOpen && (
                   <div className="rdp-custom-menu rdp-year-menu">
-                    {ALL_YEARS.map((yr) => (
-                      <button
-                        key={yr}
-                        type="button"
-                        ref={yr === viewYear ? activeYearRef : null}
-                        className={`rdp-menu-item ${yr === viewYear ? "selected" : ""}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setViewYear(yr);
-                          setYearMenuOpen(false);
-                        }}
-                      >
-                        {yr}
-                      </button>
-                    ))}
+                    {ALL_YEARS.map((yr) => {
+                      const isYearDisabled = () => {
+                        if (!effectiveMin) return false;
+                        const lastDay = new Date(yr, 11, 31);
+                        const startOfLast = new Date(lastDay.getFullYear(), lastDay.getMonth(), lastDay.getDate());
+                        const startOfMin = new Date(effectiveMin.getFullYear(), effectiveMin.getMonth(), effectiveMin.getDate());
+                        return startOfLast.getTime() < startOfMin.getTime();
+                      };
+                      const yDisabled = isYearDisabled();
+                      return (
+                        <button
+                          key={yr}
+                          type="button"
+                          ref={yr === viewYear ? activeYearRef : null}
+                          disabled={yDisabled}
+                          className={`rdp-menu-item ${yr === viewYear ? "selected" : ""} ${yDisabled ? "disabled" : ""}`}
+                          style={yDisabled ? { opacity: 0.35, cursor: "not-allowed", pointerEvents: "none", color: "#94a3b8" } : undefined}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (yDisabled) return;
+                            setViewYear(yr);
+                            setYearMenuOpen(false);
+                          }}
+                        >
+                          {yr}
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -469,11 +548,23 @@ export default function ResponsiveDatePicker({
                 item.date.getMonth() === today.getMonth() &&
                 item.date.getDate() === today.getDate();
 
+              const isDisabled = isDateDisabled(item.date);
+
               return (
                 <button
                   key={idx}
                   type="button"
-                  className={`rdp-day-btn ${!item.isCurrentMonth ? "muted" : ""} ${isSelected ? "selected" : ""} ${isToday ? "today" : ""}`}
+                  disabled={isDisabled}
+                  aria-disabled={isDisabled}
+                  className={`rdp-day-btn ${!item.isCurrentMonth ? "muted" : ""} ${isSelected ? "selected" : ""} ${isToday ? "today" : ""} ${isDisabled ? "disabled" : ""}`}
+                  style={isDisabled ? {
+                    opacity: 0.35,
+                    cursor: "not-allowed",
+                    pointerEvents: "none",
+                    color: "#94a3b8",
+                    backgroundColor: "transparent",
+                    borderColor: "transparent",
+                  } : undefined}
                   onClick={() => handleSelectDay(item.date)}
                 >
                   {item.dayNum}

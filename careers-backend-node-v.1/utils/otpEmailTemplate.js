@@ -268,7 +268,7 @@ function getRejectionEmailContent({ role = "partner", email, recipientName, reas
           <!-- LIGHT HEADER WITH LOGO -->
           <tr>
             <td style="background-color: #ffffff; padding: 24px 24px 16px; text-align: center; border-bottom: 1px solid #EBE5D8;">
-              <img src="cid:naavi_logo" alt="SkillNaav" style="max-height: 44px; width: auto; max-width: 210px; display: block; margin: 0 auto 6px auto;" />
+              <img src="cid:naavi_logo" alt="Naaviverse" style="max-height: 44px; width: auto; max-width: 210px; display: block; margin: 0 auto 6px auto;" />
               <div style="color: #64748B; font-size: 10px; font-weight: 700; letter-spacing: 2.5px; text-transform: uppercase;">
                 ${subtitleHeader}
               </div>

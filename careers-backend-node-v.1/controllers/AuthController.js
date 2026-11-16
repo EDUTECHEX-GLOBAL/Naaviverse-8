@@ -284,30 +284,36 @@ const login = async (req, res) => {
       });
     }
 
-    // ── Auto-heal user status consistency if out of sync ─────────────
-    if (user.status !== "active" || user.isBlocked) {
-      user.status = "active";
-      user.isBlocked = false;
-      user.OTPverified = true;
-      await user.save();
+    // ── Check approval status without auto-approving ─────────────────
+    const approval = await Approval.findOne({ email: emailRegex, role: "User" });
+    let approvalStatus = "pending";
+    if (approval) {
+      approvalStatus = approval.status || "pending";
+    } else if (user.status === "active") {
+      approvalStatus = "approved";
+    } else {
+      approvalStatus = "pending";
+      await Approval.create({
+        role: "User",
+        email: user.email,
+        firstName: user.name || user.username || cleanEmail.split("@")[0],
+        businessName: user.username || cleanEmail.split("@")[0],
+        type: user.userType || "student",
+        country: user.country || "India",
+        status: "pending",
+        date: new Date().toLocaleDateString("en-US", {
+          weekday: "short", month: "short", day: "numeric", year: "numeric",
+        }),
+      }).catch(() => {});
     }
 
-    // ── Ensure Approval record is synced to approved ─────────────────
-    await Approval.findOneAndUpdate(
-      { email: emailRegex, role: "User" },
-      {
-        $set: {
-          status: "approved",
-          role: "User",
-          email: user.email,
-          firstName: user.name || user.username || cleanEmail.split("@")[0],
-          businessName: user.username || cleanEmail.split("@")[0],
-          type: user.userType || "student",
-          country: user.country || "India",
-        }
-      },
-      { upsert: true, new: true }
-    ).catch(() => {});
+    if (approvalStatus === "approved" && user.status !== "active") {
+      user.status = "active";
+      await user.save();
+    } else if (approvalStatus !== "approved" && user.status === "active") {
+      user.status = "pending";
+      await user.save();
+    }
 
     // ── Auto-restore selectedPath if missing ──────────────────────────
     if (!user.selectedPath) {
@@ -347,8 +353,8 @@ const login = async (req, res) => {
         name:           user.name || user.username,
         profilePicture: user.profilePicture || "",
         userType:       user.userType || "student",
-        status:         user.status || "active",
-        approvalStatus: "approved",
+        status:         user.status || "pending",
+        approvalStatus: approvalStatus || "pending",
         selectedPath:   user.selectedPath || null,
       },
     });
@@ -444,11 +450,31 @@ const verifyOTP = async (req, res) => {
         email: cleanEmail,
         password: passwordToUse,
         OTPverified: true,
-        status: "active",
+        status: "pending",
       });
 
       await newUser.save();
       deletePendingRegistration(cleanEmail);
+
+      // Create pending Approval record in Super Admin approvals collection
+      await Approval.findOneAndUpdate(
+        { email: emailRegex, role: "User" },
+        {
+          $setOnInsert: {
+            role: "User",
+            email: cleanEmail,
+            firstName: usernameToUse,
+            businessName: usernameToUse,
+            type: "student",
+            country: "India",
+            status: "pending",
+            date: new Date().toLocaleDateString("en-US", {
+              weekday: "short", month: "short", day: "numeric", year: "numeric",
+            }),
+          }
+        },
+        { upsert: true, new: true }
+      ).catch(() => {});
 
       const token = jwt.sign({ id: newUser._id }, process.env.JWT_SECRET_KEY, { expiresIn: "1d" });
 
@@ -460,6 +486,8 @@ const verifyOTP = async (req, res) => {
           id: newUser._id,
           username: newUser.username,
           email: newUser.email,
+          status: "pending",
+          approvalStatus: "pending",
         },
       });
     }
@@ -646,11 +674,31 @@ const googleLogin = async (req, res) => {
           profilePicture: picture || "",
           userType: "user",
           OTPverified: true,
-          status: "active",
+          status: "pending",
         });
 
         await user.save();
         console.log("[OK] Created new Google User:", cleanEmail);
+
+        // CREATE APPROVAL RECORD IN SUPER ADMIN APPROVALS
+        await Approval.findOneAndUpdate(
+          { email: emailRegex, role: "User" },
+          {
+            $setOnInsert: {
+              role: "User",
+              email: cleanEmail,
+              firstName: name || baseUsername,
+              businessName: username,
+              type: "student",
+              country: "India",
+              status: "pending",
+              date: new Date().toLocaleDateString("en-US", {
+                weekday: "short", month: "short", day: "numeric", year: "numeric",
+              }),
+            }
+          },
+          { upsert: true, new: true }
+        ).catch(() => {});
       } else {
         let changed = false;
         if (!user.OTPverified) {
@@ -686,6 +734,9 @@ const googleLogin = async (req, res) => {
 
       const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET_KEY, { expiresIn: "1d" });
 
+      const userApproval = await Approval.findOne({ email: emailRegex, role: "User" });
+      const approvalStatus = userApproval ? userApproval.status : (user.status === "active" ? "approved" : "pending");
+
       logActivityInternal({
         userId: user._id.toString(),
         email: user.email,
@@ -706,6 +757,8 @@ const googleLogin = async (req, res) => {
           name: user.name || user.username,
           email: user.email,
           profilePicture: user.profilePicture,
+          status: user.status || "pending",
+          approvalStatus,
         },
       });
     }
@@ -731,7 +784,7 @@ const googleLogin = async (req, res) => {
         partnerType: "Distributor",
         userType: "partner",
         OTPverified: true,
-        status: true,
+        status: false,
         accountStatus: "pending",
         creationSource: "self_registered",
         createdBy: "self_registered",
@@ -747,7 +800,28 @@ const googleLogin = async (req, res) => {
       partner.partnerId = `${prefix}-${code}-${year}-${shortId}`;
       await partner.save();
 
-      console.log("[OK] Created new Google Partner:", cleanEmail);
+      // CREATE APPROVAL RECORD IN SUPER ADMIN APPROVALS
+      await Approval.findOneAndUpdate(
+        { email: emailRegex, role: "Partner" },
+        {
+          $setOnInsert: {
+            role: "Partner",
+            email: cleanEmail,
+            firstName: googleFirstName || baseUsername,
+            lastName: googleLastName || "",
+            businessName: baseUsername,
+            type: "Distributor",
+            country: "India",
+            status: "pending",
+            date: new Date().toLocaleDateString("en-US", {
+              weekday: "short", month: "short", day: "numeric", year: "numeric",
+            }),
+          }
+        },
+        { upsert: true, new: true }
+      ).catch(() => {});
+
+      console.log("[OK] Created new Google Partner and pending Approval:", cleanEmail);
     } else {
       let changed = false;
       if (!partner.OTPverified) {
@@ -777,15 +851,19 @@ const googleLogin = async (req, res) => {
 
     const token = jwt.sign({ id: partner._id }, process.env.JWT_SECRET_KEY, { expiresIn: "1d" });
 
-    const isInternal = partner.creationSource === "admin_created";
-    const approval = await Approval.findOne({ email: partner.email.toLowerCase().trim() });
+    const isInternal = partner.creationSource === "admin_created" || String(partner.partnerType).toLowerCase() === "internal";
+    const approval = await Approval.findOne({ email: emailRegex, role: "Partner" });
     const profileCreated = Boolean(partner.businessName && partner.website && (partner.street || partner.city || partner.firstName));
 
-    let approvalStatus = "not_submitted";
+    let approvalStatus = "pending";
     if (isInternal) {
       approvalStatus = "approved";
     } else if (approval) {
       approvalStatus = approval.status || "pending";
+    } else if (partner.accountStatus === "active" && partner.status === true) {
+      approvalStatus = "approved";
+    } else {
+      approvalStatus = "pending";
     }
 
     return res.status(200).json({
@@ -807,10 +885,10 @@ const googleLogin = async (req, res) => {
         partnerType: partner.partnerType || "Distributor",
         creationSource: partner.creationSource || "self_registered",
         mustChangePassword: false,
-        accountStatus: partner.isBlocked ? "inactive" : (partner.accountStatus || "pending"),
+        accountStatus: partner.isBlocked ? "inactive" : (approvalStatus === "approved" ? "active" : "pending"),
         profileCreated,
         approvalStatus,
-        status: approvalStatus,
+        status: approvalStatus === "approved",
       },
     });
 

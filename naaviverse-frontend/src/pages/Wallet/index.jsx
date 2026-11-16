@@ -103,7 +103,7 @@ const Wallet = () => {
     const parsed = raw ? JSON.parse(raw) : null;
     const approvalStatus = parsed?.approvalStatus || parsed?.user?.approvalStatus;
     if (approvalStatus !== "approved") {
-      navigate("/dashboard/users/profile", { replace: true });
+      navigate("/dashboard/users/home", { replace: true });
       return;
     }
     fetchBalanceThenTxns(); // <SvgCheckCircle size={14} /> chain the calls

@@ -420,31 +420,31 @@ const Loginpage = ({ initialType }) => {
                         console.warn("Could not check user profile completion:", e?.message);
                     }
 
-                    if (!isComplete) {
-                        navigate("/dashboard/users/profile", { replace: true });
-                    } else {
-                        // Check live approval status before routing to home
-                        let approvalStatus = "pending";
-                        try {
-                            const approvalRes = await axios.get(
-                                `${BASE_URL}/api/approvals/status?email=${result.user.email}&role=User`
-                            );
-                            approvalStatus = approvalRes.data?.data?.status || "pending";
-                        } catch (e) {
-                            console.warn("Could not check approval status:", e?.message);
-                        }
+                    // Check live approval status before routing
+                    let approvalStatus = result?.approvalStatus || "pending";
+                    try {
+                        const approvalRes = await axios.get(
+                            `${BASE_URL}/api/approvals/status?email=${result.user.email}&role=User`
+                        );
+                        approvalStatus = approvalRes.data?.data?.status || approvalStatus;
+                    } catch (e) {
+                        console.warn("Could not check approval status:", e?.message);
+                    }
 
-                        const currentUser = JSON.parse(localStorage.getItem("user") || "{}");
-                        localStorage.setItem("user", JSON.stringify({
-                            ...currentUser,
-                            approvalStatus,
-                        }));
+                    const currentUser = JSON.parse(localStorage.getItem("user") || "{}");
+                    localStorage.setItem("user", JSON.stringify({
+                        ...currentUser,
+                        approvalStatus,
+                    }));
 
-                        if (approvalStatus === "approved") {
-                            navigate("/dashboard/users/home", { replace: true });
-                        } else {
+                    if (approvalStatus === "approved") {
+                        if (!isComplete) {
                             navigate("/dashboard/users/profile", { replace: true });
+                        } else {
+                            navigate("/dashboard/users/home", { replace: true });
                         }
+                    } else {
+                        navigate("/dashboard/users/home", { replace: true });
                     }
                 } else {
                     const partnerData = result.partner || {};
@@ -476,7 +476,7 @@ const Loginpage = ({ initialType }) => {
                     if (currentApprovalStatus === "approved") {
                         navigate("/dashboard/accountants/home", { replace: true });
                     } else {
-                        navigate("/dashboard/accountants/profile", { replace: true });
+                        navigate("/dashboard/accountants/home", { replace: true });
                     }
                 }
             } catch (error) {
@@ -679,7 +679,7 @@ const Loginpage = ({ initialType }) => {
                     if (approvalStatus === "approved") {
                         navigate("/dashboard/users/home");
                     } else {
-                        navigate("/dashboard/users/profile");
+                        navigate("/dashboard/users/home");
                     }
                 }
 
@@ -770,12 +770,12 @@ const Loginpage = ({ initialType }) => {
                     (profileData?.firstName && String(profileData.firstName).trim() !== "")
                 );
 
-                if (isInternal || approvalStatus === "approved" || partnerData.accountStatus === "active") {
+                if (isInternal || approvalStatus === "approved") {
                     // Approved partner -> direct home access
                     navigate("/dashboard/accountants/home");
                 } else {
-                    // Pending approval, rejected, or new partner -> profile page
-                    navigate("/dashboard/accountants/profile");
+                    // Pending approval or rejected partner -> home shows PendingApprovalScreen
+                    navigate("/dashboard/accountants/home");
                 }
             }
 
@@ -1841,7 +1841,7 @@ const Loginpage = ({ initialType }) => {
             {/* ── LEFT HERO PANEL (Logo above image in both desktop and mobile) ── */}
             <div className="login-hero-panel">
                 <div className="auth-hero-header">
-                    <img src={logo} alt="SkillNaav" className="auth-hero-logo" onClick={() => navigate("/")} />
+                    <img src={logo} alt="Naaviverse" className="auth-hero-logo" onClick={() => navigate("/")} />
                 </div>
                 <div className="hero-visual-area">
                     <img src={loginHero} alt="Platform visual" className="hero-bg" />
