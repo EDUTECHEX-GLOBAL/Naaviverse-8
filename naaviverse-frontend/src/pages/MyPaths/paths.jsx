@@ -3,8 +3,8 @@ import { createPortal } from "react-dom";
 import axios from "axios";
 
 // ── Inject styles once ───────────────────────────────────────────────────────
-const STYLE_ID = "epm-styles-v6";
-["epm-styles-v5", "epm-styles-v4", "epm-styles-v3", "epm-styles-v2", "epm-styles-v1"].forEach(id => {
+const STYLE_ID = "epm-styles-v8";
+["epm-styles-v7", "epm-styles-v6", "epm-styles-v5", "epm-styles-v4", "epm-styles-v3", "epm-styles-v2", "epm-styles-v1"].forEach(id => {
   const el = document.getElementById(id);
   if (el) el.remove();
 });
@@ -17,19 +17,46 @@ if (!style) {
 const EPM_CSS = `
     @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
 
+    /* ── Hide floating chatbot trigger button while Edit Path modal or any dropdown is open ── */
+    body:has(.epm-overlay) .naavi-partner-chat-floating-btn,
+    body:has(.epm-overlay) .naavi-chat-floating-btn,
+    body:has(.epm-overlay) .naavi-partner-chatbot-root,
+    body:has(.epm-overlay) .naavi-chat-root,
+    body:has(.epm-modal) .naavi-partner-chat-floating-btn,
+    body:has(.epm-modal) .naavi-chat-floating-btn,
+    body:has(.epm-dropdown-menu) .naavi-partner-chat-floating-btn,
+    body:has(.epm-dropdown-menu) .naavi-chat-floating-btn,
+    body:has(.is-open) .naavi-partner-chat-floating-btn,
+    body:has(.is-open) .naavi-chat-floating-btn,
+    body:has([class*="dropdown-menu"]) .naavi-partner-chat-floating-btn,
+    body:has([class*="dropdown-menu"]) .naavi-chat-floating-btn {
+      display: none !important;
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
+
     /* ── Overlay ────────────────────────────────────── */
     .epm-overlay {
-      position: fixed;
-      inset: 0;
-      background: rgba(10, 18, 30, 0.52);
-      backdrop-filter: blur(5px);
-      -webkit-backdrop-filter: blur(5px);
-      z-index: 9999;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-      animation: epmOverlayIn 0.2s ease both;
+      position: fixed !important;
+      inset: 0 !important;
+      top: 0 !important;
+      left: 0 !important;
+      right: 0 !important;
+      bottom: 0 !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      height: 100dvh !important;
+      background: rgba(10, 18, 30, 0.52) !important;
+      backdrop-filter: blur(5px) !important;
+      -webkit-backdrop-filter: blur(5px) !important;
+      z-index: 999999 !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      padding: 20px !important;
+      animation: epmOverlayIn 0.2s ease both !important;
+      box-sizing: border-box !important;
     }
     @keyframes epmOverlayIn {
       from { opacity: 0; }
@@ -428,13 +455,35 @@ const EPM_CSS = `
     /* ── Mobile Responsive Layout ──────────────────── */
     @media (max-width: 768px) {
       .epm-overlay {
-        padding: 12px;
+        position: fixed !important;
+        inset: 0 !important;
+        top: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        width: 100vw !important;
+        height: 100vh !important;
+        height: 100dvh !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        padding: 12px !important;
+        z-index: 999999 !important;
+        box-sizing: border-box !important;
       }
       .epm-modal {
+        position: relative !important;
+        z-index: 1000000 !important;
         border-radius: 16px;
         max-height: 92vh;
+        max-height: 92dvh;
         width: 100%;
         max-width: 440px;
+        margin: auto;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        box-sizing: border-box;
       }
       .epm-header {
         padding: 16px 18px 12px;
@@ -595,11 +644,26 @@ const EPM_CSS = `
 
     @media (max-width: 480px) {
       .epm-overlay {
-        padding: 8px;
+        position: fixed !important;
+        inset: 0 !important;
+        top: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        width: 100vw !important;
+        height: 100vh !important;
+        height: 100dvh !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        padding: 8px !important;
+        z-index: 999999 !important;
+        box-sizing: border-box !important;
       }
       .epm-modal {
         border-radius: 14px;
         max-height: 94vh;
+        max-height: 94dvh;
       }
       .epm-header {
         padding: 14px 14px 10px;
@@ -648,21 +712,25 @@ const EPM_CSS = `
            (min-width: 1041px) and (max-width: 1440px) and (max-height: 1040px),
            (min-width: 912px) and (max-width: 1440px) and (orientation: landscape) and (max-height: 1040px) {
       .epm-overlay {
-        position: fixed;
-        inset: 0;
-        width: 100vw;
-        height: 100vh;
-        height: 100dvh;
-        display: flex;
-        align-items: center;
-        justify-content: center;
+        position: fixed !important;
+        inset: 0 !important;
+        top: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        width: 100vw !important;
+        height: 100vh !important;
+        height: 100dvh !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
         padding: max(16px, env(safe-area-inset-top, 16px))
                  max(20px, env(safe-area-inset-right, 20px))
                  max(16px, env(safe-area-inset-bottom, 16px))
-                 max(20px, env(safe-area-inset-left, 20px));
-        z-index: 10005;
-        overflow: hidden;
-        box-sizing: border-box;
+                 max(20px, env(safe-area-inset-left, 20px)) !important;
+        z-index: 999999 !important;
+        overflow: hidden !important;
+        box-sizing: border-box !important;
       }
       .epm-modal {
         width: 100%;
@@ -735,10 +803,11 @@ const EPM_CSS = `
     @media (min-width: 769px) and (max-width: 1440px) and (orientation: landscape) and (max-height: 1040px),
            (min-width: 769px) and (max-width: 1440px) and (max-height: 960px) {
       .epm-overlay {
+        z-index: 999999 !important;
         padding: max(12px, env(safe-area-inset-top, 12px))
                  max(16px, env(safe-area-inset-right, 16px))
                  max(12px, env(safe-area-inset-bottom, 12px))
-                 max(16px, env(safe-area-inset-left, 16px));
+                 max(16px, env(safe-area-inset-left, 16px)) !important;
       }
       .epm-modal {
         max-height: calc(100vh - 28px);
@@ -1103,9 +1172,23 @@ const EditPathForm = ({ selectedPath, onSave, onCancel }) => {
     if (!s) {
       s = document.createElement("style");
       s.id = STYLE_ID;
-      s.textContent = EPM_CSS;
       document.head.appendChild(s);
     }
+    s.textContent = EPM_CSS;
+
+    // Immediately hide any floating chatbot logo while EditPathForm is open
+    const chatBtns = document.querySelectorAll(
+      ".naavi-partner-chat-floating-btn, .naavi-chat-floating-btn, .naavi-partner-chatbot-root, .naavi-chat-root"
+    );
+    chatBtns.forEach(el => {
+      el.style.setProperty("display", "none", "important");
+    });
+
+    return () => {
+      chatBtns.forEach(el => {
+        el.style.removeProperty("display");
+      });
+    };
   }, []);
 
   useEffect(() => {

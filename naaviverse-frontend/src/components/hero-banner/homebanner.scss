@@ -1,32 +1,45 @@
+// Prevent the header/navbar decorative pseudo-element from clipping hero content and badges
+.theme-menu-four:before {
+    display: none !important;
+}
+
+.hero-banner-five {
+    .container {
+        position: relative !important;
+        z-index: 5 !important;
+    }
+}
+
 .hero-badge-container {
     display: flex;
     align-items: center;
-    gap: 5px;
-    flex-wrap: wrap;  // ← ADDED: badges wrap on small screens
+    gap: 8px;
+    flex-wrap: wrap;
+    position: relative;
+    z-index: 10;
+    margin-bottom: 6px;
 }
 
 .hero-badge {
-    display: flex;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    height: 36px; /* fixed height */
-    min-width: 80px; /* ensures even small badges look balanced */
-    padding: 0 10px; /* horizontal padding */
+    height: 28px;
+    min-width: 80px;
+    padding: 0 12px;
     border-radius: 20px;
-    letter-spacing:2px;
+    letter-spacing: 1.5px;
     font-size: 13px;
     font-weight: 700;
     text-transform: uppercase;
     white-space: nowrap;
-    height: 26px; 
-    line-height: 1;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05); /* soft shadow */
+    line-height: normal;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
 }
 
 .routes {
-    color: #1A1A1A;
-    background-color: transparent;
-    box-shadow: none;
+    background-color: #FCE8E6;
+    color: #EA4235;
 }
 
 .essentials {
@@ -86,7 +99,7 @@
 @media (max-width: 991px) {
   .hero-banner-five {
     overflow-x: hidden;
-    padding: 100px 0 60px;  // ← reduced top padding on mobile
+    padding: 125px 0 60px !important;  // ← clean top clearance below fixed header
   }
 
   .main-page-wrapper {
@@ -182,6 +195,12 @@
 
 
 /* Medium screens (e.g., 14" laptops) */
+@media (min-width: 992px) and (max-width: 1280px) {
+  .hero-banner-five {
+    padding-top: 155px !important;
+  }
+}
+
 @media (min-width: 1025px) and (max-width:1280px){
   .responsive-banner {
     width: 1350px;
@@ -194,7 +213,7 @@
 /* 1536 x 730 laptop screens & medium-large laptops (1281px - 1536px, or laptop viewports with height <= 768px) */
 @media screen and (min-width: 1281px) and (max-width: 1536px), screen and (min-width: 1200px) and (max-height: 768px) {
   .hero-banner-five {
-    padding: 135px 0 45px !important;
+    padding: 155px 0 45px !important;
   }
 
   .home {
@@ -269,6 +288,7 @@
   .hero-badge-container {
     justify-content: flex-start;
     flex-wrap: wrap;
+    gap: 6px;
   }
 
   .hero-badge {
@@ -277,6 +297,7 @@
     min-width: auto;
     height: 24px;
   }
+
 }
 
 @media (max-width: 1024px) {

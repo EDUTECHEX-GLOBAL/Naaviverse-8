@@ -1698,7 +1698,25 @@ const AccProfile = () => {
                     </div>
 
                     <button
-                      onClick={() => { setEditMode("all"); setEditValue({}); }}
+                      onClick={() => {
+                        setEditMode("all");
+                        setEditValue({
+                          businessName: profileData?.businessName || "",
+                          website: profileData?.website || "",
+                          description: profileData?.description || "",
+                          firstName: profileData?.firstName || "",
+                          lastName: profileData?.lastName || "",
+                          yourPosition: profileData?.yourPosition || profileData?.position || "",
+                          phone: profileData?.phone || profileData?.phoneNumber || "",
+                          phoneNumber: profileData?.phone || profileData?.phoneNumber || "",
+                          country: profileData?.country || "",
+                          street: profileData?.street || "",
+                          city: profileData?.city || "",
+                          state: profileData?.state || "",
+                          pincode: profileData?.pincode || "",
+                          type: profileData?.type || profileData?.partnerType || "Distributor",
+                        });
+                      }}
                       style={{
                         display: "flex", alignItems: "center", gap: "5px",
                         padding: "6px 14px", background: "#e0f2fe",
@@ -1726,33 +1744,63 @@ const AccProfile = () => {
                       display: "flex", alignItems: "center", justifyContent: "space-between",
                     }}>
                       <span style={{ fontSize: "13px", fontWeight: "600", color: "#1e293b" }}>Business & Company Information</span>
-                      <span style={{
-                        fontSize: "11px", fontWeight: "500", color: "#475569",
-                        background: "#f1f5f9", padding: "2px 8px", borderRadius: "4px",
-                      }}>{profileData?.type || "Business"}</span>
+                      {editMode === "all" ? (
+                        <select
+                          value={editValue.type !== undefined ? editValue.type : (profileData?.type || profileData?.partnerType || "Distributor")}
+                          onChange={e => setEditValue(prev => ({ ...prev, type: e.target.value, partnerType: e.target.value }))}
+                          style={{
+                            fontSize: "12px", border: "1px solid #cbd5e1", borderRadius: "4px",
+                            padding: "2px 6px", outline: "none", background: "#fff", color: "#1e293b",
+                          }}
+                        >
+                          <option value="Distributor">Distributor</option>
+                          <option value="Education Consultant">Education Consultant</option>
+                          <option value="High School">High School</option>
+                          <option value="University">University</option>
+                          <option value="Financial Institution">Financial Institution</option>
+                          <option value="Accommodation Provider">Accommodation Provider</option>
+                          <option value="Other">Other</option>
+                        </select>
+                      ) : (
+                        <span style={{
+                          fontSize: "11px", fontWeight: "500", color: "#475569",
+                          background: "#f1f5f9", padding: "2px 8px", borderRadius: "4px",
+                        }}>{profileData?.type || profileData?.partnerType || "Business"}</span>
+                      )}
                     </div>
 
                     <div style={{ padding: "16px 18px 6px" }}>
                       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "20px", marginBottom: "14px" }}>
-                        {[
-                          { label: "Business Name", value: profileData?.businessName, field: "businessName" },
-                          { label: "Email Address", value: userDetails?.email, field: null },
-                        ].map((item) => (
-                          <div key={item.label}>
-                            <div style={{ fontSize: "11px", fontWeight: "500", color: "#64748b", marginBottom: "3px" }}>{item.label}</div>
-                            {editMode === "all" && item.field ? (
-                              <input defaultValue={item.value || ""} onChange={e => setEditValue(prev => ({ ...prev, [item.field]: e.target.value }))} style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", border: "none", borderBottom: "1px solid #cbd5e1", padding: "4px 0", width: "100%", outline: "none", background: "transparent" }} />
-                            ) : (
-                              <div style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", borderBottom: "1px solid #f1f5f9", paddingBottom: "4px", wordBreak: "break-all" }}>{item.value || "—"}</div>
-                            )}
+                        <div>
+                          <div style={{ fontSize: "11px", fontWeight: "500", color: "#64748b", marginBottom: "3px" }}>Business Name</div>
+                          {editMode === "all" ? (
+                            <input
+                              value={editValue.businessName !== undefined ? editValue.businessName : (profileData?.businessName || "")}
+                              onChange={e => setEditValue(prev => ({ ...prev, businessName: e.target.value }))}
+                              placeholder="Business Name"
+                              style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", border: "none", borderBottom: "1px solid #cbd5e1", padding: "4px 0", width: "100%", outline: "none", background: "transparent" }}
+                            />
+                          ) : (
+                            <div style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", borderBottom: "1px solid #f1f5f9", paddingBottom: "4px", wordBreak: "break-all" }}>{profileData?.businessName || "—"}</div>
+                          )}
+                        </div>
+                        <div>
+                          <div style={{ fontSize: "11px", fontWeight: "500", color: "#64748b", marginBottom: "3px" }}>Email Address</div>
+                          <div style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", borderBottom: "1px solid #f1f5f9", paddingBottom: "4px", wordBreak: "break-all" }}>
+                            {profileData?.email || userDetails?.email || localStorage.getItem("loginEmail") || "—"}
                           </div>
-                        ))}
+                        </div>
                       </div>
 
                       <div style={{ marginBottom: "14px" }}>
                         <div style={{ fontSize: "11px", fontWeight: "500", color: "#64748b", marginBottom: "3px" }}>Website</div>
                         {editMode === "all" ? (
-                          <input defaultValue={profileData?.website || ""} onChange={e => setEditValue(prev => ({ ...prev, website: e.target.value }))} style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", border: "none", borderBottom: "1px solid #cbd5e1", padding: "4px 0", width: "100%", outline: "none", background: "transparent" }} />
+                          <input
+                            value={editValue.website !== undefined ? editValue.website : (profileData?.website || "")}
+                            onChange={e => setEditValue(prev => ({ ...prev, website: e.target.value }))}
+                            placeholder="https://example.com"
+                            style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", border: "none", borderBottom: "1px solid #cbd5e1", padding: "4px 0", width: "100%", outline: "none", background: "transparent" }}
+                          />
                         ) : (
                           <div style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", borderBottom: "1px solid #f1f5f9", paddingBottom: "4px", wordBreak: "break-all" }}>{profileData?.website || "—"}</div>
                         )}
@@ -1762,8 +1810,9 @@ const AccProfile = () => {
                         <div style={{ fontSize: "11px", fontWeight: "500", color: "#64748b", marginBottom: "3px" }}>Description</div>
                         {editMode === "all" ? (
                           <textarea
-                            defaultValue={profileData?.description || ""}
+                            value={editValue.description !== undefined ? editValue.description : (profileData?.description || "")}
                             onChange={e => setEditValue(prev => ({ ...prev, description: e.target.value }))}
+                            placeholder="Business Description"
                             style={{ fontSize: "13px", color: "#0f172a", lineHeight: "1.5", border: "none", borderBottom: "1px solid #cbd5e1", padding: "4px 0", width: "100%", outline: "none", resize: "vertical", minHeight: "50px", background: "transparent" }}
                           />
                         ) : (
@@ -1789,54 +1838,80 @@ const AccProfile = () => {
 
                     <div style={{ padding: "16px 18px 6px" }}>
                       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "20px", marginBottom: "14px" }}>
-                        {[
-                          { label: "First Name", value: profileData?.firstName, field: "firstName" },
-                          { label: "Last Name", value: profileData?.lastName, field: "lastName" },
-                        ].map((item) => (
-                          <div key={item.label}>
-                            <div style={{ fontSize: "11px", fontWeight: "500", color: "#64748b", marginBottom: "3px" }}>{item.label}</div>
-                            {editMode === "all" && item.field ? (
-                              <input defaultValue={item.value || ""} onChange={e => setEditValue(prev => ({ ...prev, [item.field]: e.target.value }))} style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", border: "none", borderBottom: "1px solid #cbd5e1", padding: "4px 0", width: "100%", outline: "none", background: "transparent" }} />
-                            ) : (
-                              <div style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", borderBottom: "1px solid #f1f5f9", paddingBottom: "4px" }}>{item.value || "—"}</div>
-                            )}
-                          </div>
-                        ))}
+                        <div>
+                          <div style={{ fontSize: "11px", fontWeight: "500", color: "#64748b", marginBottom: "3px" }}>First Name</div>
+                          {editMode === "all" ? (
+                            <input
+                              value={editValue.firstName !== undefined ? editValue.firstName : (profileData?.firstName || "")}
+                              onChange={e => setEditValue(prev => ({ ...prev, firstName: e.target.value }))}
+                              placeholder="First Name"
+                              style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", border: "none", borderBottom: "1px solid #cbd5e1", padding: "4px 0", width: "100%", outline: "none", background: "transparent" }}
+                            />
+                          ) : (
+                            <div style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", borderBottom: "1px solid #f1f5f9", paddingBottom: "4px" }}>{profileData?.firstName || "—"}</div>
+                          )}
+                        </div>
+                        <div>
+                          <div style={{ fontSize: "11px", fontWeight: "500", color: "#64748b", marginBottom: "3px" }}>Last Name</div>
+                          {editMode === "all" ? (
+                            <input
+                              value={editValue.lastName !== undefined ? editValue.lastName : (profileData?.lastName || "")}
+                              onChange={e => setEditValue(prev => ({ ...prev, lastName: e.target.value }))}
+                              placeholder="Last Name"
+                              style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", border: "none", borderBottom: "1px solid #cbd5e1", padding: "4px 0", width: "100%", outline: "none", background: "transparent" }}
+                            />
+                          ) : (
+                            <div style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", borderBottom: "1px solid #f1f5f9", paddingBottom: "4px" }}>{profileData?.lastName || "—"}</div>
+                          )}
+                        </div>
                       </div>
 
                       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "20px", marginBottom: "14px" }}>
-                        {[
-                          { label: "Position", value: profileData?.yourPosition, field: "yourPosition" },
-                          { label: "Phone Number", value: profileData?.phone || profileData?.phoneNumber, field: "phone" },
-                          { label: "Country", value: profileData?.country, field: "country" },
-                        ].map((item) => (
-                          <div key={item.label}>
-                            <div style={{ fontSize: "11px", fontWeight: "500", color: "#64748b", marginBottom: "3px" }}>{item.label}</div>
-                            {editMode === "all" && item.field ? (
-                              <input
-                                defaultValue={item.value || ""}
-                                type={item.field === "phone" ? "tel" : "text"}
-                                inputMode={item.field === "phone" ? "numeric" : undefined}
-                                maxLength={item.field === "phone" ? 10 : undefined}
-                                onChange={e => {
-                                  let val = e.target.value;
-                                  if (item.field === "phone") {
-                                    val = val.replace(/\D/g, "").slice(0, 10);
-                                    e.target.value = val;
-                                  }
-                                  setEditValue(prev => ({
-                                    ...prev,
-                                    [item.field]: val,
-                                    ...(item.field === "phone" ? { phoneNumber: val } : {})
-                                  }));
-                                }}
-                                style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", border: "none", borderBottom: "1px solid #cbd5e1", padding: "4px 0", width: "100%", outline: "none", background: "transparent" }}
-                              />
-                            ) : (
-                              <div style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", borderBottom: "1px solid #f1f5f9", paddingBottom: "4px" }}>{item.value || "—"}</div>
-                            )}
-                          </div>
-                        ))}
+                        <div>
+                          <div style={{ fontSize: "11px", fontWeight: "500", color: "#64748b", marginBottom: "3px" }}>Position</div>
+                          {editMode === "all" ? (
+                            <input
+                              value={editValue.yourPosition !== undefined ? editValue.yourPosition : (profileData?.yourPosition || profileData?.position || "")}
+                              onChange={e => setEditValue(prev => ({ ...prev, yourPosition: e.target.value, position: e.target.value }))}
+                              placeholder="e.g. Director"
+                              style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", border: "none", borderBottom: "1px solid #cbd5e1", padding: "4px 0", width: "100%", outline: "none", background: "transparent" }}
+                            />
+                          ) : (
+                            <div style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", borderBottom: "1px solid #f1f5f9", paddingBottom: "4px" }}>{profileData?.yourPosition || profileData?.position || "—"}</div>
+                          )}
+                        </div>
+                        <div>
+                          <div style={{ fontSize: "11px", fontWeight: "500", color: "#64748b", marginBottom: "3px" }}>Phone Number</div>
+                          {editMode === "all" ? (
+                            <input
+                              value={editValue.phone !== undefined ? editValue.phone : (profileData?.phone || profileData?.phoneNumber || "")}
+                              type="tel"
+                              inputMode="numeric"
+                              maxLength={15}
+                              onChange={e => {
+                                let val = e.target.value.replace(/[^0-9+\s\-()]/g, "");
+                                setEditValue(prev => ({ ...prev, phone: val, phoneNumber: val }));
+                              }}
+                              placeholder="Phone Number"
+                              style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", border: "none", borderBottom: "1px solid #cbd5e1", padding: "4px 0", width: "100%", outline: "none", background: "transparent" }}
+                            />
+                          ) : (
+                            <div style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", borderBottom: "1px solid #f1f5f9", paddingBottom: "4px" }}>{profileData?.phone || profileData?.phoneNumber || "—"}</div>
+                          )}
+                        </div>
+                        <div>
+                          <div style={{ fontSize: "11px", fontWeight: "500", color: "#64748b", marginBottom: "3px" }}>Country</div>
+                          {editMode === "all" ? (
+                            <input
+                              value={editValue.country !== undefined ? editValue.country : (profileData?.country || "")}
+                              onChange={e => setEditValue(prev => ({ ...prev, country: e.target.value }))}
+                              placeholder="Country"
+                              style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", border: "none", borderBottom: "1px solid #cbd5e1", padding: "4px 0", width: "100%", outline: "none", background: "transparent" }}
+                            />
+                          ) : (
+                            <div style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", borderBottom: "1px solid #f1f5f9", paddingBottom: "4px" }}>{profileData?.country || "—"}</div>
+                          )}
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -1858,20 +1933,56 @@ const AccProfile = () => {
                     <div style={{ padding: "16px 18px 6px" }}>
                       <div style={{ marginBottom: "14px" }}>
                         <div style={{ fontSize: "11px", fontWeight: "500", color: "#64748b", marginBottom: "3px" }}>Street Address</div>
-                        <div style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", borderBottom: "1px solid #f1f5f9", paddingBottom: "4px" }}>{profileData?.street || "—"}</div>
+                        {editMode === "all" ? (
+                          <input
+                            value={editValue.street !== undefined ? editValue.street : (profileData?.street || "")}
+                            onChange={e => setEditValue(prev => ({ ...prev, street: e.target.value }))}
+                            placeholder="Street Address"
+                            style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", border: "none", borderBottom: "1px solid #cbd5e1", padding: "4px 0", width: "100%", outline: "none", background: "transparent" }}
+                          />
+                        ) : (
+                          <div style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", borderBottom: "1px solid #f1f5f9", paddingBottom: "4px" }}>{profileData?.street || "—"}</div>
+                        )}
                       </div>
                       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "20px", marginBottom: "14px" }}>
                         <div>
                           <div style={{ fontSize: "11px", fontWeight: "500", color: "#64748b", marginBottom: "3px" }}>City</div>
-                          <div style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", borderBottom: "1px solid #f1f5f9", paddingBottom: "4px" }}>{profileData?.city || "—"}</div>
+                          {editMode === "all" ? (
+                            <input
+                              value={editValue.city !== undefined ? editValue.city : (profileData?.city || "")}
+                              onChange={e => setEditValue(prev => ({ ...prev, city: e.target.value }))}
+                              placeholder="City"
+                              style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", border: "none", borderBottom: "1px solid #cbd5e1", padding: "4px 0", width: "100%", outline: "none", background: "transparent" }}
+                            />
+                          ) : (
+                            <div style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", borderBottom: "1px solid #f1f5f9", paddingBottom: "4px" }}>{profileData?.city || "—"}</div>
+                          )}
                         </div>
                         <div>
                           <div style={{ fontSize: "11px", fontWeight: "500", color: "#64748b", marginBottom: "3px" }}>State</div>
-                          <div style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", borderBottom: "1px solid #f1f5f9", paddingBottom: "4px" }}>{profileData?.state || "—"}</div>
+                          {editMode === "all" ? (
+                            <input
+                              value={editValue.state !== undefined ? editValue.state : (profileData?.state || "")}
+                              onChange={e => setEditValue(prev => ({ ...prev, state: e.target.value }))}
+                              placeholder="State"
+                              style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", border: "none", borderBottom: "1px solid #cbd5e1", padding: "4px 0", width: "100%", outline: "none", background: "transparent" }}
+                            />
+                          ) : (
+                            <div style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", borderBottom: "1px solid #f1f5f9", paddingBottom: "4px" }}>{profileData?.state || "—"}</div>
+                          )}
                         </div>
                         <div>
                           <div style={{ fontSize: "11px", fontWeight: "500", color: "#64748b", marginBottom: "3px" }}>PIN Code</div>
-                          <div style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", borderBottom: "1px solid #f1f5f9", paddingBottom: "4px" }}>{profileData?.pincode || "—"}</div>
+                          {editMode === "all" ? (
+                            <input
+                              value={editValue.pincode !== undefined ? editValue.pincode : (profileData?.pincode || "")}
+                              onChange={e => setEditValue(prev => ({ ...prev, pincode: e.target.value }))}
+                              placeholder="PIN Code"
+                              style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", border: "none", borderBottom: "1px solid #cbd5e1", padding: "4px 0", width: "100%", outline: "none", background: "transparent" }}
+                            />
+                          ) : (
+                            <div style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", borderBottom: "1px solid #f1f5f9", paddingBottom: "4px" }}>{profileData?.pincode || "—"}</div>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -1889,33 +2000,76 @@ const AccProfile = () => {
                         Cancel
                       </button>
                       <button
-                        onClick={() => {
-                          const email = userDetails?.email;
-                          const updates = editValue || {};
-                          if (updates.firstName !== undefined) {
+                        onClick={async () => {
+                          const email = profileData?.email || userDetails?.email || localStorage.getItem("loginEmail") || "";
+                          if (!email) {
+                            toast.error("Account email not found. Please log in again.");
+                            return;
+                          }
+                          const updates = { ...editValue };
+                          if (updates.firstName !== undefined && updates.firstName.trim() !== "") {
                             const fnRes = validatePersonName(updates.firstName, "First name");
                             if (!fnRes.isValid) {
                               toast.error(fnRes.message);
                               return;
                             }
+                            updates.firstName = fnRes.cleanName;
                           }
-                          if (updates.lastName !== undefined) {
+                          if (updates.lastName !== undefined && updates.lastName.trim() !== "") {
                             const lnRes = validatePersonName(updates.lastName, "Last name");
                             if (!lnRes.isValid) {
                               toast.error(lnRes.message);
                               return;
                             }
+                            updates.lastName = lnRes.cleanName;
                           }
-                          axios.put(`${BASE_URL}/api/partner/add`, { email, ...updates })
-                            .then(({ data }) => {
-                              if (data.success) {
-                                setEditMode(null);
-                                setEditValue({});
-                                handleAccountantData();
-                                toast.success("Profile has been updated!", { position: toast.POSITION.TOP_RIGHT, autoClose: 3000 });
-                              }
-                            })
-                            .catch(err => console.error("Update error:", err));
+                          if (updates.businessName !== undefined && updates.businessName.trim() !== "") {
+                            const bnRes = validateBusinessName(updates.businessName);
+                            if (!bnRes.isValid) {
+                              toast.error(bnRes.message);
+                              return;
+                            }
+                            updates.businessName = bnRes.cleanName;
+                          }
+                          if (updates.website !== undefined && updates.website.trim() !== "") {
+                            const webRes = validateWebsite(updates.website);
+                            if (!webRes.isValid) {
+                              toast.error(webRes.message);
+                              return;
+                            }
+                            updates.website = webRes.cleanWebsite;
+                          }
+                          if (updates.pincode !== undefined && updates.pincode.trim() !== "") {
+                            const pinRes = validatePostalCode(updates.pincode, updates.country || profileData?.country);
+                            if (!pinRes.isValid) {
+                              toast.error(pinRes.message);
+                              return;
+                            }
+                            updates.pincode = pinRes.cleanPostalCode;
+                          }
+
+                          try {
+                            const { data } = await axios.put(`${BASE_URL}/api/partner/add`, { email, ...updates });
+                            if (data.success) {
+                              setEditMode(null);
+                              setEditValue({});
+                              const existing = JSON.parse(localStorage.getItem("partner") || "{}");
+                              localStorage.setItem("partner", JSON.stringify({
+                                ...existing,
+                                ...updates,
+                                businessName: updates.businessName || existing.businessName,
+                                firstName: updates.firstName || existing.firstName,
+                                lastName: updates.lastName || existing.lastName,
+                              }));
+                              handleAccountantData();
+                              toast.success("Profile has been updated!", { position: toast.POSITION.TOP_RIGHT, autoClose: 3000 });
+                            } else {
+                              toast.error(data.message || "Failed to update profile");
+                            }
+                          } catch (err) {
+                            console.error("Update error:", err);
+                            toast.error(err.response?.data?.message || "Failed to update profile");
+                          }
                         }}
                         style={{
                           display: "flex", alignItems: "center", gap: "4px",

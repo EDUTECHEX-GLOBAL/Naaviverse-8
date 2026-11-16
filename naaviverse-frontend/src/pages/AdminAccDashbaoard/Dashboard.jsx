@@ -546,6 +546,8 @@ export default function Dashboard() {
   const [loadingData, setLoadingData] = useState(false);
   const [fullUserData, setFullUserData] = useState(null);
   const [loadingUserDetail, setLoadingUserDetail] = useState(false);
+  const [fullPartnerData, setFullPartnerData] = useState(null);
+  const [loadingPartnerDetail, setLoadingPartnerDetail] = useState(false);
   const [selectedActivityUser, setSelectedActivityUser] = useState(null);
   const [approvalConfirmModal, setApprovalConfirmModal] = useState(null); // { type: "approve" | "reject", id, roleName, businessName }
 
@@ -652,14 +654,33 @@ export default function Dashboard() {
   }, [view, roleView, pathRequestsTab, fetchApprovals, fetchPathRequests]);
 
   useEffect(() => {
-    if (!selected) { setFullUserData(null); return; }
-    if (selected.role?.toLowerCase() !== "user") { setFullUserData(null); return; }
-    setLoadingUserDetail(true);
-    axios
-      .get(`${BASE_URL}/api/users/get/${selected.email}`)
-      .then((res) => { if (res.data?.status) setFullUserData(res.data.data); })
-      .catch((err) => console.error("Error fetching full user data:", err))
-      .finally(() => setLoadingUserDetail(false));
+    if (!selected) {
+      setFullUserData(null);
+      setFullPartnerData(null);
+      return;
+    }
+    const roleLower = selected.role?.toLowerCase();
+    if (roleLower === "user") {
+      setFullPartnerData(null);
+      setLoadingUserDetail(true);
+      axios
+        .get(`${BASE_URL}/api/users/get/${encodeURIComponent(selected.email)}`)
+        .then((res) => { if (res.data?.status) setFullUserData(res.data.data); })
+        .catch((err) => console.error("Error fetching full user data:", err))
+        .finally(() => setLoadingUserDetail(false));
+    } else if (roleLower === "partner") {
+      setFullUserData(null);
+      setLoadingPartnerDetail(true);
+      axios
+        .get(`${BASE_URL}/api/partner/get?email=${encodeURIComponent(selected.email)}`)
+        .then((res) => {
+          if (res.data?.data) {
+            setFullPartnerData(res.data.data);
+          }
+        })
+        .catch((err) => console.error("Error fetching full partner data:", err))
+        .finally(() => setLoadingPartnerDetail(false));
+    }
   }, [selected]);
 
   const activeData = roleView === "partner" ? partnerData : userData;
@@ -2185,11 +2206,18 @@ export default function Dashboard() {
           </button>
           <div className="details-hero">
             <div className={`details-avatar ${isPartner ? "partner-avatar" : "user-avatar"}`}>
-              {selected.businessName?.charAt(0).toUpperCase() || "?"}
+              {(isPartner
+                ? (fullPartnerData?.businessName || selected.businessName || fullPartnerData?.firstName || selected.firstName)
+                : (fullUserData?.name || selected.businessName || fullUserData?.username)
+              )?.charAt(0).toUpperCase() || "?"}
             </div>
             <div className="details-hero-info">
               <div className="details-hero-top">
-                <h2>{selected.businessName}</h2>
+                <h2>
+                  {isPartner
+                    ? (fullPartnerData?.businessName || selected.businessName || selected.email)
+                    : (fullUserData?.name || selected.businessName || fullUserData?.username || selected.email)}
+                </h2>
                 <span className={`status-pill ${selected.status}`}>
                   {selected.status === "approved" ? <><SvgCheck size={13} style={{ marginRight: 4 }} /> Verified</> : selected.status === "rejected" ? <><SvgClose size={13} style={{ marginRight: 4 }} /> Rejected</> : selected.status === "deactivated" ? <><SvgBan size={13} style={{ marginRight: 4 }} /> Deactivated</> : <><SvgHourglass size={13} style={{ marginRight: 4 }} /> Pending</>}
                 </span>
@@ -2205,34 +2233,44 @@ export default function Dashboard() {
           </div>
 
           {isPartner ? (
-            <>
-              <div className="details-section-title">Profile Details</div>
-              <div className="details-grid">
-                <DetailItem label="Business Name" value={selected.businessName} icon={<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2" /><path d="M16 21V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v16" /></svg>} />
-                <DetailItem label="Business Type" value={selected.type} />
-                <DetailItem label="Email" value={selected.email} />
-                <DetailItem label="Website" value={selected.website} isLink />
-                <DetailItem label="First Name" value={selected.firstName} />
-                <DetailItem label="Last Name" value={selected.lastName} />
-                <DetailItem label="Position" value={selected.position} />
-                <DetailItem label="Country" value={selected.country} />
-              </div>
-            </>
+            loadingPartnerDetail ? (
+              <div style={{ padding: "40px", textAlign: "center", color: "#9CA3AF", fontSize: "14px" }}>Loading full profile...</div>
+            ) : (
+              <>
+                <div className="details-section-title">Profile Details</div>
+                <div className="details-grid">
+                  <DetailItem label="Business Name" value={fullPartnerData?.businessName || selected.businessName} icon={<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2" /><path d="M16 21V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v16" /></svg>} />
+                  <DetailItem label="Business Type" value={fullPartnerData?.type || fullPartnerData?.partnerType || selected.type} />
+                  <DetailItem label="Email" value={fullPartnerData?.email || selected.email} />
+                  <DetailItem label="Website" value={fullPartnerData?.website || selected.website} isLink />
+                  <DetailItem label="First Name" value={fullPartnerData?.firstName || selected.firstName} />
+                  <DetailItem label="Last Name" value={fullPartnerData?.lastName || selected.lastName} />
+                  <DetailItem label="Position" value={fullPartnerData?.yourPosition || fullPartnerData?.position || selected.position} />
+                  <DetailItem label="Phone" value={fullPartnerData?.phone || fullPartnerData?.phoneNumber || selected.phone || selected.phoneNumber} />
+                  <DetailItem label="Country" value={fullPartnerData?.country || selected.country} />
+                  <DetailItem label="State" value={fullPartnerData?.state || selected.state} />
+                  <DetailItem label="City" value={fullPartnerData?.city || selected.city} />
+                  <DetailItem label="PIN Code" value={fullPartnerData?.pincode || selected.pincode} />
+                  <DetailItem label="Street Address" value={fullPartnerData?.street || selected.street} />
+                  <DetailItem label="Description" value={fullPartnerData?.description || selected.description} />
+                </div>
+              </>
+            )
           ) : loadingUserDetail ? (
             <div style={{ padding: "40px", textAlign: "center", color: "#9CA3AF", fontSize: "14px" }}>Loading full profile...</div>
           ) : (
             <>
               <SectionTitle>Level 1 — Basic Info</SectionTitle>
               <div className="details-grid">
-                <DetailItem label="Full Name" value={fullUserData?.name || selected.businessName} icon={<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>} />
+                <DetailItem label="Full Name" value={fullUserData?.name || selected.businessName || selected.firstName} icon={<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>} />
                 <DetailItem label="Email" value={fullUserData?.email || selected.email} />
-                <DetailItem label="Username" value={fullUserData?.username} />
-                <DetailItem label="Phone" value={fullUserData?.phoneNumber} />
+                <DetailItem label="Username" value={fullUserData?.username || selected.username} />
+                <DetailItem label="Phone" value={fullUserData?.phoneNumber || fullUserData?.phone || selected.phone || selected.phoneNumber} />
                 <DetailItem label="Account Type" value={fullUserData?.userType || selected.type} />
                 <DetailItem label="Country" value={fullUserData?.country || selected.country} />
-                <DetailItem label="State" value={fullUserData?.state} />
-                <DetailItem label="City" value={fullUserData?.city} />
-                <DetailItem label="Postal Code" value={fullUserData?.postalCode} />
+                <DetailItem label="State" value={fullUserData?.state || selected.state} />
+                <DetailItem label="City" value={fullUserData?.city || selected.city} />
+                <DetailItem label="Postal Code" value={fullUserData?.postalCode || fullUserData?.pincode || selected.pincode} />
               </div>
               <SectionTitle>Level 2 — Academic Info</SectionTitle>
               <div className="details-grid">

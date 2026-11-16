@@ -626,6 +626,7 @@ const DraftPathView = () => {
   const [selectedRole, setSelectedRole] = useState("");
   const [marketForm, setMarketForm] = useState(EMPTY_MARKET_FORM);
   const [editingMarketIndex, setEditingMarketIndex] = useState(null);
+  const [marketLoading, setMarketLoading] = useState(false);
   const [replyTexts, setReplyTexts] = useState({});
   const [replyLoading, setReplyLoading] = useState({});
   const [reviewLoading, setReviewLoading] = useState(false);
@@ -872,9 +873,13 @@ const DraftPathView = () => {
     setEditingMarketIndex(null);
     setSelectedRole("");
     setMarketForm(EMPTY_MARKET_FORM);
+    setMarketLoading(false);
   };
 
   const addMarketplaceItem = async () => {
+    if (!marketForm.name || !selectedRole || marketLoading) return;
+    setMarketLoading(true);
+
     const newItem = {
       role: selectedRole,
       category: selectedRole,
@@ -890,67 +895,71 @@ const DraftPathView = () => {
       features: marketForm.features,
     };
 
-    if (editingMarketIndex !== null) {
-      const existingList = currentStep[currentLayer]?.marketplace || [];
-      const existingItem = existingList[editingMarketIndex] || {};
-      const updatedItem = {
-        ...existingItem,
-        ...newItem,
-      };
+    try {
+      if (editingMarketIndex !== null) {
+        const existingList = currentStep[currentLayer]?.marketplace || [];
+        const existingItem = existingList[editingMarketIndex] || {};
+        const updatedItem = {
+          ...existingItem,
+          ...newItem,
+        };
 
-      if (updatedItem._id) {
+        if (updatedItem._id) {
+          try {
+            await axios.put(`${BASE_URL}/api/marketplace/admin/update/${updatedItem._id}`, updatedItem);
+          } catch (err) {
+            console.warn("Could not update marketplace item by id:", err);
+          }
+        }
+
+        setCurrentStep((prev) => {
+          const list = [...(prev[currentLayer]?.marketplace || [])];
+          list[editingMarketIndex] = updatedItem;
+          return {
+            ...prev,
+            [currentLayer]: {
+              ...prev[currentLayer],
+              marketplace: list,
+            },
+          };
+        });
+
+        closeMarketplace();
+        return;
+      }
+
+      const stepId = currentStepIndex !== null ? steps[currentStepIndex]?._id : null;
+
+      if (stepId) {
         try {
-          await axios.put(`${BASE_URL}/api/marketplace/admin/update/${updatedItem._id}`, updatedItem);
+          const userDetails = JSON.parse(localStorage.getItem("partner")) || {};
+          const email = userDetails?.email || userDetails?.user?.email || localStorage.getItem("loginEmail");
+
+          await axios.post(`${BASE_URL}/api/marketplace/add`, {
+            ...newItem,
+            partner_email: email,
+            path_id: id,
+            step_id: stepId,
+            layer: currentLayer,
+          });
         } catch (err) {
-          console.warn("Could not update marketplace item by id:", err);
+          console.error("Marketplace create error:", err);
+          return;
         }
       }
 
-      setCurrentStep((prev) => {
-        const list = [...(prev[currentLayer]?.marketplace || [])];
-        list[editingMarketIndex] = updatedItem;
-        return {
-          ...prev,
-          [currentLayer]: {
-            ...prev[currentLayer],
-            marketplace: list,
-          },
-        };
-      });
+      setCurrentStep((prev) => ({
+        ...prev,
+        [currentLayer]: {
+          ...prev[currentLayer],
+          marketplace: [...(prev[currentLayer]?.marketplace || []), newItem],
+        },
+      }));
 
       closeMarketplace();
-      return;
+    } finally {
+      setMarketLoading(false);
     }
-
-    const stepId = currentStepIndex !== null ? steps[currentStepIndex]?._id : null;
-
-    if (stepId) {
-      try {
-        const userDetails = JSON.parse(localStorage.getItem("partner")) || {};
-        const email = userDetails?.email || userDetails?.user?.email;
-
-        await axios.post(`${BASE_URL}/api/marketplace/add`, {
-          ...newItem,
-          partner_email: email,
-          path_id: id,
-          step_id: stepId,
-          layer: currentLayer,
-        });
-      } catch (err) {
-        console.error("Marketplace create error:", err);
-        return;
-      }
-    }
-
-    setCurrentStep((prev) => ({
-      ...prev,
-      [currentLayer]: {
-        ...prev[currentLayer],
-        marketplace: [...(prev[currentLayer]?.marketplace || []), newItem],
-      },
-    }));
-
-    closeMarketplace();
   };
 
   // ─── Submit for approval ──────────────────────────────────────────────────
@@ -1328,7 +1337,7 @@ const DraftPathView = () => {
         renderInBody(
           <div
             className="modal active"
-            onClick={closeMarketplace}
+            onClick={marketLoading ? undefined : closeMarketplace}
             style={{
               position: "fixed",
               inset: 0,
@@ -1345,6 +1354,7 @@ const DraftPathView = () => {
               boxSizing: "border-box",
             }}
           >
+            <style>{`@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
             <div
               className="modal-content"
               onClick={(e) => e.stopPropagation()}
@@ -1476,6 +1486,7 @@ const DraftPathView = () => {
                   type="button"
                   className="btn-outline"
                   onClick={closeMarketplace}
+                  disabled={marketLoading}
                   style={{
                     flex: "0 0 auto",
                     width: "auto",
@@ -1485,6 +1496,8 @@ const DraftPathView = () => {
                     borderRadius: "30px",
                     lineHeight: "1.3",
                     margin: 0,
+                    opacity: marketLoading ? 0.6 : 1,
+                    cursor: marketLoading ? "not-allowed" : "pointer",
                   }}
                 >
                   Cancel
@@ -1493,7 +1506,7 @@ const DraftPathView = () => {
                   type="button"
                   className="btn-primary"
                   onClick={addMarketplaceItem}
-                  disabled={!marketForm.name || !selectedRole}
+                  disabled={!marketForm.name || !selectedRole || marketLoading}
                   style={{
                     flex: "0 0 auto",
                     width: "auto",
@@ -1503,9 +1516,34 @@ const DraftPathView = () => {
                     borderRadius: "30px",
                     lineHeight: "1.3",
                     margin: 0,
+                    opacity: (!marketForm.name || !selectedRole || marketLoading) ? 0.7 : 1,
+                    cursor: (!marketForm.name || !selectedRole || marketLoading) ? "not-allowed" : "pointer",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: "6px",
                   }}
                 >
-                  {editingMarketIndex !== null ? "Update Item" : "Add to Step"}
+                  {marketLoading ? (
+                    <>
+                      <svg
+                        width="14"
+                        height="14"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        style={{
+                          animation: "spin 0.8s linear infinite",
+                          flexShrink: 0,
+                        }}
+                      >
+                        <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" strokeOpacity="0.25" />
+                        <path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" opacity="0.9" />
+                      </svg>
+                      <span>{editingMarketIndex !== null ? "Updating..." : "Adding..."}</span>
+                    </>
+                  ) : (
+                    editingMarketIndex !== null ? "Update Item" : "Add to Step"
+                  )}
                 </button>
               </div>
             </div>

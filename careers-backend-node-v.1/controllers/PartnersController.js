@@ -259,6 +259,16 @@ const login = async (req, res) => {
         website:            effectiveWebsite,
         email:              partner.email,
         partnerType:        effectivePartnerType,
+        type:               effectivePartnerType,
+        phone:              partner.phone || partner.phoneNumber || "",
+        phoneNumber:        partner.phone || partner.phoneNumber || "",
+        country:            partner.country || "",
+        city:               partner.city || "",
+        state:              partner.state || "",
+        street:             partner.street || "",
+        pincode:            partner.pincode || "",
+        yourPosition:       partner.yourPosition || "",
+        description:        partner.description || "",
         creationSource:     partner.creationSource || (isInternal ? "admin_created" : "self_registered"),
         mustChangePassword: partner.mustChangePassword === true || partner.mustChangePassword === "true",
         accountStatus:      partner.isBlocked ? "inactive" : (approvalStatus === "approved" ? "active" : "pending"),
@@ -674,8 +684,8 @@ const updatePartnerProfile = async (req, res) => {
       country:      req.body.country,
       description:  req.body.description,
       website:      req.body.website,
-      type:         req.body.type,
-      yourPosition: req.body.yourPosition,
+      partnerType:  req.body.partnerType || req.body.type,
+      yourPosition: req.body.yourPosition !== undefined ? req.body.yourPosition : req.body.position,
     };
 
     Object.keys(updatedFields).forEach(
@@ -687,18 +697,33 @@ const updatePartnerProfile = async (req, res) => {
     const isInternal = partner.creationSource === "admin_created";
     const targetStatus = isInternal ? "approved" : "pending";
 
+    const approvalUpdates = {
+      businessName: updatedFields.businessName || partner.businessName || partner.username,
+      firstName:    updatedFields.firstName    || partner.firstName    || partner.username,
+      lastName:     updatedFields.lastName     !== undefined ? updatedFields.lastName : (partner.lastName || ""),
+      website:      updatedFields.website      !== undefined ? updatedFields.website  : (partner.website || ""),
+      position:     updatedFields.yourPosition !== undefined ? updatedFields.yourPosition : (partner.yourPosition || ""),
+      country:      updatedFields.country      !== undefined ? updatedFields.country : (partner.country || ""),
+      type:         updatedFields.partnerType  || updatedFields.type || partner.partnerType || "Distributor",
+      phone:        cleanPhone                 !== undefined ? cleanPhone : (partner.phone || partner.phoneNumber || ""),
+      phoneNumber:  cleanPhone                 !== undefined ? cleanPhone : (partner.phone || partner.phoneNumber || ""),
+      city:         updatedFields.city         !== undefined ? updatedFields.city : (partner.city || ""),
+      state:        updatedFields.state        !== undefined ? updatedFields.state : (partner.state || ""),
+      pincode:      updatedFields.pincode      !== undefined ? updatedFields.pincode : (partner.pincode || ""),
+      street:       updatedFields.street       !== undefined ? updatedFields.street : (partner.street || ""),
+      description:  updatedFields.description  !== undefined ? updatedFields.description : (partner.description || ""),
+    };
+
+    Object.keys(approvalUpdates).forEach(
+      (key) => approvalUpdates[key] === undefined && delete approvalUpdates[key]
+    );
+
     const existingApproval = await Approval.findOne({ email: emailRegex, role: "Partner" });
     if (!existingApproval) {
       await Approval.create({
         role:         "Partner",
-        businessName: updatedFields.businessName || partner.businessName,
-        type:         updatedFields.type         || partner.partnerType || partner.type,
         email:        partner.email,
-        website:      updatedFields.website      || partner.website,
-        firstName:    updatedFields.firstName    || partner.firstName,
-        lastName:     updatedFields.lastName     || partner.lastName,
-        position:     updatedFields.yourPosition || partner.yourPosition,
-        country:      updatedFields.country      || partner.country,
+        ...approvalUpdates,
         date:         new Date().toDateString(),
         status:       targetStatus,
       });
@@ -707,20 +732,21 @@ const updatePartnerProfile = async (req, res) => {
       await logEvent({
         role:        "partner",
         email:       partner.email,
-        displayName: updatedFields.businessName || partner.businessName || partner.username,
-        partnerType: partner.partnerType || "",
+        displayName: approvalUpdates.businessName || partner.businessName || partner.username,
+        partnerType: approvalUpdates.type || partner.partnerType || "",
         eventType:   "approval",
         title:       "Approval request submitted",
-        desc:        `${updatedFields.businessName || partner.businessName} submitted profile for admin review`,
+        desc:        `${approvalUpdates.businessName || partner.businessName} submitted profile for admin review`,
       });
-    } else if (!isInternal && existingApproval.status !== "approved") {
-      existingApproval.status = "pending";
-      existingApproval.businessName = updatedFields.businessName || partner.businessName;
-      existingApproval.website = updatedFields.website || partner.website;
-      await existingApproval.save();
+    } else {
+      if (!isInternal && existingApproval.status !== "approved") {
+        approvalUpdates.status = "pending";
+      }
+      await Approval.updateOne({ email: emailRegex, role: "Partner" }, { $set: approvalUpdates });
     }
 
-    res.status(200).json({ success: true, message: "Profile updated successfully!" });
+    const freshPartner = await Partner.findOne({ email: emailRegex });
+    res.status(200).json({ success: true, message: "Profile updated successfully!", data: freshPartner });
   } catch (error) {
     console.error("Error updating partner profile:", error);
     res.status(500).json({ success: false, message: "Internal server error" });
@@ -770,6 +796,13 @@ const getPartnerByEmail = async (req, res) => {
       if (!partnerObj.yourPosition && approval.position) partnerObj.yourPosition = approval.position;
       if (!partnerObj.partnerType && approval.type) partnerObj.partnerType = approval.type;
       if (!partnerObj.type && approval.type) partnerObj.type = approval.type;
+      if (!partnerObj.phone && (approval.phone || approval.phoneNumber)) partnerObj.phone = approval.phone || approval.phoneNumber;
+      if (!partnerObj.phoneNumber && (approval.phone || approval.phoneNumber)) partnerObj.phoneNumber = approval.phone || approval.phoneNumber;
+      if (!partnerObj.street && approval.street) partnerObj.street = approval.street;
+      if (!partnerObj.city && approval.city) partnerObj.city = approval.city;
+      if (!partnerObj.state && approval.state) partnerObj.state = approval.state;
+      if (!partnerObj.pincode && approval.pincode) partnerObj.pincode = approval.pincode;
+      if (!partnerObj.description && approval.description) partnerObj.description = approval.description;
     }
 
     if (!partnerObj.businessName) {
@@ -779,6 +812,17 @@ const getPartnerByEmail = async (req, res) => {
       partnerObj.firstName = partnerObj.username || cleanEmail.split("@")[0];
     }
     partnerObj.type = partnerObj.type || partnerObj.partnerType || "Distributor";
+    partnerObj.partnerType = partnerObj.partnerType || partnerObj.type || "Distributor";
+    partnerObj.yourPosition = partnerObj.yourPosition || partnerObj.position || "";
+    partnerObj.position = partnerObj.yourPosition;
+    partnerObj.phone = partnerObj.phone || partnerObj.phoneNumber || "";
+    partnerObj.phoneNumber = partnerObj.phone;
+    partnerObj.country = partnerObj.country || "India";
+    partnerObj.street = partnerObj.street || "";
+    partnerObj.city = partnerObj.city || "";
+    partnerObj.state = partnerObj.state || "";
+    partnerObj.pincode = partnerObj.pincode || "";
+    partnerObj.description = partnerObj.description || "";
     partnerObj.approvalStatus = approvalStatus;
 
     const isApproved = approvalStatus === "approved";
@@ -796,6 +840,13 @@ const getPartnerByEmail = async (req, res) => {
             country: partnerObj.country || "India",
             yourPosition: partnerObj.yourPosition || "",
             partnerType: partnerObj.partnerType || partnerObj.type || "Distributor",
+            phone: partnerObj.phone || "",
+            phoneNumber: partnerObj.phoneNumber || "",
+            street: partnerObj.street || "",
+            city: partnerObj.city || "",
+            state: partnerObj.state || "",
+            pincode: partnerObj.pincode || "",
+            description: partnerObj.description || "",
             status: true,
             accountStatus: "active",
             isBlocked: false,

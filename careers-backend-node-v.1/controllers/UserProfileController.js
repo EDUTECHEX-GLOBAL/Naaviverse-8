@@ -27,7 +27,7 @@ const addUserProfile = async (req, res) => {
             ];
 
             fieldsToUpdate.forEach(field => {
-                if (!user[field]) {
+                if (req.body[field] !== undefined) {
                     user[field] = req.body[field];
                     profileUpdated = true;
                 }
@@ -66,6 +66,33 @@ const addUserProfile = async (req, res) => {
             if (profileUpdated) {
                 await user.save();
                 console.log('User profile updated:', user);  // Debugging line
+
+                // Sync to Approval collection
+                try {
+                    const Approval = require('../models/ApprovalModel');
+                    if (user.email) {
+                        await Approval.findOneAndUpdate(
+                            { email: { $regex: new RegExp(`^${user.email.trim().replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&")}$`, "i") }, role: "User" },
+                            {
+                                $set: {
+                                    businessName: user.name || user.username || "",
+                                    firstName: user.name || user.username || "",
+                                    country: user.country || "",
+                                    type: user.userType || "student",
+                                    phone: user.phoneNumber || "",
+                                    phoneNumber: user.phoneNumber || "",
+                                    city: user.city || "",
+                                    state: user.state || "",
+                                    pincode: user.postalCode || "",
+                                }
+                            },
+                            { upsert: true }
+                        );
+                    }
+                } catch (e) {
+                    console.warn("Could not sync approval record in addUserProfile:", e.message);
+                }
+
                 return res.json({
                     status: true,
                     message: 'Profile details added successfully',
@@ -97,6 +124,32 @@ const addUserProfile = async (req, res) => {
 
             await newUser.save();
             console.log('New user created:', newUser);
+
+            // Sync new user to Approval collection
+            try {
+                const Approval = require('../models/ApprovalModel');
+                if (newUser.email) {
+                    await Approval.findOneAndUpdate(
+                        { email: { $regex: new RegExp(`^${newUser.email.trim().replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&")}$`, "i") }, role: "User" },
+                        {
+                            $set: {
+                                businessName: newUser.name || newUser.username || "",
+                                firstName: newUser.name || newUser.username || "",
+                                country: newUser.country || "",
+                                type: newUser.userType || "student",
+                                phone: newUser.phoneNumber || "",
+                                phoneNumber: newUser.phoneNumber || "",
+                                city: newUser.city || "",
+                                state: newUser.state || "",
+                                pincode: newUser.postalCode || "",
+                            }
+                        },
+                        { upsert: true }
+                    );
+                }
+            } catch (e) {
+                console.warn("Could not sync approval record for new user:", e.message);
+            }
 
             // [OK] Award welcome bonus to brand new users
             try {
@@ -207,22 +260,28 @@ const updateUserProfile = async (req, res) => {
 
         // [OK] Sync approval record if present so Admin dashboard stays updated
         try {
-            const ApprovalModel = require('../models/ApprovalsModel');
+            const Approval = require('../models/ApprovalModel');
             if (user.email) {
-                await ApprovalModel.findOneAndUpdate(
-                    { email: { $regex: new RegExp(`^${user.email.trim()}$`, "i") }, role: "User" },
+                await Approval.findOneAndUpdate(
+                    { email: { $regex: new RegExp(`^${user.email.trim().replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&")}$`, "i") }, role: "User" },
                     {
                         $set: {
-                            businessName: user.name || "",
-                            firstName: user.name || "",
+                            businessName: user.name || user.username || "",
+                            firstName: user.name || user.username || "",
                             country: user.country || "",
-                            type: user.userType || "Student"
+                            type: user.userType || "student",
+                            phone: user.phoneNumber || "",
+                            phoneNumber: user.phoneNumber || "",
+                            city: user.city || "",
+                            state: user.state || "",
+                            pincode: user.postalCode || "",
                         }
-                    }
+                    },
+                    { upsert: true }
                 );
             }
         } catch (e) {
-            console.warn("Could not sync approval record:", e.message);
+            console.warn("Could not sync approval record in updateUserProfile:", e.message);
         }
 
         return res.json({ status: true, message: "Profile updated successfully", data: user });
@@ -239,8 +298,9 @@ const updateUserProfile = async (req, res) => {
 const getUserProfile = async (req, res) => {
     try {
         const rawEmail = (req.params.email || "").trim();
+        const cleanEmail = rawEmail.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&");
         const user = await userModel.findOne({
-            email: { $regex: new RegExp(`^${rawEmail}$`, "i") }
+            email: { $regex: new RegExp(`^${cleanEmail}$`, "i") }
         });
 
         if (!user) {
@@ -268,6 +328,7 @@ const getUserProfile = async (req, res) => {
             status: true,
             data: {
                 ...user._doc, // Spread other user fields
+                name: user.name || user.username || "",
                 user_level: user.user_level || 0, // Include user_level in response
             },
             profileComplete: isProfileComplete,
@@ -286,7 +347,7 @@ const updateLevelTwoProfile = async (req, res) => {
 };
 
 const addPersonality = async (req, res) => {
-    const { userId, personality } = req.body; // Get userId and personality from the request body
+    const { userId, personality, email } = req.body; // Get userId and personality from the request body
 
     // Ensure personality is valid
     const validPersonalities = ['realistic', 'investigative', 'artistic', 'social', 'enterprising', 'conventional'];
@@ -295,8 +356,28 @@ const addPersonality = async (req, res) => {
     }
 
     try {
-        // Find the user by userId
-        const user = await userModel.findById(userId);
+        const mongoose = require('mongoose');
+        let user = null;
+        if (userId && mongoose.Types.ObjectId.isValid(userId)) {
+            user = await userModel.findById(userId);
+        }
+        if (!user && (email || req.body.email)) {
+            const rawEmail = (email || req.body.email).trim().replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&");
+            user = await userModel.findOne({ email: { $regex: new RegExp(`^${rawEmail}$`, "i") } });
+        }
+
+        // Check if the user exists
+        if (!user) {
+            return res.status(404).json({ status: false, message: 'User not found' });
+        }
+
+        // Update the user's personality field
+        user.personality = personality;
+        user.user_level = 3;
+        await user.save(); // Save the updated user data
+
+        // Respond with success
+        return res.status(200).json({ status: true, message: 'Personality data added successfully', data: user });
 
         // Check if the user exists
         if (!user) {

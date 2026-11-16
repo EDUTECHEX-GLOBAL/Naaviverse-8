@@ -4,6 +4,7 @@ const { getApprovalEmailContent, getRejectionEmailContent } = require("../utils/
 const User = require("../models/UsersModel");
 const Partner = require("../models/PartnerModel");
 const { validatePersonName } = require("../utils/emailValidator");
+const crypto = require("crypto");
 
 exports.createApproval = async (req, res) => {
   try {
@@ -64,41 +65,89 @@ exports.getApprovals = async (req, res) => {
 
     const approvals = await Approval.find(query).sort({ createdAt: -1 });
 
-    // Enrich Partner approvals with partnerScope
     const normRole = role ? role.charAt(0).toUpperCase() + role.slice(1).toLowerCase() : null;
-    if (normRole === "Partner" || !role) {
-      const partnerEmails = approvals
-        .filter((a) => a.role === "Partner" && a.email)
-        .map((a) => a.email.toLowerCase().trim());
 
-      const partners = partnerEmails.length
-        ? await Partner.find({ email: { $in: partnerEmails } })
-            .select("email creationSource partnerType")
-            .lean()
-        : [];
+    // Collect emails for both Partner and User enrichment
+    const partnerEmails = approvals
+      .filter((a) => a.role === "Partner" && a.email)
+      .map((a) => a.email.toLowerCase().trim());
 
-      const pMap = new Map();
-      partners.forEach((p) => {
-        if (p.email) pMap.set(p.email.toLowerCase().trim(), p);
-      });
+    const userEmails = approvals
+      .filter((a) => a.role === "User" && a.email)
+      .map((a) => a.email.toLowerCase().trim());
 
-      const enriched = approvals.map((a) => {
-        const obj = a.toObject();
-        if (obj.role === "Partner") {
-          const p = obj.email ? pMap.get(obj.email.toLowerCase().trim()) : null;
-          const isInternal = Boolean(
-            (p && (p.creationSource === "admin_created" || (p.partnerType && String(p.partnerType).toLowerCase() === "internal"))) ||
-            (obj.businessName && /naaviverse\s+internal/i.test(obj.businessName))
-          );
-          obj.partnerScope = isInternal ? "internal" : "external";
+    const [partners, users] = await Promise.all([
+      partnerEmails.length
+        ? Partner.find({ email: { $in: partnerEmails } }).lean()
+        : Promise.resolve([]),
+      userEmails.length
+        ? User.find({ email: { $in: userEmails } }).lean()
+        : Promise.resolve([]),
+    ]);
+
+    const pMap = new Map();
+    partners.forEach((p) => {
+      if (p.email) pMap.set(p.email.toLowerCase().trim(), p);
+    });
+
+    const uMap = new Map();
+    users.forEach((u) => {
+      if (u.email) uMap.set(u.email.toLowerCase().trim(), u);
+    });
+
+    const enriched = approvals.map((a) => {
+      const obj = a.toObject ? a.toObject() : { ...a };
+      if (obj.role === "Partner") {
+        const p = obj.email ? pMap.get(obj.email.toLowerCase().trim()) : null;
+        const isInternal = Boolean(
+          (p && (p.creationSource === "admin_created" || (p.partnerType && String(p.partnerType).toLowerCase() === "internal"))) ||
+          (obj.businessName && /naaviverse\s+internal/i.test(obj.businessName))
+        );
+        obj.partnerScope = isInternal ? "internal" : "external";
+        if (p) {
+          obj.businessName = p.businessName || obj.businessName || p.username || "";
+          obj.firstName    = p.firstName    || obj.firstName    || p.username || "";
+          obj.lastName     = p.lastName     || obj.lastName     || "";
+          obj.website      = p.website      || obj.website      || "";
+          obj.country      = p.country      || obj.country      || "";
+          obj.position     = p.yourPosition || obj.position     || "";
+          obj.type         = p.partnerType  || obj.type         || "Distributor";
+          obj.phone        = p.phone        || p.phoneNumber    || obj.phone || "";
+          obj.phoneNumber  = p.phone        || p.phoneNumber    || obj.phoneNumber || "";
+          obj.city         = p.city         || obj.city         || "";
+          obj.state        = p.state        || obj.state        || "";
+          obj.pincode      = p.pincode      || obj.pincode      || "";
+          obj.street       = p.street       || obj.street       || "";
+          obj.description  = p.description  || obj.description  || "";
+          obj.logo         = p.logo         || obj.logo         || "";
         }
-        return obj;
-      });
+      } else if (obj.role === "User") {
+        const u = obj.email ? uMap.get(obj.email.toLowerCase().trim()) : null;
+        if (u) {
+          obj.businessName       = u.name || obj.businessName || u.username || "";
+          obj.firstName          = u.name || obj.firstName    || u.username || "";
+          obj.username           = u.username || obj.username || "";
+          obj.country            = u.country || obj.country   || "";
+          obj.type               = u.userType || obj.type     || "student";
+          obj.phone              = u.phoneNumber || obj.phone || "";
+          obj.phoneNumber        = u.phoneNumber || obj.phoneNumber || "";
+          obj.city               = u.city || obj.city || "";
+          obj.state              = u.state || obj.state || "";
+          obj.postalCode         = u.postalCode || obj.pincode || "";
+          obj.school             = u.school || "";
+          obj.grade              = u.grade || "";
+          obj.stream             = u.stream || "";
+          obj.curriculum         = u.curriculum || "";
+          obj.performance        = u.performance || "";
+          obj.financialSituation = u.financialSituation || "";
+          obj.linkedin           = u.linkedin || "";
+          obj.personality        = u.personality || "";
+        }
+      }
+      return obj;
+    });
 
-      return res.json({ status: true, data: enriched });
-    }
-
-    res.json({ status: true, data: approvals });
+    return res.json({ status: true, data: enriched });
   } catch (err) {
     console.error("getApprovals error:", err);
     res.status(500).json({ status: false, message: "Error fetching approvals" });
@@ -231,6 +280,33 @@ exports.updateApproval = async (req, res) => {
         if (approval.position) partnerUpdates.yourPosition = approval.position;
 
         await Partner.findOneAndUpdate(emailQuery, partnerUpdates);
+
+        // Ensure User record is also activated so approved partner can access and work in both User Flow and Partner Flow
+        const existingUserRecord = await User.findOne(emailQuery);
+        if (existingUserRecord) {
+          existingUserRecord.status = "active";
+          existingUserRecord.accountStatus = "active";
+          existingUserRecord.isBlocked = false;
+          existingUserRecord.OTPverified = true;
+          await existingUserRecord.save();
+        } else {
+          const rawUsername = (approval.firstName || approval.businessName || approval.email.split("@")[0]).replace(/[^a-zA-Z0-9_]/g, "");
+          const uniqueSuffix = Math.floor(1000 + Math.random() * 9000);
+          const newUsername = `${rawUsername || "user"}_${uniqueSuffix}`;
+          await User.create({
+            email: approval.email.toLowerCase().trim(),
+            name: approval.firstName || approval.businessName || rawUsername,
+            username: newUsername,
+            usernameLower: newUsername.toLowerCase(),
+            password: crypto.randomBytes(16).toString("hex"),
+            profilePicture: "",
+            userType: "user",
+            OTPverified: true,
+            status: "active",
+            accountStatus: "active",
+            isBlocked: false,
+          }).catch(() => {});
+        }
       }
     } else if (status === "rejected") {
       const { subject: rejSubject, html: rejHtml } = getRejectionEmailContent({
@@ -241,12 +317,21 @@ exports.updateApproval = async (req, res) => {
       });
 
       sendNotificationMail(approval.email, rejSubject, rejHtml);
+
+      const emailQuery = { email: { $regex: new RegExp("^" + (approval.email || "").trim() + "$", "i") } };
+      if (isUser) {
+        await User.findOneAndUpdate(emailQuery, { status: "inactive" });
+      } else {
+        await Partner.findOneAndUpdate(emailQuery, { status: false, accountStatus: "inactive" });
+        await User.findOneAndUpdate(emailQuery, { status: "inactive" });
+      }
     } else if (status === "deactivated") {
       const emailQuery = { email: { $regex: new RegExp("^" + (approval.email || "").trim() + "$", "i") } };
       if (isUser) {
         await User.findOneAndUpdate(emailQuery, { status: "inactive", isBlocked: true });
       } else {
         await Partner.findOneAndUpdate(emailQuery, { status: false, isBlocked: true, accountStatus: "inactive" });
+        await User.findOneAndUpdate(emailQuery, { status: "inactive", isBlocked: true });
       }
     }
 
@@ -331,6 +416,33 @@ exports.activateApproval = async (req, res) => {
       if (approval.position) partnerUpdates.yourPosition = approval.position;
 
       await Partner.findOneAndUpdate(emailQuery, partnerUpdates);
+
+      // Ensure User record is also activated so approved partner can access and work in both User Flow and Partner Flow
+      const existingUserRecord = await User.findOne(emailQuery);
+      if (existingUserRecord) {
+        existingUserRecord.status = "active";
+        existingUserRecord.accountStatus = "active";
+        existingUserRecord.isBlocked = false;
+        existingUserRecord.OTPverified = true;
+        await existingUserRecord.save();
+      } else {
+        const rawUsername = (approval.firstName || approval.businessName || approval.email.split("@")[0]).replace(/[^a-zA-Z0-9_]/g, "");
+        const uniqueSuffix = Math.floor(1000 + Math.random() * 9000);
+        const newUsername = `${rawUsername || "user"}_${uniqueSuffix}`;
+        await User.create({
+          email: approval.email.toLowerCase().trim(),
+          name: approval.firstName || approval.businessName || rawUsername,
+          username: newUsername,
+          usernameLower: newUsername.toLowerCase(),
+          password: crypto.randomBytes(16).toString("hex"),
+          profilePicture: "",
+          userType: "user",
+          OTPverified: true,
+          status: "active",
+          accountStatus: "active",
+          isBlocked: false,
+        }).catch(() => {});
+      }
     }
 
     res.json({ status: true, data: approval, message: "Record activated in DB successfully" });

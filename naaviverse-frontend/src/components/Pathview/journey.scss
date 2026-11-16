@@ -267,11 +267,53 @@ body {
   .draft-badge {
     background: #f59e0b;
     color: white;
-    padding: 0.2rem 0.75rem;
-    border-radius: 40px;
-    font-size: 0.7rem;
-    font-weight: 600;
-    letter-spacing: 0.3px;
+    padding: 2.5px 8.5px;
+    border-radius: 999px;
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.25px;
+    line-height: 1.2;
+    white-space: nowrap;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: fit-content;
+    max-width: fit-content;
+    height: auto;
+    box-sizing: border-box;
+
+    &.changes-requested-badge {
+      font-size: 0.61rem;
+      padding: 2px 8px;
+      letter-spacing: 0.2px;
+    }
+  }
+}
+
+.draft-badge {
+  background: #f59e0b;
+  color: white;
+  padding: 2.5px 8.5px;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.25px;
+  line-height: 1.2;
+  white-space: nowrap;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  max-width: fit-content;
+  height: auto;
+  box-sizing: border-box;
+
+  &.changes-requested-badge {
+    font-size: 0.61rem;
+    padding: 2px 8px;
+    letter-spacing: 0.2px;
   }
 }
 
@@ -3421,12 +3463,10 @@ body {
 }
 
 /* ═════════════════════════════════════════════════════════════════════════
-   TABLET / IPAD PRO 10 VIEW (<= 1024px) - Non-wrapping badge and wrapping title
-   Desktop (> 1024px) is left completely untouched.
+   TABLET / IPAD VIEW (<= 1366px) - Compact non-wrapping badge for all iPad & tablet versions
    Mobile (<= 768px) is handled in the dedicated section below.
    ═════════════════════════════════════════════════════════════════════════ */
-@media (max-width: 1024px),
-       (min-width: 1025px) and (max-width: 1180px) and (max-height: 840px) {
+@media (max-width: 1366px) {
   .path-title-section {
     display: flex !important;
     flex-wrap: wrap !important;

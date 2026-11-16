@@ -37,7 +37,8 @@ const userSchema = new mongoose.Schema({
   user_level: { type: Number, default: 0 },
   profileComplete: { type: Boolean, default: false },
   personality: { type: String, enum: ['realistic', 'investigative', 'artistic', 'social', 'enterprising', 'conventional'], default: 'realistic' },
-  status: { type: String, enum: ['active', 'inactive', 'false'], default: 'active' },
+  status: { type: String, enum: ['active', 'inactive', 'pending', 'approved', 'rejected', 'false', 'true'], default: 'pending' },
+  accountStatus: { type: String, enum: ['active', 'inactive', 'pending'], default: 'pending' },
   // ADD this line inside userSchema fields:
 selectedPath: { type: mongoose.Schema.Types.ObjectId, ref: "paths", default: null },
 }, { timestamps: true });
@@ -64,6 +65,15 @@ userSchema.pre("save", async function (next) {
 
 userSchema.methods.matchPassword = async function (enteredPassword) {
   return bcrypt.compare(enteredPassword, this.password);
+};
+
+// Safe OTP expiry check (10 minutes)
+userSchema.methods.isOTPExpired = function () {
+  if (!this.OTPCreatedTime) return true;
+  const created = new Date(this.OTPCreatedTime).getTime();
+  const now = Date.now();
+  const diffMinutes = (now - created) / (1000 * 60);
+  return diffMinutes > 10;
 };
 
 module.exports = mongoose.model('naavi_users', userSchema);

@@ -70,6 +70,45 @@
   }
 }
 
+/* --------------------------------------------------------------------------
+   Hide Floating Chatbot Trigger Button when Dropdowns, Modals, or Drawers are open
+   -------------------------------------------------------------------------- */
+body:has(.epm-overlay),
+body:has(.epm-modal),
+body:has(.epm-dropdown-menu),
+body:has(.epm-select-wrap.is-open),
+body:has(.is-open),
+body:has([class*="dropdown-menu"]),
+body:has([class*="dropdown"].show),
+body:has([class*="dropdown"].open),
+body:has([class*="Dropdown"].show),
+body:has([class*="Dropdown"].open),
+body:has(.dropdown-menu.show),
+body:has(.pcrm-filter-menu),
+body:has(.pcrm-modal-overlay),
+body:has(.pcrm-modal),
+body:has(.ant-select-dropdown),
+body:has(.ant-dropdown),
+body:has(.nice-select.open),
+body:has(.modal.show),
+body:has(.modal-backdrop),
+body:has(.modal-overlay),
+body:has(.step-popup-overlay),
+body:has(.mp-overlay),
+body:has(.admin-feedback-backdrop),
+body:has([class*="drawer-overlay"]),
+body:has(.cart-drawer-overlay),
+body:has([class*="modal"].open),
+body:has([class*="modal"].active) {
+  .naavi-partner-chat-floating-btn,
+  .naavi-partner-chatbot-root {
+    display: none !important;
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+}
+
 .naavi-partner-chat-logo-ring {
   width: 48px;
   height: 48px;
