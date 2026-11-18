@@ -1,0 +1,1234 @@
+[
+  {
+    "benchmark_id": "cbse_g09_standard_balanced_v1",
+    "benchmark_version": "v1.0",
+    "scenario_name": "Grade 9 CBSE Science \u2013 Standard Balanced CBSE CS Track (48m)",
+    "starting_grade": 9,
+    "required_timeline_months": 48,
+    "route_archetype": "standard_balanced",
+    "anonymized_student_profile": {
+      "synthetic_benchmark_id": "cbse_g09_standard_balanced_v1",
+      "is_synthetic_benchmark": true,
+      "student_name": "Synthetic_CBSE_Student_G9_standard_balanced",
+      "education_board": "CBSE",
+      "stream": "Science (PCM + Computer Science)",
+      "starting_grade": 9,
+      "current_grade": 9,
+      "target_institution": "UC Irvine",
+      "intended_major": "Computer Science",
+      "weekly_available_hours": 15,
+      "financial_budget_annual_usd": 65000,
+      "requires_scholarship": false,
+      "academic_standing": "Top 10% in Class"
+    },
+    "weekly_study_hours": 15,
+    "budget_constraints": {
+      "tier": "MODERATE",
+      "max_annual_usd": 65000,
+      "need_scholarship": false
+    },
+    "academic_background": {
+      "curriculum": "CBSE All India Senior School Certificate Examination",
+      "subjects": [
+        "Physics (042)",
+        "Chemistry (043)",
+        "Mathematics (041)",
+        "Computer Science (083)",
+        "English Core (301)"
+      ],
+      "grade_timeline_months": 48,
+      "target_degree": "Bachelor of Science in Computer Science (USA)"
+    },
+    "expected_academic_milestones": [
+      "CBSE Grade 9 Physics, Chemistry, Math & CS Foundation",
+      "SAT / Standardized Testing Preparation and Registration",
+      "Extracurricular CS Project and GitHub Repository Portfolio",
+      "Common App / UC Application Submission & Personal Insight Questions",
+      "Class 12 CBSE Board Examination & Official Transcripts",
+      "Statement of Intent to Register (SIR) Acceptance",
+      "Form I-20 Issuance, SEVIS I-901 Fee Payment, and DS-160 Filing",
+      "US Consulate F-1 Visa Clearance Interview",
+      "Step 206 - Finalize Forex Card, Student Health Insurance and Packing Checklist"
+    ],
+    "expected_prerequisite_constraints": [
+      "CBSE Grade 11 prerequisites precede Grade 12 advanced curriculum",
+      "Standardized testing scheduled prior to university application deadlines",
+      "University offer acceptance (SIR) precedes Form I-20 issuance",
+      "Form I-20 and SEVIS fee strictly precede US Consulate F-1 Visa Interview",
+      "F-1 Visa clearance strictly precedes Step 206 Pre-departure Readiness"
+    ],
+    "expected_route_characteristics": {
+      "pacing": "balanced",
+      "focus": "CBSE PCM + Standard Extracurriculars + Standard Testing"
+    },
+    "policy_evidence_requirements": [
+      "UC Irvine Computer Science: A-G Subject Requirements & Test-Blind Policy",
+      "Purdue University CS: Early Action Deadline November 1 & Direct to Major CS",
+      "Arizona State University: Rolling Admission & Core Competency Verification"
+    ],
+    "expected_final_destination": "Step 206 - Pre-departure Readiness & F-1 Visa",
+    "evaluation_rules": {
+      "weights_version": "v1.0_canonical",
+      "strict_step_206_enforced": true,
+      "zero_college_coursework_enforced": true,
+      "minimum_passing_score": 85.0
+    },
+    "created_at": "2026-11-15T12:39:23.547691+00:00",
+    "dataset_partition": "BENCHMARK_CANONICAL"
+  },
+  {
+    "benchmark_id": "cbse_g09_accelerated_sprint_v1",
+    "benchmark_version": "v1.0",
+    "scenario_name": "Grade 9 CBSE Science \u2013 Accelerated Sprint Early-Testing Track (48m)",
+    "starting_grade": 9,
+    "required_timeline_months": 48,
+    "route_archetype": "accelerated_sprint",
+    "anonymized_student_profile": {
+      "synthetic_benchmark_id": "cbse_g09_accelerated_sprint_v1",
+      "is_synthetic_benchmark": true,
+      "student_name": "Synthetic_CBSE_Student_G9_accelerated_sprint",
+      "education_board": "CBSE",
+      "stream": "Science (PCM + Computer Science)",
+      "starting_grade": 9,
+      "current_grade": 9,
+      "target_institution": "UC Irvine",
+      "intended_major": "Computer Science",
+      "weekly_available_hours": 22,
+      "financial_budget_annual_usd": 70000,
+      "requires_scholarship": false,
+      "academic_standing": "Top 10% in Class"
+    },
+    "weekly_study_hours": 22,
+    "budget_constraints": {
+      "tier": "MODERATE_HIGH",
+      "max_annual_usd": 70000,
+      "need_scholarship": false
+    },
+    "academic_background": {
+      "curriculum": "CBSE All India Senior School Certificate Examination",
+      "subjects": [
+        "Physics (042)",
+        "Chemistry (043)",
+        "Mathematics (041)",
+        "Computer Science (083)",
+        "English Core (301)"
+      ],
+      "grade_timeline_months": 48,
+      "target_degree": "Bachelor of Science in Computer Science (USA)"
+    },
+    "expected_academic_milestones": [
+      "CBSE Grade 9 Physics, Chemistry, Math & CS Foundation",
+      "SAT / Standardized Testing Preparation and Registration",
+      "Extracurricular CS Project and GitHub Repository Portfolio",
+      "Common App / UC Application Submission & Personal Insight Questions",
+      "Class 12 CBSE Board Examination & Official Transcripts",
+      "Statement of Intent to Register (SIR) Acceptance",
+      "Form I-20 Issuance, SEVIS I-901 Fee Payment, and DS-160 Filing",
+      "US Consulate F-1 Visa Clearance Interview",
+      "Step 206 - Finalize Forex Card, Student Health Insurance and Packing Checklist"
+    ],
+    "expected_prerequisite_constraints": [
+      "CBSE Grade 11 prerequisites precede Grade 12 advanced curriculum",
+      "Standardized testing scheduled prior to university application deadlines",
+      "University offer acceptance (SIR) precedes Form I-20 issuance",
+      "Form I-20 and SEVIS fee strictly precede US Consulate F-1 Visa Interview",
+      "F-1 Visa clearance strictly precedes Step 206 Pre-departure Readiness"
+    ],
+    "expected_route_characteristics": {
+      "pacing": "compressed",
+      "focus": "Early SAT/TOEFL completion + CS Portfolio Fast-track"
+    },
+    "policy_evidence_requirements": [
+      "UC Irvine Computer Science: A-G Subject Requirements & Test-Blind Policy",
+      "Purdue University CS: Early Action Deadline November 1 & Direct to Major CS",
+      "Arizona State University: Rolling Admission & Core Competency Verification"
+    ],
+    "expected_final_destination": "Step 206 - Pre-departure Readiness & F-1 Visa",
+    "evaluation_rules": {
+      "weights_version": "v1.0_canonical",
+      "strict_step_206_enforced": true,
+      "zero_college_coursework_enforced": true,
+      "minimum_passing_score": 85.0
+    },
+    "created_at": "2026-11-15T12:39:23.547748+00:00",
+    "dataset_partition": "BENCHMARK_CANONICAL"
+  },
+  {
+    "benchmark_id": "cbse_g09_research_olympiad_v1",
+    "benchmark_version": "v1.0",
+    "scenario_name": "Grade 9 CBSE Science \u2013 Research & Olympiad Honors Track (48m)",
+    "starting_grade": 9,
+    "required_timeline_months": 48,
+    "route_archetype": "research_olympiad",
+    "anonymized_student_profile": {
+      "synthetic_benchmark_id": "cbse_g09_research_olympiad_v1",
+      "is_synthetic_benchmark": true,
+      "student_name": "Synthetic_CBSE_Student_G9_research_olympiad",
+      "education_board": "CBSE",
+      "stream": "Science (PCM + Computer Science)",
+      "starting_grade": 9,
+      "current_grade": 9,
+      "target_institution": "UC Irvine",
+      "intended_major": "Computer Science",
+      "weekly_available_hours": 25,
+      "financial_budget_annual_usd": 65000,
+      "requires_scholarship": false,
+      "academic_standing": "Top 10% in Class"
+    },
+    "weekly_study_hours": 25,
+    "budget_constraints": {
+      "tier": "MODERATE",
+      "max_annual_usd": 65000,
+      "need_scholarship": false
+    },
+    "academic_background": {
+      "curriculum": "CBSE All India Senior School Certificate Examination",
+      "subjects": [
+        "Physics (042)",
+        "Chemistry (043)",
+        "Mathematics (041)",
+        "Computer Science (083)",
+        "English Core (301)"
+      ],
+      "grade_timeline_months": 48,
+      "target_degree": "Bachelor of Science in Computer Science (USA)"
+    },
+    "expected_academic_milestones": [
+      "CBSE Grade 9 Physics, Chemistry, Math & CS Foundation",
+      "SAT / Standardized Testing Preparation and Registration",
+      "Extracurricular CS Project and GitHub Repository Portfolio",
+      "Common App / UC Application Submission & Personal Insight Questions",
+      "Class 12 CBSE Board Examination & Official Transcripts",
+      "Statement of Intent to Register (SIR) Acceptance",
+      "Form I-20 Issuance, SEVIS I-901 Fee Payment, and DS-160 Filing",
+      "US Consulate F-1 Visa Clearance Interview",
+      "Step 206 - Finalize Forex Card, Student Health Insurance and Packing Checklist"
+    ],
+    "expected_prerequisite_constraints": [
+      "CBSE Grade 11 prerequisites precede Grade 12 advanced curriculum",
+      "Standardized testing scheduled prior to university application deadlines",
+      "University offer acceptance (SIR) precedes Form I-20 issuance",
+      "Form I-20 and SEVIS fee strictly precede US Consulate F-1 Visa Interview",
+      "F-1 Visa clearance strictly precedes Step 206 Pre-departure Readiness"
+    ],
+    "expected_route_characteristics": {
+      "pacing": "rigorous",
+      "focus": "USACO / INOI, Deep CS Research Paper, IEEE Submission"
+    },
+    "policy_evidence_requirements": [
+      "UC Irvine Computer Science: A-G Subject Requirements & Test-Blind Policy",
+      "Purdue University CS: Early Action Deadline November 1 & Direct to Major CS",
+      "Arizona State University: Rolling Admission & Core Competency Verification"
+    ],
+    "expected_final_destination": "Step 206 - Pre-departure Readiness & F-1 Visa",
+    "evaluation_rules": {
+      "weights_version": "v1.0_canonical",
+      "strict_step_206_enforced": true,
+      "zero_college_coursework_enforced": true,
+      "minimum_passing_score": 85.0
+    },
+    "created_at": "2026-11-15T12:39:23.547778+00:00",
+    "dataset_partition": "BENCHMARK_CANONICAL"
+  },
+  {
+    "benchmark_id": "cbse_g09_budget_conscious_v1",
+    "benchmark_version": "v1.0",
+    "scenario_name": "Grade 9 CBSE Science \u2013 Budget Conscious & Scholarship Focused Track (48m)",
+    "starting_grade": 9,
+    "required_timeline_months": 48,
+    "route_archetype": "budget_conscious",
+    "anonymized_student_profile": {
+      "synthetic_benchmark_id": "cbse_g09_budget_conscious_v1",
+      "is_synthetic_benchmark": true,
+      "student_name": "Synthetic_CBSE_Student_G9_budget_conscious",
+      "education_board": "CBSE",
+      "stream": "Science (PCM + Computer Science)",
+      "starting_grade": 9,
+      "current_grade": 9,
+      "target_institution": "UC Irvine",
+      "intended_major": "Computer Science",
+      "weekly_available_hours": 18,
+      "financial_budget_annual_usd": 35000,
+      "requires_scholarship": true,
+      "academic_standing": "Top 10% in Class"
+    },
+    "weekly_study_hours": 18,
+    "budget_constraints": {
+      "tier": "BUDGET_CONSTRAINED",
+      "max_annual_usd": 35000,
+      "need_scholarship": true
+    },
+    "academic_background": {
+      "curriculum": "CBSE All India Senior School Certificate Examination",
+      "subjects": [
+        "Physics (042)",
+        "Chemistry (043)",
+        "Mathematics (041)",
+        "Computer Science (083)",
+        "English Core (301)"
+      ],
+      "grade_timeline_months": 48,
+      "target_degree": "Bachelor of Science in Computer Science (USA)"
+    },
+    "expected_academic_milestones": [
+      "CBSE Grade 9 Physics, Chemistry, Math & CS Foundation",
+      "SAT / Standardized Testing Preparation and Registration",
+      "Extracurricular CS Project and GitHub Repository Portfolio",
+      "Common App / UC Application Submission & Personal Insight Questions",
+      "Class 12 CBSE Board Examination & Official Transcripts",
+      "Statement of Intent to Register (SIR) Acceptance",
+      "Form I-20 Issuance, SEVIS I-901 Fee Payment, and DS-160 Filing",
+      "US Consulate F-1 Visa Clearance Interview",
+      "Step 206 - Finalize Forex Card, Student Health Insurance and Packing Checklist"
+    ],
+    "expected_prerequisite_constraints": [
+      "CBSE Grade 11 prerequisites precede Grade 12 advanced curriculum",
+      "Standardized testing scheduled prior to university application deadlines",
+      "University offer acceptance (SIR) precedes Form I-20 issuance",
+      "Form I-20 and SEVIS fee strictly precede US Consulate F-1 Visa Interview",
+      "F-1 Visa clearance strictly precedes Step 206 Pre-departure Readiness"
+    ],
+    "expected_route_characteristics": {
+      "pacing": "cost_optimized",
+      "focus": "Fee Waivers, ASU / Purdue Merit Aid, ISFAA / CSS Profile Focus"
+    },
+    "policy_evidence_requirements": [
+      "UC Irvine Computer Science: A-G Subject Requirements & Test-Blind Policy",
+      "Purdue University CS: Early Action Deadline November 1 & Direct to Major CS",
+      "Arizona State University: Rolling Admission & Core Competency Verification"
+    ],
+    "expected_final_destination": "Step 206 - Pre-departure Readiness & F-1 Visa",
+    "evaluation_rules": {
+      "weights_version": "v1.0_canonical",
+      "strict_step_206_enforced": true,
+      "zero_college_coursework_enforced": true,
+      "minimum_passing_score": 85.0
+    },
+    "created_at": "2026-11-15T12:39:23.547807+00:00",
+    "dataset_partition": "BENCHMARK_CANONICAL"
+  },
+  {
+    "benchmark_id": "cbse_g10_standard_balanced_v1",
+    "benchmark_version": "v1.0",
+    "scenario_name": "Grade 10 CBSE Science \u2013 Standard Balanced CBSE CS Track (36m)",
+    "starting_grade": 10,
+    "required_timeline_months": 36,
+    "route_archetype": "standard_balanced",
+    "anonymized_student_profile": {
+      "synthetic_benchmark_id": "cbse_g10_standard_balanced_v1",
+      "is_synthetic_benchmark": true,
+      "student_name": "Synthetic_CBSE_Student_G10_standard_balanced",
+      "education_board": "CBSE",
+      "stream": "Science (PCM + Computer Science)",
+      "starting_grade": 10,
+      "current_grade": 10,
+      "target_institution": "UC Irvine",
+      "intended_major": "Computer Science",
+      "weekly_available_hours": 15,
+      "financial_budget_annual_usd": 65000,
+      "requires_scholarship": false,
+      "academic_standing": "Top 10% in Class"
+    },
+    "weekly_study_hours": 15,
+    "budget_constraints": {
+      "tier": "MODERATE",
+      "max_annual_usd": 65000,
+      "need_scholarship": false
+    },
+    "academic_background": {
+      "curriculum": "CBSE All India Senior School Certificate Examination",
+      "subjects": [
+        "Physics (042)",
+        "Chemistry (043)",
+        "Mathematics (041)",
+        "Computer Science (083)",
+        "English Core (301)"
+      ],
+      "grade_timeline_months": 36,
+      "target_degree": "Bachelor of Science in Computer Science (USA)"
+    },
+    "expected_academic_milestones": [
+      "CBSE Grade 10 Physics, Chemistry, Math & CS Foundation",
+      "SAT / Standardized Testing Preparation and Registration",
+      "Extracurricular CS Project and GitHub Repository Portfolio",
+      "Common App / UC Application Submission & Personal Insight Questions",
+      "Class 12 CBSE Board Examination & Official Transcripts",
+      "Statement of Intent to Register (SIR) Acceptance",
+      "Form I-20 Issuance, SEVIS I-901 Fee Payment, and DS-160 Filing",
+      "US Consulate F-1 Visa Clearance Interview",
+      "Step 206 - Finalize Forex Card, Student Health Insurance and Packing Checklist"
+    ],
+    "expected_prerequisite_constraints": [
+      "CBSE Grade 11 prerequisites precede Grade 12 advanced curriculum",
+      "Standardized testing scheduled prior to university application deadlines",
+      "University offer acceptance (SIR) precedes Form I-20 issuance",
+      "Form I-20 and SEVIS fee strictly precede US Consulate F-1 Visa Interview",
+      "F-1 Visa clearance strictly precedes Step 206 Pre-departure Readiness"
+    ],
+    "expected_route_characteristics": {
+      "pacing": "balanced",
+      "focus": "CBSE PCM + Standard Extracurriculars + Standard Testing"
+    },
+    "policy_evidence_requirements": [
+      "UC Irvine Computer Science: A-G Subject Requirements & Test-Blind Policy",
+      "Purdue University CS: Early Action Deadline November 1 & Direct to Major CS",
+      "Arizona State University: Rolling Admission & Core Competency Verification"
+    ],
+    "expected_final_destination": "Step 206 - Pre-departure Readiness & F-1 Visa",
+    "evaluation_rules": {
+      "weights_version": "v1.0_canonical",
+      "strict_step_206_enforced": true,
+      "zero_college_coursework_enforced": true,
+      "minimum_passing_score": 85.0
+    },
+    "created_at": "2026-11-15T12:39:23.547838+00:00",
+    "dataset_partition": "BENCHMARK_CANONICAL"
+  },
+  {
+    "benchmark_id": "cbse_g10_accelerated_sprint_v1",
+    "benchmark_version": "v1.0",
+    "scenario_name": "Grade 10 CBSE Science \u2013 Accelerated Sprint Early-Testing Track (36m)",
+    "starting_grade": 10,
+    "required_timeline_months": 36,
+    "route_archetype": "accelerated_sprint",
+    "anonymized_student_profile": {
+      "synthetic_benchmark_id": "cbse_g10_accelerated_sprint_v1",
+      "is_synthetic_benchmark": true,
+      "student_name": "Synthetic_CBSE_Student_G10_accelerated_sprint",
+      "education_board": "CBSE",
+      "stream": "Science (PCM + Computer Science)",
+      "starting_grade": 10,
+      "current_grade": 10,
+      "target_institution": "UC Irvine",
+      "intended_major": "Computer Science",
+      "weekly_available_hours": 22,
+      "financial_budget_annual_usd": 70000,
+      "requires_scholarship": false,
+      "academic_standing": "Top 10% in Class"
+    },
+    "weekly_study_hours": 22,
+    "budget_constraints": {
+      "tier": "MODERATE_HIGH",
+      "max_annual_usd": 70000,
+      "need_scholarship": false
+    },
+    "academic_background": {
+      "curriculum": "CBSE All India Senior School Certificate Examination",
+      "subjects": [
+        "Physics (042)",
+        "Chemistry (043)",
+        "Mathematics (041)",
+        "Computer Science (083)",
+        "English Core (301)"
+      ],
+      "grade_timeline_months": 36,
+      "target_degree": "Bachelor of Science in Computer Science (USA)"
+    },
+    "expected_academic_milestones": [
+      "CBSE Grade 10 Physics, Chemistry, Math & CS Foundation",
+      "SAT / Standardized Testing Preparation and Registration",
+      "Extracurricular CS Project and GitHub Repository Portfolio",
+      "Common App / UC Application Submission & Personal Insight Questions",
+      "Class 12 CBSE Board Examination & Official Transcripts",
+      "Statement of Intent to Register (SIR) Acceptance",
+      "Form I-20 Issuance, SEVIS I-901 Fee Payment, and DS-160 Filing",
+      "US Consulate F-1 Visa Clearance Interview",
+      "Step 206 - Finalize Forex Card, Student Health Insurance and Packing Checklist"
+    ],
+    "expected_prerequisite_constraints": [
+      "CBSE Grade 11 prerequisites precede Grade 12 advanced curriculum",
+      "Standardized testing scheduled prior to university application deadlines",
+      "University offer acceptance (SIR) precedes Form I-20 issuance",
+      "Form I-20 and SEVIS fee strictly precede US Consulate F-1 Visa Interview",
+      "F-1 Visa clearance strictly precedes Step 206 Pre-departure Readiness"
+    ],
+    "expected_route_characteristics": {
+      "pacing": "compressed",
+      "focus": "Early SAT/TOEFL completion + CS Portfolio Fast-track"
+    },
+    "policy_evidence_requirements": [
+      "UC Irvine Computer Science: A-G Subject Requirements & Test-Blind Policy",
+      "Purdue University CS: Early Action Deadline November 1 & Direct to Major CS",
+      "Arizona State University: Rolling Admission & Core Competency Verification"
+    ],
+    "expected_final_destination": "Step 206 - Pre-departure Readiness & F-1 Visa",
+    "evaluation_rules": {
+      "weights_version": "v1.0_canonical",
+      "strict_step_206_enforced": true,
+      "zero_college_coursework_enforced": true,
+      "minimum_passing_score": 85.0
+    },
+    "created_at": "2026-11-15T12:39:23.547868+00:00",
+    "dataset_partition": "BENCHMARK_CANONICAL"
+  },
+  {
+    "benchmark_id": "cbse_g10_research_olympiad_v1",
+    "benchmark_version": "v1.0",
+    "scenario_name": "Grade 10 CBSE Science \u2013 Research & Olympiad Honors Track (36m)",
+    "starting_grade": 10,
+    "required_timeline_months": 36,
+    "route_archetype": "research_olympiad",
+    "anonymized_student_profile": {
+      "synthetic_benchmark_id": "cbse_g10_research_olympiad_v1",
+      "is_synthetic_benchmark": true,
+      "student_name": "Synthetic_CBSE_Student_G10_research_olympiad",
+      "education_board": "CBSE",
+      "stream": "Science (PCM + Computer Science)",
+      "starting_grade": 10,
+      "current_grade": 10,
+      "target_institution": "UC Irvine",
+      "intended_major": "Computer Science",
+      "weekly_available_hours": 25,
+      "financial_budget_annual_usd": 65000,
+      "requires_scholarship": false,
+      "academic_standing": "Top 10% in Class"
+    },
+    "weekly_study_hours": 25,
+    "budget_constraints": {
+      "tier": "MODERATE",
+      "max_annual_usd": 65000,
+      "need_scholarship": false
+    },
+    "academic_background": {
+      "curriculum": "CBSE All India Senior School Certificate Examination",
+      "subjects": [
+        "Physics (042)",
+        "Chemistry (043)",
+        "Mathematics (041)",
+        "Computer Science (083)",
+        "English Core (301)"
+      ],
+      "grade_timeline_months": 36,
+      "target_degree": "Bachelor of Science in Computer Science (USA)"
+    },
+    "expected_academic_milestones": [
+      "CBSE Grade 10 Physics, Chemistry, Math & CS Foundation",
+      "SAT / Standardized Testing Preparation and Registration",
+      "Extracurricular CS Project and GitHub Repository Portfolio",
+      "Common App / UC Application Submission & Personal Insight Questions",
+      "Class 12 CBSE Board Examination & Official Transcripts",
+      "Statement of Intent to Register (SIR) Acceptance",
+      "Form I-20 Issuance, SEVIS I-901 Fee Payment, and DS-160 Filing",
+      "US Consulate F-1 Visa Clearance Interview",
+      "Step 206 - Finalize Forex Card, Student Health Insurance and Packing Checklist"
+    ],
+    "expected_prerequisite_constraints": [
+      "CBSE Grade 11 prerequisites precede Grade 12 advanced curriculum",
+      "Standardized testing scheduled prior to university application deadlines",
+      "University offer acceptance (SIR) precedes Form I-20 issuance",
+      "Form I-20 and SEVIS fee strictly precede US Consulate F-1 Visa Interview",
+      "F-1 Visa clearance strictly precedes Step 206 Pre-departure Readiness"
+    ],
+    "expected_route_characteristics": {
+      "pacing": "rigorous",
+      "focus": "USACO / INOI, Deep CS Research Paper, IEEE Submission"
+    },
+    "policy_evidence_requirements": [
+      "UC Irvine Computer Science: A-G Subject Requirements & Test-Blind Policy",
+      "Purdue University CS: Early Action Deadline November 1 & Direct to Major CS",
+      "Arizona State University: Rolling Admission & Core Competency Verification"
+    ],
+    "expected_final_destination": "Step 206 - Pre-departure Readiness & F-1 Visa",
+    "evaluation_rules": {
+      "weights_version": "v1.0_canonical",
+      "strict_step_206_enforced": true,
+      "zero_college_coursework_enforced": true,
+      "minimum_passing_score": 85.0
+    },
+    "created_at": "2026-11-15T12:39:23.547892+00:00",
+    "dataset_partition": "BENCHMARK_CANONICAL"
+  },
+  {
+    "benchmark_id": "cbse_g10_budget_conscious_v1",
+    "benchmark_version": "v1.0",
+    "scenario_name": "Grade 10 CBSE Science \u2013 Budget Conscious & Scholarship Focused Track (36m)",
+    "starting_grade": 10,
+    "required_timeline_months": 36,
+    "route_archetype": "budget_conscious",
+    "anonymized_student_profile": {
+      "synthetic_benchmark_id": "cbse_g10_budget_conscious_v1",
+      "is_synthetic_benchmark": true,
+      "student_name": "Synthetic_CBSE_Student_G10_budget_conscious",
+      "education_board": "CBSE",
+      "stream": "Science (PCM + Computer Science)",
+      "starting_grade": 10,
+      "current_grade": 10,
+      "target_institution": "UC Irvine",
+      "intended_major": "Computer Science",
+      "weekly_available_hours": 18,
+      "financial_budget_annual_usd": 35000,
+      "requires_scholarship": true,
+      "academic_standing": "Top 10% in Class"
+    },
+    "weekly_study_hours": 18,
+    "budget_constraints": {
+      "tier": "BUDGET_CONSTRAINED",
+      "max_annual_usd": 35000,
+      "need_scholarship": true
+    },
+    "academic_background": {
+      "curriculum": "CBSE All India Senior School Certificate Examination",
+      "subjects": [
+        "Physics (042)",
+        "Chemistry (043)",
+        "Mathematics (041)",
+        "Computer Science (083)",
+        "English Core (301)"
+      ],
+      "grade_timeline_months": 36,
+      "target_degree": "Bachelor of Science in Computer Science (USA)"
+    },
+    "expected_academic_milestones": [
+      "CBSE Grade 10 Physics, Chemistry, Math & CS Foundation",
+      "SAT / Standardized Testing Preparation and Registration",
+      "Extracurricular CS Project and GitHub Repository Portfolio",
+      "Common App / UC Application Submission & Personal Insight Questions",
+      "Class 12 CBSE Board Examination & Official Transcripts",
+      "Statement of Intent to Register (SIR) Acceptance",
+      "Form I-20 Issuance, SEVIS I-901 Fee Payment, and DS-160 Filing",
+      "US Consulate F-1 Visa Clearance Interview",
+      "Step 206 - Finalize Forex Card, Student Health Insurance and Packing Checklist"
+    ],
+    "expected_prerequisite_constraints": [
+      "CBSE Grade 11 prerequisites precede Grade 12 advanced curriculum",
+      "Standardized testing scheduled prior to university application deadlines",
+      "University offer acceptance (SIR) precedes Form I-20 issuance",
+      "Form I-20 and SEVIS fee strictly precede US Consulate F-1 Visa Interview",
+      "F-1 Visa clearance strictly precedes Step 206 Pre-departure Readiness"
+    ],
+    "expected_route_characteristics": {
+      "pacing": "cost_optimized",
+      "focus": "Fee Waivers, ASU / Purdue Merit Aid, ISFAA / CSS Profile Focus"
+    },
+    "policy_evidence_requirements": [
+      "UC Irvine Computer Science: A-G Subject Requirements & Test-Blind Policy",
+      "Purdue University CS: Early Action Deadline November 1 & Direct to Major CS",
+      "Arizona State University: Rolling Admission & Core Competency Verification"
+    ],
+    "expected_final_destination": "Step 206 - Pre-departure Readiness & F-1 Visa",
+    "evaluation_rules": {
+      "weights_version": "v1.0_canonical",
+      "strict_step_206_enforced": true,
+      "zero_college_coursework_enforced": true,
+      "minimum_passing_score": 85.0
+    },
+    "created_at": "2026-11-15T12:39:23.547915+00:00",
+    "dataset_partition": "BENCHMARK_CANONICAL"
+  },
+  {
+    "benchmark_id": "cbse_g11_standard_balanced_v1",
+    "benchmark_version": "v1.0",
+    "scenario_name": "Grade 11 CBSE Science \u2013 Standard Balanced CBSE CS Track (24m)",
+    "starting_grade": 11,
+    "required_timeline_months": 24,
+    "route_archetype": "standard_balanced",
+    "anonymized_student_profile": {
+      "synthetic_benchmark_id": "cbse_g11_standard_balanced_v1",
+      "is_synthetic_benchmark": true,
+      "student_name": "Synthetic_CBSE_Student_G11_standard_balanced",
+      "education_board": "CBSE",
+      "stream": "Science (PCM + Computer Science)",
+      "starting_grade": 11,
+      "current_grade": 11,
+      "target_institution": "UC Irvine",
+      "intended_major": "Computer Science",
+      "weekly_available_hours": 15,
+      "financial_budget_annual_usd": 65000,
+      "requires_scholarship": false,
+      "academic_standing": "Top 10% in Class"
+    },
+    "weekly_study_hours": 15,
+    "budget_constraints": {
+      "tier": "MODERATE",
+      "max_annual_usd": 65000,
+      "need_scholarship": false
+    },
+    "academic_background": {
+      "curriculum": "CBSE All India Senior School Certificate Examination",
+      "subjects": [
+        "Physics (042)",
+        "Chemistry (043)",
+        "Mathematics (041)",
+        "Computer Science (083)",
+        "English Core (301)"
+      ],
+      "grade_timeline_months": 24,
+      "target_degree": "Bachelor of Science in Computer Science (USA)"
+    },
+    "expected_academic_milestones": [
+      "CBSE Grade 11 Physics, Chemistry, Math & CS Foundation",
+      "SAT / Standardized Testing Preparation and Registration",
+      "Extracurricular CS Project and GitHub Repository Portfolio",
+      "Common App / UC Application Submission & Personal Insight Questions",
+      "Class 12 CBSE Board Examination & Official Transcripts",
+      "Statement of Intent to Register (SIR) Acceptance",
+      "Form I-20 Issuance, SEVIS I-901 Fee Payment, and DS-160 Filing",
+      "US Consulate F-1 Visa Clearance Interview",
+      "Step 206 - Finalize Forex Card, Student Health Insurance and Packing Checklist"
+    ],
+    "expected_prerequisite_constraints": [
+      "CBSE Grade 11 prerequisites precede Grade 12 advanced curriculum",
+      "Standardized testing scheduled prior to university application deadlines",
+      "University offer acceptance (SIR) precedes Form I-20 issuance",
+      "Form I-20 and SEVIS fee strictly precede US Consulate F-1 Visa Interview",
+      "F-1 Visa clearance strictly precedes Step 206 Pre-departure Readiness"
+    ],
+    "expected_route_characteristics": {
+      "pacing": "balanced",
+      "focus": "CBSE PCM + Standard Extracurriculars + Standard Testing"
+    },
+    "policy_evidence_requirements": [
+      "UC Irvine Computer Science: A-G Subject Requirements & Test-Blind Policy",
+      "Purdue University CS: Early Action Deadline November 1 & Direct to Major CS",
+      "Arizona State University: Rolling Admission & Core Competency Verification"
+    ],
+    "expected_final_destination": "Step 206 - Pre-departure Readiness & F-1 Visa",
+    "evaluation_rules": {
+      "weights_version": "v1.0_canonical",
+      "strict_step_206_enforced": true,
+      "zero_college_coursework_enforced": true,
+      "minimum_passing_score": 85.0
+    },
+    "created_at": "2026-11-15T12:39:23.547938+00:00",
+    "dataset_partition": "BENCHMARK_CANONICAL"
+  },
+  {
+    "benchmark_id": "cbse_g11_accelerated_sprint_v1",
+    "benchmark_version": "v1.0",
+    "scenario_name": "Grade 11 CBSE Science \u2013 Accelerated Sprint Early-Testing Track (24m)",
+    "starting_grade": 11,
+    "required_timeline_months": 24,
+    "route_archetype": "accelerated_sprint",
+    "anonymized_student_profile": {
+      "synthetic_benchmark_id": "cbse_g11_accelerated_sprint_v1",
+      "is_synthetic_benchmark": true,
+      "student_name": "Synthetic_CBSE_Student_G11_accelerated_sprint",
+      "education_board": "CBSE",
+      "stream": "Science (PCM + Computer Science)",
+      "starting_grade": 11,
+      "current_grade": 11,
+      "target_institution": "UC Irvine",
+      "intended_major": "Computer Science",
+      "weekly_available_hours": 22,
+      "financial_budget_annual_usd": 70000,
+      "requires_scholarship": false,
+      "academic_standing": "Top 10% in Class"
+    },
+    "weekly_study_hours": 22,
+    "budget_constraints": {
+      "tier": "MODERATE_HIGH",
+      "max_annual_usd": 70000,
+      "need_scholarship": false
+    },
+    "academic_background": {
+      "curriculum": "CBSE All India Senior School Certificate Examination",
+      "subjects": [
+        "Physics (042)",
+        "Chemistry (043)",
+        "Mathematics (041)",
+        "Computer Science (083)",
+        "English Core (301)"
+      ],
+      "grade_timeline_months": 24,
+      "target_degree": "Bachelor of Science in Computer Science (USA)"
+    },
+    "expected_academic_milestones": [
+      "CBSE Grade 11 Physics, Chemistry, Math & CS Foundation",
+      "SAT / Standardized Testing Preparation and Registration",
+      "Extracurricular CS Project and GitHub Repository Portfolio",
+      "Common App / UC Application Submission & Personal Insight Questions",
+      "Class 12 CBSE Board Examination & Official Transcripts",
+      "Statement of Intent to Register (SIR) Acceptance",
+      "Form I-20 Issuance, SEVIS I-901 Fee Payment, and DS-160 Filing",
+      "US Consulate F-1 Visa Clearance Interview",
+      "Step 206 - Finalize Forex Card, Student Health Insurance and Packing Checklist"
+    ],
+    "expected_prerequisite_constraints": [
+      "CBSE Grade 11 prerequisites precede Grade 12 advanced curriculum",
+      "Standardized testing scheduled prior to university application deadlines",
+      "University offer acceptance (SIR) precedes Form I-20 issuance",
+      "Form I-20 and SEVIS fee strictly precede US Consulate F-1 Visa Interview",
+      "F-1 Visa clearance strictly precedes Step 206 Pre-departure Readiness"
+    ],
+    "expected_route_characteristics": {
+      "pacing": "compressed",
+      "focus": "Early SAT/TOEFL completion + CS Portfolio Fast-track"
+    },
+    "policy_evidence_requirements": [
+      "UC Irvine Computer Science: A-G Subject Requirements & Test-Blind Policy",
+      "Purdue University CS: Early Action Deadline November 1 & Direct to Major CS",
+      "Arizona State University: Rolling Admission & Core Competency Verification"
+    ],
+    "expected_final_destination": "Step 206 - Pre-departure Readiness & F-1 Visa",
+    "evaluation_rules": {
+      "weights_version": "v1.0_canonical",
+      "strict_step_206_enforced": true,
+      "zero_college_coursework_enforced": true,
+      "minimum_passing_score": 85.0
+    },
+    "created_at": "2026-11-15T12:39:23.547969+00:00",
+    "dataset_partition": "BENCHMARK_CANONICAL"
+  },
+  {
+    "benchmark_id": "cbse_g11_research_olympiad_v1",
+    "benchmark_version": "v1.0",
+    "scenario_name": "Grade 11 CBSE Science \u2013 Research & Olympiad Honors Track (24m)",
+    "starting_grade": 11,
+    "required_timeline_months": 24,
+    "route_archetype": "research_olympiad",
+    "anonymized_student_profile": {
+      "synthetic_benchmark_id": "cbse_g11_research_olympiad_v1",
+      "is_synthetic_benchmark": true,
+      "student_name": "Synthetic_CBSE_Student_G11_research_olympiad",
+      "education_board": "CBSE",
+      "stream": "Science (PCM + Computer Science)",
+      "starting_grade": 11,
+      "current_grade": 11,
+      "target_institution": "UC Irvine",
+      "intended_major": "Computer Science",
+      "weekly_available_hours": 25,
+      "financial_budget_annual_usd": 65000,
+      "requires_scholarship": false,
+      "academic_standing": "Top 10% in Class"
+    },
+    "weekly_study_hours": 25,
+    "budget_constraints": {
+      "tier": "MODERATE",
+      "max_annual_usd": 65000,
+      "need_scholarship": false
+    },
+    "academic_background": {
+      "curriculum": "CBSE All India Senior School Certificate Examination",
+      "subjects": [
+        "Physics (042)",
+        "Chemistry (043)",
+        "Mathematics (041)",
+        "Computer Science (083)",
+        "English Core (301)"
+      ],
+      "grade_timeline_months": 24,
+      "target_degree": "Bachelor of Science in Computer Science (USA)"
+    },
+    "expected_academic_milestones": [
+      "CBSE Grade 11 Physics, Chemistry, Math & CS Foundation",
+      "SAT / Standardized Testing Preparation and Registration",
+      "Extracurricular CS Project and GitHub Repository Portfolio",
+      "Common App / UC Application Submission & Personal Insight Questions",
+      "Class 12 CBSE Board Examination & Official Transcripts",
+      "Statement of Intent to Register (SIR) Acceptance",
+      "Form I-20 Issuance, SEVIS I-901 Fee Payment, and DS-160 Filing",
+      "US Consulate F-1 Visa Clearance Interview",
+      "Step 206 - Finalize Forex Card, Student Health Insurance and Packing Checklist"
+    ],
+    "expected_prerequisite_constraints": [
+      "CBSE Grade 11 prerequisites precede Grade 12 advanced curriculum",
+      "Standardized testing scheduled prior to university application deadlines",
+      "University offer acceptance (SIR) precedes Form I-20 issuance",
+      "Form I-20 and SEVIS fee strictly precede US Consulate F-1 Visa Interview",
+      "F-1 Visa clearance strictly precedes Step 206 Pre-departure Readiness"
+    ],
+    "expected_route_characteristics": {
+      "pacing": "rigorous",
+      "focus": "USACO / INOI, Deep CS Research Paper, IEEE Submission"
+    },
+    "policy_evidence_requirements": [
+      "UC Irvine Computer Science: A-G Subject Requirements & Test-Blind Policy",
+      "Purdue University CS: Early Action Deadline November 1 & Direct to Major CS",
+      "Arizona State University: Rolling Admission & Core Competency Verification"
+    ],
+    "expected_final_destination": "Step 206 - Pre-departure Readiness & F-1 Visa",
+    "evaluation_rules": {
+      "weights_version": "v1.0_canonical",
+      "strict_step_206_enforced": true,
+      "zero_college_coursework_enforced": true,
+      "minimum_passing_score": 85.0
+    },
+    "created_at": "2026-11-15T12:39:23.547995+00:00",
+    "dataset_partition": "BENCHMARK_CANONICAL"
+  },
+  {
+    "benchmark_id": "cbse_g11_budget_conscious_v1",
+    "benchmark_version": "v1.0",
+    "scenario_name": "Grade 11 CBSE Science \u2013 Budget Conscious & Scholarship Focused Track (24m)",
+    "starting_grade": 11,
+    "required_timeline_months": 24,
+    "route_archetype": "budget_conscious",
+    "anonymized_student_profile": {
+      "synthetic_benchmark_id": "cbse_g11_budget_conscious_v1",
+      "is_synthetic_benchmark": true,
+      "student_name": "Synthetic_CBSE_Student_G11_budget_conscious",
+      "education_board": "CBSE",
+      "stream": "Science (PCM + Computer Science)",
+      "starting_grade": 11,
+      "current_grade": 11,
+      "target_institution": "UC Irvine",
+      "intended_major": "Computer Science",
+      "weekly_available_hours": 18,
+      "financial_budget_annual_usd": 35000,
+      "requires_scholarship": true,
+      "academic_standing": "Top 10% in Class"
+    },
+    "weekly_study_hours": 18,
+    "budget_constraints": {
+      "tier": "BUDGET_CONSTRAINED",
+      "max_annual_usd": 35000,
+      "need_scholarship": true
+    },
+    "academic_background": {
+      "curriculum": "CBSE All India Senior School Certificate Examination",
+      "subjects": [
+        "Physics (042)",
+        "Chemistry (043)",
+        "Mathematics (041)",
+        "Computer Science (083)",
+        "English Core (301)"
+      ],
+      "grade_timeline_months": 24,
+      "target_degree": "Bachelor of Science in Computer Science (USA)"
+    },
+    "expected_academic_milestones": [
+      "CBSE Grade 11 Physics, Chemistry, Math & CS Foundation",
+      "SAT / Standardized Testing Preparation and Registration",
+      "Extracurricular CS Project and GitHub Repository Portfolio",
+      "Common App / UC Application Submission & Personal Insight Questions",
+      "Class 12 CBSE Board Examination & Official Transcripts",
+      "Statement of Intent to Register (SIR) Acceptance",
+      "Form I-20 Issuance, SEVIS I-901 Fee Payment, and DS-160 Filing",
+      "US Consulate F-1 Visa Clearance Interview",
+      "Step 206 - Finalize Forex Card, Student Health Insurance and Packing Checklist"
+    ],
+    "expected_prerequisite_constraints": [
+      "CBSE Grade 11 prerequisites precede Grade 12 advanced curriculum",
+      "Standardized testing scheduled prior to university application deadlines",
+      "University offer acceptance (SIR) precedes Form I-20 issuance",
+      "Form I-20 and SEVIS fee strictly precede US Consulate F-1 Visa Interview",
+      "F-1 Visa clearance strictly precedes Step 206 Pre-departure Readiness"
+    ],
+    "expected_route_characteristics": {
+      "pacing": "cost_optimized",
+      "focus": "Fee Waivers, ASU / Purdue Merit Aid, ISFAA / CSS Profile Focus"
+    },
+    "policy_evidence_requirements": [
+      "UC Irvine Computer Science: A-G Subject Requirements & Test-Blind Policy",
+      "Purdue University CS: Early Action Deadline November 1 & Direct to Major CS",
+      "Arizona State University: Rolling Admission & Core Competency Verification"
+    ],
+    "expected_final_destination": "Step 206 - Pre-departure Readiness & F-1 Visa",
+    "evaluation_rules": {
+      "weights_version": "v1.0_canonical",
+      "strict_step_206_enforced": true,
+      "zero_college_coursework_enforced": true,
+      "minimum_passing_score": 85.0
+    },
+    "created_at": "2026-11-15T12:39:23.548020+00:00",
+    "dataset_partition": "BENCHMARK_CANONICAL"
+  },
+  {
+    "benchmark_id": "cbse_g12_standard_balanced_v1",
+    "benchmark_version": "v1.0",
+    "scenario_name": "Grade 12 CBSE Science \u2013 Standard Balanced CBSE CS Track (12m)",
+    "starting_grade": 12,
+    "required_timeline_months": 12,
+    "route_archetype": "standard_balanced",
+    "anonymized_student_profile": {
+      "synthetic_benchmark_id": "cbse_g12_standard_balanced_v1",
+      "is_synthetic_benchmark": true,
+      "student_name": "Synthetic_CBSE_Student_G12_standard_balanced",
+      "education_board": "CBSE",
+      "stream": "Science (PCM + Computer Science)",
+      "starting_grade": 12,
+      "current_grade": 12,
+      "target_institution": "UC Irvine",
+      "intended_major": "Computer Science",
+      "weekly_available_hours": 15,
+      "financial_budget_annual_usd": 65000,
+      "requires_scholarship": false,
+      "academic_standing": "Top 10% in Class"
+    },
+    "weekly_study_hours": 15,
+    "budget_constraints": {
+      "tier": "MODERATE",
+      "max_annual_usd": 65000,
+      "need_scholarship": false
+    },
+    "academic_background": {
+      "curriculum": "CBSE All India Senior School Certificate Examination",
+      "subjects": [
+        "Physics (042)",
+        "Chemistry (043)",
+        "Mathematics (041)",
+        "Computer Science (083)",
+        "English Core (301)"
+      ],
+      "grade_timeline_months": 12,
+      "target_degree": "Bachelor of Science in Computer Science (USA)"
+    },
+    "expected_academic_milestones": [
+      "CBSE Grade 12 Physics, Chemistry, Math & CS Foundation",
+      "SAT / Standardized Testing Preparation and Registration",
+      "Extracurricular CS Project and GitHub Repository Portfolio",
+      "Common App / UC Application Submission & Personal Insight Questions",
+      "Class 12 CBSE Board Examination & Official Transcripts",
+      "Statement of Intent to Register (SIR) Acceptance",
+      "Form I-20 Issuance, SEVIS I-901 Fee Payment, and DS-160 Filing",
+      "US Consulate F-1 Visa Clearance Interview",
+      "Step 206 - Finalize Forex Card, Student Health Insurance and Packing Checklist"
+    ],
+    "expected_prerequisite_constraints": [
+      "CBSE Grade 11 prerequisites precede Grade 12 advanced curriculum",
+      "Standardized testing scheduled prior to university application deadlines",
+      "University offer acceptance (SIR) precedes Form I-20 issuance",
+      "Form I-20 and SEVIS fee strictly precede US Consulate F-1 Visa Interview",
+      "F-1 Visa clearance strictly precedes Step 206 Pre-departure Readiness"
+    ],
+    "expected_route_characteristics": {
+      "pacing": "balanced",
+      "focus": "CBSE PCM + Standard Extracurriculars + Standard Testing"
+    },
+    "policy_evidence_requirements": [
+      "UC Irvine Computer Science: A-G Subject Requirements & Test-Blind Policy",
+      "Purdue University CS: Early Action Deadline November 1 & Direct to Major CS",
+      "Arizona State University: Rolling Admission & Core Competency Verification"
+    ],
+    "expected_final_destination": "Step 206 - Pre-departure Readiness & F-1 Visa",
+    "evaluation_rules": {
+      "weights_version": "v1.0_canonical",
+      "strict_step_206_enforced": true,
+      "zero_college_coursework_enforced": true,
+      "minimum_passing_score": 85.0
+    },
+    "created_at": "2026-11-15T12:39:23.548043+00:00",
+    "dataset_partition": "BENCHMARK_CANONICAL"
+  },
+  {
+    "benchmark_id": "cbse_g12_accelerated_sprint_v1",
+    "benchmark_version": "v1.0",
+    "scenario_name": "Grade 12 CBSE Science \u2013 Accelerated Sprint Early-Testing Track (12m)",
+    "starting_grade": 12,
+    "required_timeline_months": 12,
+    "route_archetype": "accelerated_sprint",
+    "anonymized_student_profile": {
+      "synthetic_benchmark_id": "cbse_g12_accelerated_sprint_v1",
+      "is_synthetic_benchmark": true,
+      "student_name": "Synthetic_CBSE_Student_G12_accelerated_sprint",
+      "education_board": "CBSE",
+      "stream": "Science (PCM + Computer Science)",
+      "starting_grade": 12,
+      "current_grade": 12,
+      "target_institution": "UC Irvine",
+      "intended_major": "Computer Science",
+      "weekly_available_hours": 22,
+      "financial_budget_annual_usd": 70000,
+      "requires_scholarship": false,
+      "academic_standing": "Top 10% in Class"
+    },
+    "weekly_study_hours": 22,
+    "budget_constraints": {
+      "tier": "MODERATE_HIGH",
+      "max_annual_usd": 70000,
+      "need_scholarship": false
+    },
+    "academic_background": {
+      "curriculum": "CBSE All India Senior School Certificate Examination",
+      "subjects": [
+        "Physics (042)",
+        "Chemistry (043)",
+        "Mathematics (041)",
+        "Computer Science (083)",
+        "English Core (301)"
+      ],
+      "grade_timeline_months": 12,
+      "target_degree": "Bachelor of Science in Computer Science (USA)"
+    },
+    "expected_academic_milestones": [
+      "CBSE Grade 12 Physics, Chemistry, Math & CS Foundation",
+      "SAT / Standardized Testing Preparation and Registration",
+      "Extracurricular CS Project and GitHub Repository Portfolio",
+      "Common App / UC Application Submission & Personal Insight Questions",
+      "Class 12 CBSE Board Examination & Official Transcripts",
+      "Statement of Intent to Register (SIR) Acceptance",
+      "Form I-20 Issuance, SEVIS I-901 Fee Payment, and DS-160 Filing",
+      "US Consulate F-1 Visa Clearance Interview",
+      "Step 206 - Finalize Forex Card, Student Health Insurance and Packing Checklist"
+    ],
+    "expected_prerequisite_constraints": [
+      "CBSE Grade 11 prerequisites precede Grade 12 advanced curriculum",
+      "Standardized testing scheduled prior to university application deadlines",
+      "University offer acceptance (SIR) precedes Form I-20 issuance",
+      "Form I-20 and SEVIS fee strictly precede US Consulate F-1 Visa Interview",
+      "F-1 Visa clearance strictly precedes Step 206 Pre-departure Readiness"
+    ],
+    "expected_route_characteristics": {
+      "pacing": "compressed",
+      "focus": "Early SAT/TOEFL completion + CS Portfolio Fast-track"
+    },
+    "policy_evidence_requirements": [
+      "UC Irvine Computer Science: A-G Subject Requirements & Test-Blind Policy",
+      "Purdue University CS: Early Action Deadline November 1 & Direct to Major CS",
+      "Arizona State University: Rolling Admission & Core Competency Verification"
+    ],
+    "expected_final_destination": "Step 206 - Pre-departure Readiness & F-1 Visa",
+    "evaluation_rules": {
+      "weights_version": "v1.0_canonical",
+      "strict_step_206_enforced": true,
+      "zero_college_coursework_enforced": true,
+      "minimum_passing_score": 85.0
+    },
+    "created_at": "2026-11-15T12:39:23.548064+00:00",
+    "dataset_partition": "BENCHMARK_CANONICAL"
+  },
+  {
+    "benchmark_id": "cbse_g12_research_olympiad_v1",
+    "benchmark_version": "v1.0",
+    "scenario_name": "Grade 12 CBSE Science \u2013 Research & Olympiad Honors Track (12m)",
+    "starting_grade": 12,
+    "required_timeline_months": 12,
+    "route_archetype": "research_olympiad",
+    "anonymized_student_profile": {
+      "synthetic_benchmark_id": "cbse_g12_research_olympiad_v1",
+      "is_synthetic_benchmark": true,
+      "student_name": "Synthetic_CBSE_Student_G12_research_olympiad",
+      "education_board": "CBSE",
+      "stream": "Science (PCM + Computer Science)",
+      "starting_grade": 12,
+      "current_grade": 12,
+      "target_institution": "UC Irvine",
+      "intended_major": "Computer Science",
+      "weekly_available_hours": 25,
+      "financial_budget_annual_usd": 65000,
+      "requires_scholarship": false,
+      "academic_standing": "Top 10% in Class"
+    },
+    "weekly_study_hours": 25,
+    "budget_constraints": {
+      "tier": "MODERATE",
+      "max_annual_usd": 65000,
+      "need_scholarship": false
+    },
+    "academic_background": {
+      "curriculum": "CBSE All India Senior School Certificate Examination",
+      "subjects": [
+        "Physics (042)",
+        "Chemistry (043)",
+        "Mathematics (041)",
+        "Computer Science (083)",
+        "English Core (301)"
+      ],
+      "grade_timeline_months": 12,
+      "target_degree": "Bachelor of Science in Computer Science (USA)"
+    },
+    "expected_academic_milestones": [
+      "CBSE Grade 12 Physics, Chemistry, Math & CS Foundation",
+      "SAT / Standardized Testing Preparation and Registration",
+      "Extracurricular CS Project and GitHub Repository Portfolio",
+      "Common App / UC Application Submission & Personal Insight Questions",
+      "Class 12 CBSE Board Examination & Official Transcripts",
+      "Statement of Intent to Register (SIR) Acceptance",
+      "Form I-20 Issuance, SEVIS I-901 Fee Payment, and DS-160 Filing",
+      "US Consulate F-1 Visa Clearance Interview",
+      "Step 206 - Finalize Forex Card, Student Health Insurance and Packing Checklist"
+    ],
+    "expected_prerequisite_constraints": [
+      "CBSE Grade 11 prerequisites precede Grade 12 advanced curriculum",
+      "Standardized testing scheduled prior to university application deadlines",
+      "University offer acceptance (SIR) precedes Form I-20 issuance",
+      "Form I-20 and SEVIS fee strictly precede US Consulate F-1 Visa Interview",
+      "F-1 Visa clearance strictly precedes Step 206 Pre-departure Readiness"
+    ],
+    "expected_route_characteristics": {
+      "pacing": "rigorous",
+      "focus": "USACO / INOI, Deep CS Research Paper, IEEE Submission"
+    },
+    "policy_evidence_requirements": [
+      "UC Irvine Computer Science: A-G Subject Requirements & Test-Blind Policy",
+      "Purdue University CS: Early Action Deadline November 1 & Direct to Major CS",
+      "Arizona State University: Rolling Admission & Core Competency Verification"
+    ],
+    "expected_final_destination": "Step 206 - Pre-departure Readiness & F-1 Visa",
+    "evaluation_rules": {
+      "weights_version": "v1.0_canonical",
+      "strict_step_206_enforced": true,
+      "zero_college_coursework_enforced": true,
+      "minimum_passing_score": 85.0
+    },
+    "created_at": "2026-11-15T12:39:23.548086+00:00",
+    "dataset_partition": "BENCHMARK_CANONICAL"
+  },
+  {
+    "benchmark_id": "cbse_g12_budget_conscious_v1",
+    "benchmark_version": "v1.0",
+    "scenario_name": "Grade 12 CBSE Science \u2013 Budget Conscious & Scholarship Focused Track (12m)",
+    "starting_grade": 12,
+    "required_timeline_months": 12,
+    "route_archetype": "budget_conscious",
+    "anonymized_student_profile": {
+      "synthetic_benchmark_id": "cbse_g12_budget_conscious_v1",
+      "is_synthetic_benchmark": true,
+      "student_name": "Synthetic_CBSE_Student_G12_budget_conscious",
+      "education_board": "CBSE",
+      "stream": "Science (PCM + Computer Science)",
+      "starting_grade": 12,
+      "current_grade": 12,
+      "target_institution": "UC Irvine",
+      "intended_major": "Computer Science",
+      "weekly_available_hours": 18,
+      "financial_budget_annual_usd": 35000,
+      "requires_scholarship": true,
+      "academic_standing": "Top 10% in Class"
+    },
+    "weekly_study_hours": 18,
+    "budget_constraints": {
+      "tier": "BUDGET_CONSTRAINED",
+      "max_annual_usd": 35000,
+      "need_scholarship": true
+    },
+    "academic_background": {
+      "curriculum": "CBSE All India Senior School Certificate Examination",
+      "subjects": [
+        "Physics (042)",
+        "Chemistry (043)",
+        "Mathematics (041)",
+        "Computer Science (083)",
+        "English Core (301)"
+      ],
+      "grade_timeline_months": 12,
+      "target_degree": "Bachelor of Science in Computer Science (USA)"
+    },
+    "expected_academic_milestones": [
+      "CBSE Grade 12 Physics, Chemistry, Math & CS Foundation",
+      "SAT / Standardized Testing Preparation and Registration",
+      "Extracurricular CS Project and GitHub Repository Portfolio",
+      "Common App / UC Application Submission & Personal Insight Questions",
+      "Class 12 CBSE Board Examination & Official Transcripts",
+      "Statement of Intent to Register (SIR) Acceptance",
+      "Form I-20 Issuance, SEVIS I-901 Fee Payment, and DS-160 Filing",
+      "US Consulate F-1 Visa Clearance Interview",
+      "Step 206 - Finalize Forex Card, Student Health Insurance and Packing Checklist"
+    ],
+    "expected_prerequisite_constraints": [
+      "CBSE Grade 11 prerequisites precede Grade 12 advanced curriculum",
+      "Standardized testing scheduled prior to university application deadlines",
+      "University offer acceptance (SIR) precedes Form I-20 issuance",
+      "Form I-20 and SEVIS fee strictly precede US Consulate F-1 Visa Interview",
+      "F-1 Visa clearance strictly precedes Step 206 Pre-departure Readiness"
+    ],
+    "expected_route_characteristics": {
+      "pacing": "cost_optimized",
+      "focus": "Fee Waivers, ASU / Purdue Merit Aid, ISFAA / CSS Profile Focus"
+    },
+    "policy_evidence_requirements": [
+      "UC Irvine Computer Science: A-G Subject Requirements & Test-Blind Policy",
+      "Purdue University CS: Early Action Deadline November 1 & Direct to Major CS",
+      "Arizona State University: Rolling Admission & Core Competency Verification"
+    ],
+    "expected_final_destination": "Step 206 - Pre-departure Readiness & F-1 Visa",
+    "evaluation_rules": {
+      "weights_version": "v1.0_canonical",
+      "strict_step_206_enforced": true,
+      "zero_college_coursework_enforced": true,
+      "minimum_passing_score": 85.0
+    },
+    "created_at": "2026-11-15T12:39:23.548112+00:00",
+    "dataset_partition": "BENCHMARK_CANONICAL"
+  }
+]

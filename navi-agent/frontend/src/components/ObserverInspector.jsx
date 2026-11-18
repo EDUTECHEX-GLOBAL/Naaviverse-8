@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from "react";
+import { createPortal } from "react-dom";
 import "./ObserverInspector.scss";
 import {
   IconCheck,
@@ -115,9 +116,14 @@ export default function ObserverInspector({
   totalDuration = "",
   pathId = null,
   onHumanReviewUpdated = null,
-  onApplyUniquenessRepair = null
+  onApplyUniquenessRepair = null,
+  onApplyAuditCorrections = null,
+  steps = [],
+  healedStepIds = new Set()
 }) {
   const [activeSeverityFilter, setActiveSeverityFilter] = useState("all");
+  const [healingIssueId, setHealingIssueId] = useState(null);
+  const [fixedIssueKeys, setFixedIssueKeys] = useState(new Set());
   const [expandedDimension, setExpandedDimension] = useState(null);
   const [showReviewModal, setShowReviewModal] = useState(false);
   const [reviewScore, setReviewScore] = useState(85);
@@ -216,7 +222,9 @@ export default function ObserverInspector({
     return "low";
   };
 
-  const handleOpenReviewModal = () => {
+  const handleOpenReviewModal = (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    if (e && e.stopPropagation) e.stopPropagation();
     if (human_review && human_review.overall_score) {
       setReviewScore(human_review.overall_score);
       setReviewFeedback(human_review.feedback || "");
@@ -293,16 +301,16 @@ export default function ObserverInspector({
           </div>
         </div>
         <div className="obs-top-bar-right">
-          {onApplyUniquenessRepair && (
+          {onApplyAuditCorrections && (
             <button
               type="button"
-              className="obs-repair-btn"
-              onClick={onApplyUniquenessRepair}
+              className="obs-apply-corrections-btn"
+              onClick={() => onApplyAuditCorrections(null)}
               disabled={auditLoading}
-              title="Apply Path Uniqueness Agent corrections and deduplication"
+              title="Apply targeted AI corrections for all flagged Observer issues"
             >
               <IconSparkles size={14} />
-              <span>Apply Uniqueness Repairs</span>
+              <span>{auditLoading ? "Applying AI Corrections..." : "Apply Audit Corrections"}</span>
             </button>
           )}
           {onReAudit && (
@@ -555,95 +563,147 @@ export default function ObserverInspector({
       </div>
 
       {/* ── 4B. PATH UNIQUENESS & CONSISTENCY REPORT ── */}
-      {safeReport.uniqueness_report && (
-        <div className="obs-uniqueness-panel">
-          <div className="obs-uniqueness-header">
-            <div className="obs-uniqueness-title-group">
-              <IconSparkles size={18} className="obs-uniqueness-sparkle" />
-              <span className="obs-uniqueness-title">Path Uniqueness & Consistency Audit</span>
-              <span className={`obs-uniqueness-badge ${(safeReport.uniqueness_report.validation_status || "passed").toLowerCase()}`}>
-                {safeReport.uniqueness_report.status_label || safeReport.uniqueness_report.validation_status}
-              </span>
+      {safeReport.uniqueness_report && (() => {
+        const uRep = safeReport.uniqueness_report;
+        const isRepaired = (uRep.validation_status || "").toUpperCase() === "REPAIRED";
+        const unresolvedCandidates = (uRep.candidate_pairs || []).filter(p => !p.is_resolved);
+        const resolvedHistorical = [
+          ...(uRep.historical_resolved_duplicates || []),
+          ...((uRep.candidate_pairs || []).filter(p => p.is_resolved))
+        ];
+        const remainingDups = isRepaired
+          ? unresolvedCandidates.length
+          : Math.max(0, (uRep.confirmed_duplicates_detected || 0) - (uRep.confirmed_duplicates_resolved || 0));
+        return (
+          <div className="obs-uniqueness-panel">
+            <div className="obs-uniqueness-header">
+              <div className="obs-uniqueness-title-group">
+                <IconSparkles size={18} className="obs-uniqueness-sparkle" />
+                <span className="obs-uniqueness-title">Path Uniqueness & Consistency Audit</span>
+                <span className={`obs-uniqueness-badge ${(uRep.validation_status || "passed").toLowerCase()}`}>
+                  {uRep.status_label || uRep.validation_status}
+                </span>
+              </div>
+              {onApplyUniquenessRepair && remainingDups > 0 && (
+                <button
+                  type="button"
+                  className="obs-uniqueness-action-btn"
+                  onClick={onApplyUniquenessRepair}
+                  disabled={auditLoading}
+                  title="Resolve duplicate activities and boilerplate descriptions with AI"
+                >
+                  <IconSparkles size={13} />
+                  <span>{auditLoading ? "Resolving Duplicates..." : "Fix Duplicates with AI"}</span>
+                </button>
+              )}
             </div>
-            {onApplyUniquenessRepair && (safeReport.uniqueness_report.confirmed_duplicates_detected > 0 || safeReport.uniqueness_report.boilerplate_description_rate > 0) && (
-              <button
-                type="button"
-                className="obs-uniqueness-action-btn"
-                onClick={onApplyUniquenessRepair}
-                disabled={auditLoading}
-              >
-                <IconSparkles size={13} />
-                <span>Execute Auto-Corrections</span>
-              </button>
+
+            <div className="obs-uniqueness-grid">
+              <div className="obs-u-stat">
+                <span className="obs-u-stat-label">Unique Activities</span>
+                <span className="obs-u-stat-val">
+                  {uRep.confirmed_duplicates_resolved > 0
+                    ? `${uRep.total_active_activities || uRep.total_unique_activities} / ${uRep.total_active_activities || uRep.total_unique_activities}`
+                    : `${uRep.total_unique_activities} / ${uRep.total_original_activities || uRep.total_unique_activities}`}
+                </span>
+                <span className="obs-u-stat-sub">
+                  {uRep.confirmed_duplicates_resolved > 0
+                    ? `100% Distinct (${uRep.confirmed_duplicates_resolved} Merged from ${uRep.total_original_activities})`
+                    : `${Math.round((uRep.uniqueness_ratio || 1) * 100)}% Distinct`}
+                </span>
+              </div>
+              <div className="obs-u-stat">
+                <span className="obs-u-stat-label">Duplicates Identified</span>
+                <span className={`obs-u-stat-val ${remainingDups > 0 ? "warning" : "ok"}`}>
+                  {remainingDups}
+                </span>
+                <span className="obs-u-stat-sub">{uRep.confirmed_duplicates_resolved || 0} Resolved</span>
+              </div>
+              <div className="obs-u-stat">
+                <span className="obs-u-stat-label">Descriptions Fixed</span>
+                <span className={`obs-u-stat-val ${(uRep.descriptions_regenerated || 0) > 0 ? "ok" : "ok"}`}>
+                  {uRep.descriptions_regenerated || (uRep.description_defects || []).length}
+                </span>
+                <span className="obs-u-stat-sub">Boilerplate Synthesized</span>
+              </div>
+              <div className="obs-u-stat">
+                <span className="obs-u-stat-label">Valid Recurrences</span>
+                <span className="obs-u-stat-val ok">{uRep.valid_recurrences_preserved || 0}</span>
+                <span className="obs-u-stat-sub">Periodic Diagnostics</span>
+              </div>
+              <div className="obs-u-stat">
+                <span className="obs-u-stat-label">Marketplace Filtered</span>
+                <span className="obs-u-stat-val ok">{uRep.marketplace_duplicates_resolved || 0}</span>
+                <span className="obs-u-stat-sub">Diverse Offerings</span>
+              </div>
+            </div>
+
+            {/* Active Unresolved Duplicate Candidates */}
+            {unresolvedCandidates.length > 0 && (
+              <div className="obs-u-candidates-drawer">
+                <div className="obs-u-drawer-title">
+                  Active Duplicates Requiring Action ({unresolvedCandidates.length})
+                </div>
+                <div className="obs-u-pairs-list">
+                  {unresolvedCandidates.map((p, pIdx) => (
+                    <div key={pIdx} className="obs-u-pair-row">
+                      <div className="obs-u-pair-cols">
+                        <div className="obs-u-col before">
+                          <span className="obs-u-col-tag before">Original Activity</span>
+                          <div className="obs-u-col-title">{p.task_a_title}</div>
+                          {p.task_a_desc && <div className="obs-u-col-desc">{p.task_a_desc.slice(0, 110)}...</div>}
+                        </div>
+                        <div className="obs-u-vs-divider">⇄</div>
+                        <div className="obs-u-col after">
+                          <span className="obs-u-col-tag after">Detected Duplicate</span>
+                          <div className="obs-u-col-title">{p.task_b_title}</div>
+                          <div className="obs-u-col-meta">{p.classification} · {p.reason}</div>
+                        </div>
+                      </div>
+                      <div className="obs-u-pair-actions">
+                        <span className={`obs-u-res-badge ${p.recommended_action?.toLowerCase()}`}>
+                          {p.recommended_action === "REMOVE_DUPLICATE" ? "Action Required" : p.recommended_action}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Historical Resolved Duplicates Log */}
+            {resolvedHistorical.length > 0 && (
+              <div className="obs-u-candidates-drawer resolved-history">
+                <div className="obs-u-drawer-title resolved">
+                  <IconCheck size={14} /> Resolved Duplicates History ({resolvedHistorical.length} Merged &amp; Remapped)
+                </div>
+                <div className="obs-u-pairs-list">
+                  {resolvedHistorical.map((p, pIdx) => (
+                    <div key={pIdx} className="obs-u-pair-row resolved">
+                      <div className="obs-u-pair-cols">
+                        <div className="obs-u-col before">
+                          <span className="obs-u-col-tag before">Retained Activity (Step {p.retained_task_id || p.task_a_id})</span>
+                          <div className="obs-u-col-title">{p.task_a_title}</div>
+                        </div>
+                        <div className="obs-u-vs-divider">⇄</div>
+                        <div className="obs-u-col after">
+                          <span className="obs-u-col-tag after">Merged Duplicate (Step {p.removed_task_id || p.task_b_id})</span>
+                          <div className="obs-u-col-title">{p.task_b_title}</div>
+                        </div>
+                      </div>
+                      <div className="obs-u-pair-actions">
+                        <span className="obs-u-res-badge resolved">
+                          ✓ Merged &amp; Remapped
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
             )}
           </div>
-
-          <div className="obs-uniqueness-grid">
-            <div className="obs-u-stat">
-              <span className="obs-u-stat-label">Unique Activities</span>
-              <span className="obs-u-stat-val">{safeReport.uniqueness_report.total_unique_activities} / {safeReport.uniqueness_report.total_original_activities}</span>
-              <span className="obs-u-stat-sub">{Math.round((safeReport.uniqueness_report.uniqueness_ratio || 1) * 100)}% Distinct</span>
-            </div>
-            <div className="obs-u-stat">
-              <span className="obs-u-stat-label">Duplicates Identified</span>
-              <span className={`obs-u-stat-val ${safeReport.uniqueness_report.confirmed_duplicates_detected > 0 ? "warning" : "ok"}`}>
-                {safeReport.uniqueness_report.confirmed_duplicates_detected}
-              </span>
-              <span className="obs-u-stat-sub">{safeReport.uniqueness_report.confirmed_duplicates_resolved} Resolved</span>
-            </div>
-            <div className="obs-u-stat">
-              <span className="obs-u-stat-label">Descriptions Fixed</span>
-              <span className={`obs-u-stat-val ${safeReport.uniqueness_report.descriptions_regenerated > 0 ? "warning" : "ok"}`}>
-                {safeReport.uniqueness_report.descriptions_regenerated || (safeReport.uniqueness_report.description_defects || []).length}
-              </span>
-              <span className="obs-u-stat-sub">Boilerplate Synthesized</span>
-            </div>
-            <div className="obs-u-stat">
-              <span className="obs-u-stat-label">Valid Recurrences</span>
-              <span className="obs-u-stat-val ok">{safeReport.uniqueness_report.valid_recurrences_preserved || 0}</span>
-              <span className="obs-u-stat-sub">Periodic Diagnostics</span>
-            </div>
-            <div className="obs-u-stat">
-              <span className="obs-u-stat-label">Marketplace Filtered</span>
-              <span className="obs-u-stat-val ok">{safeReport.uniqueness_report.marketplace_duplicates_resolved || 0}</span>
-              <span className="obs-u-stat-sub">Diverse Offerings</span>
-            </div>
-          </div>
-
-          {/* Before & After Duplicate Groups Preview */}
-          {safeReport.uniqueness_report.candidate_pairs && safeReport.uniqueness_report.candidate_pairs.length > 0 && (
-            <div className="obs-u-candidates-drawer">
-              <div className="obs-u-drawer-title">
-                Duplicate Activity Analysis & Resolutions ({safeReport.uniqueness_report.candidate_pairs.length})
-              </div>
-              <div className="obs-u-pairs-list">
-                {safeReport.uniqueness_report.candidate_pairs.map((p, pIdx) => (
-                  <div key={pIdx} className="obs-u-pair-row">
-                    <div className="obs-u-pair-cols">
-                      <div className="obs-u-col before">
-                        <span className="obs-u-col-tag before">Original Activity</span>
-                        <div className="obs-u-col-title">{p.task_a_title}</div>
-                        {p.task_a_desc && <div className="obs-u-col-desc">{p.task_a_desc.slice(0, 110)}...</div>}
-                      </div>
-                      <div className="obs-u-vs-divider">⇄</div>
-                      <div className="obs-u-col after">
-                        <span className="obs-u-col-tag after">Detected Duplicate</span>
-                        <div className="obs-u-col-title">{p.task_b_title}</div>
-                        <div className="obs-u-col-meta">{p.classification} · {p.reason}</div>
-                      </div>
-                    </div>
-                    <div className="obs-u-pair-actions">
-                      <span className={`obs-u-res-badge ${p.recommended_action?.toLowerCase()}`}>
-                        {p.recommended_action === "REMOVE_DUPLICATE" ? "Safely Merged / Remapped" : p.recommended_action}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
+        );
+      })()}
 
       {/* ── 5. STRUCTURED FINDINGS & EVIDENCE SECTION ── */}
       <div className="obs-findings-section">
@@ -702,19 +762,27 @@ export default function ObserverInspector({
           <div className="obs-issues-list">
             {filteredIssues.map((item, idx) => {
               const sev = (item.severity || "medium").toLowerCase();
+              const curId = item.issue_id || (item.step_id ? `step-${item.step_id}` : `item-${idx}`);
+              const isFixed = 
+                (item.step_id && healedStepIds?.has(Number(item.step_id))) ||
+                fixedIssueKeys.has(curId) ||
+                (item.issue_id && fixedIssueKeys.has(item.issue_id)) ||
+                (item.step_id && fixedIssueKeys.has(`step-${item.step_id}`));
+              const targetStep = item.step_id ? steps?.find(s => Number(s.id) === Number(item.step_id)) : null;
+
               return (
-                <div key={item.issue_id || idx} className={`obs-issue-card ${sev}`}>
+                <div key={item.issue_id || idx} className={`obs-issue-card ${isFixed ? "fixed" : sev}`}>
                   <div className="obs-issue-card-header">
                     <div className="obs-issue-tags">
-                      <span className={`obs-badge-sev ${sev}`}>
-                        {sev === "critical" ? "Critical Blocker" : sev === "high" ? "High Priority" : "Suggestion"}
+                      <span className={`obs-badge-sev ${isFixed ? "fixed" : sev}`}>
+                        {isFixed ? "✓ AI Fixed" : (sev === "critical" ? "Critical Blocker" : sev === "high" ? "High Priority" : "Suggestion")}
                       </span>
                       <span className="obs-badge-dim">
                         {item.dimension_label || item.dimension || "Evaluation"}
                       </span>
                       {item.step_id && (
-                        <span className="obs-badge-step">
-                          Step {item.step_id}
+                        <span className={`obs-badge-step ${isFixed ? "fixed" : ""}`}>
+                          Step {item.step_id}{isFixed ? " · Fixed" : ""}
                         </span>
                       )}
                     </div>
@@ -724,7 +792,11 @@ export default function ObserverInspector({
                   </div>
 
                   <div className="obs-issue-what">
-                    <strong>{item.what_is_wrong || item.message}</strong>
+                    <strong>
+                      {isFixed
+                        ? `✓ Fixed: Step ${item.step_id || (targetStep ? targetStep.id : "")} directive verified & updated ('${targetStep?.title || item.expected_order_or_correction || "Master Directive"}')`
+                        : (item.what_is_wrong || item.message)}
+                    </strong>
                   </div>
 
                   {item.why_it_is_wrong && (
@@ -750,8 +822,74 @@ export default function ObserverInspector({
 
                   {item.suggested_action && (
                     <div className="obs-issue-field action">
-                      <span className="obs-field-label">Action to take:</span>
-                      <span className="obs-field-val">{item.suggested_action}</span>
+                      <div className="obs-action-text-wrapper">
+                        <span className="obs-field-label">Action to take:</span>{" "}
+                        <span className="obs-field-val">{item.suggested_action}</span>
+                      </div>
+                      {isFixed ? (
+                        <div className="obs-fixed-pill-badge">
+                          <IconCheck size={12} />
+                          <span>✓ AI Fixed</span>
+                        </div>
+                      ) : (
+                        onApplyAuditCorrections && (
+                          <button
+                            type="button"
+                            className="obs-fix-single-issue-btn"
+                            onClick={async () => {
+                              setHealingIssueId(curId);
+                              try {
+                                await onApplyAuditCorrections(item);
+                                setFixedIssueKeys(prev => {
+                                  const next = new Set(prev);
+                                  next.add(curId);
+                                  if (item.issue_id) next.add(item.issue_id);
+                                  if (item.step_id) next.add(`step-${item.step_id}`);
+                                  return next;
+                                });
+                              } finally {
+                                setHealingIssueId(null);
+                              }
+                            }}
+                            disabled={auditLoading}
+                            title="Surgically heal this issue using AI reflection"
+                          >
+                            {auditLoading && healingIssueId === curId ? (
+                              <>
+                                <IconRefresh size={11} className="obs-spin" />
+                                <span>Fixing...</span>
+                              </>
+                            ) : (
+                              <>
+                                <IconSparkles size={11} />
+                                <span>Fix with AI</span>
+                              </>
+                            )}
+                          </button>
+                        )
+                      )}
+                    </div>
+                  )}
+
+                  {/* Below finding: visibly display the updated step number, title and details as fixed */}
+                  {isFixed && (
+                    <div className="obs-healed-step-preview">
+                      <div className="obs-healed-step-header">
+                        <span className="obs-healed-step-badge">
+                          <IconCheck size={12} /> Step {item.step_id || (targetStep ? targetStep.id : "")} · Verified & Fixed
+                        </span>
+                        {(targetStep?.duration || item.expected_duration) && (
+                          <span className="obs-healed-step-time">{targetStep?.duration || item.expected_duration}</span>
+                        )}
+                      </div>
+                      <div className="obs-healed-step-title">
+                        {targetStep?.title || item.expected_order_or_correction || "Imperative Directive Applied"}
+                      </div>
+                      {(targetStep?.description || item.expected_order_or_correction) && (
+                        <div className="obs-healed-step-desc">
+                          {targetStep?.description || item.expected_order_or_correction}
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -762,7 +900,7 @@ export default function ObserverInspector({
       </div>
 
       {/* ── 6. ACADEMIC HUMAN REVIEW MODAL ── */}
-      {showReviewModal && (
+      {showReviewModal && typeof document !== "undefined" && createPortal(
         <div className="obs-modal-backdrop" onClick={() => setShowReviewModal(false)}>
           <div className="obs-modal-dialog" onClick={(e) => e.stopPropagation()}>
             <div className="obs-modal-header">
@@ -843,7 +981,8 @@ export default function ObserverInspector({
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

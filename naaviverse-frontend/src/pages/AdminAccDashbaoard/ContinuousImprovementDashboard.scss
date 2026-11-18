@@ -1,0 +1,391 @@
+// ContinuousImprovementDashboard.scss
+@import url("https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap");
+
+$ink: #1a2340;
+$slate-700: #454f6b;
+$slate-500: #6b7390;
+$slate-300: #a4abc4;
+$line: #e4e7f0;
+$line-strong: #cdd2e3;
+$bg: #f8fafc;
+$card: #ffffff;
+
+$blue: #3b82f6;
+$blue-soft: #eff6ff;
+$teal: #0d9488;
+$teal-soft: #f0fdfa;
+$amber: #d97706;
+$amber-soft: #fffbeb;
+$green: #10b981;
+$green-soft: #ecfdf5;
+$red: #ef4444;
+$red-soft: #fef2f2;
+$purple: #8b5cf6;
+$purple-soft: #f5f3ff;
+
+.cid-root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow-y: auto;
+  font-family: 'Poppins', sans-serif !important;
+  color: $ink;
+  background: $bg;
+  padding: 24px 32px;
+
+  * {
+    box-sizing: border-box;
+    font-family: 'Poppins', sans-serif !important;
+  }
+}
+
+.cid-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+
+  .cid-header-left {
+    h1 {
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: $ink;
+      margin: 0 0 4px 0;
+    }
+    p {
+      font-size: 0.85rem;
+      color: $slate-500;
+      margin: 0;
+    }
+  }
+
+  .cid-actions-row {
+    display: flex;
+    gap: 10px;
+
+    button {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      border: 1px solid $line-strong;
+      background: $card;
+      color: $slate-700;
+
+      &:hover {
+        background: $blue-soft;
+        color: $blue;
+        border-color: $blue;
+      }
+
+      &.primary {
+        background: $blue;
+        color: white;
+        border-color: $blue;
+        &:hover { background: darken($blue, 8%); }
+      }
+    }
+  }
+}
+
+// KPI Stats Ledger
+.cid-stats-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+
+  .cid-stat-card {
+    background: $card;
+    border: 1px solid $line;
+    border-radius: 10px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+
+    .cid-stat-label {
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: $slate-500;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 6px;
+    }
+
+    .cid-stat-value {
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: $ink;
+    }
+
+    &.issues .cid-stat-value { color: $amber; }
+    &.candidates .cid-stat-value { color: $blue; }
+    &.approval .cid-stat-value { color: $purple; }
+    &.deployed .cid-stat-value { color: $green; }
+    &.version .cid-stat-value { color: $teal; }
+  }
+}
+
+// Section Tabs
+.cid-tabs {
+  display: flex;
+  gap: 8px;
+  border-bottom: 1px solid $line;
+  margin-bottom: 20px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+
+  .cid-tab-btn {
+    background: transparent;
+    border: none;
+    padding: 8px 16px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: $slate-500;
+    cursor: pointer;
+    border-radius: 6px;
+    transition: all 0.2s;
+    white-space: nowrap;
+
+    &:hover {
+      color: $ink;
+      background: rgba(0,0,0,0.02);
+    }
+
+    &.active {
+      color: $blue;
+      background: $blue-soft;
+    }
+  }
+}
+
+// Table Container
+.cid-table-container {
+  background: $card;
+  border: 1px solid $line;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+
+    th {
+      background: #f1f5f9;
+      color: $slate-700;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 12px 16px;
+      border-bottom: 1px solid $line;
+    }
+
+    td {
+      padding: 14px 16px;
+      font-size: 0.82rem;
+      color: $slate-700;
+      border-bottom: 1px solid $line;
+      vertical-align: middle;
+    }
+
+    tr:hover td {
+      background: #f8fafc;
+    }
+  }
+}
+
+// Badges
+.cid-badge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+
+  &.status-CREATED { background: #e2e8f0; color: #475569; }
+  &.status-READY_FOR_EVALUATION { background: $blue-soft; color: $blue; }
+  &.status-EVALUATING { background: #fef08a; color: #854d0e; }
+  &.status-REJECTED_BY_GATES { background: $red-soft; color: $red; }
+  &.status-NO_IMPROVEMENT { background: #e2e8f0; color: #64748b; }
+  &.status-READY_FOR_HUMAN_APPROVAL { background: $purple-soft; color: $purple; }
+  &.status-APPROVED { background: $green-soft; color: $green; }
+  &.status-REJECTED { background: $red-soft; color: $red; }
+  &.status-DEPLOYED { background: $green-soft; color: $green; border: 1px solid $green; }
+  &.status-ROLLED_BACK { background: $amber-soft; color: $amber; }
+
+  &.priority-CRITICAL { background: $red-soft; color: $red; }
+  &.priority-HIGH { background: $amber-soft; color: $amber; }
+  &.priority-MEDIUM { background: $blue-soft; color: $blue; }
+  &.priority-LOW { background: #f1f5f9; color: #64748b; }
+}
+
+.cid-action-btn {
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+  border: 1px solid transparent;
+
+  &.evaluate {
+    background: $blue-soft;
+    color: $blue;
+    &:hover { background: $blue; color: white; }
+  }
+
+  &.inspect {
+    background: $purple-soft;
+    color: $purple;
+    &:hover { background: $purple; color: white; }
+  }
+
+  &.deploy {
+    background: $green-soft;
+    color: $green;
+    &:hover { background: $green; color: white; }
+  }
+
+  &.rollback {
+    background: $amber-soft;
+    color: $amber;
+    &:hover { background: $amber; color: white; }
+  }
+}
+
+// Modal
+.cid-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(15, 23, 42, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 20px;
+}
+
+.cid-modal {
+  background: $card;
+  width: 100%;
+  max-width: 900px;
+  max-height: 90vh;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1);
+
+  .cid-modal-header {
+    padding: 18px 24px;
+    border-bottom: 1px solid $line;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+
+    h2 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: $ink;
+    }
+
+    .cid-close-btn {
+      background: transparent;
+      border: none;
+      font-size: 1.4rem;
+      cursor: pointer;
+      color: $slate-500;
+      &:hover { color: $ink; }
+    }
+  }
+
+  .cid-modal-body {
+    padding: 24px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .cid-modal-section {
+    background: #f8fafc;
+    border: 1px solid $line;
+    border-radius: 8px;
+    padding: 16px;
+
+    h3 {
+      margin: 0 0 12px 0;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: $ink;
+    }
+  }
+
+  .cid-comp-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.78rem;
+
+    th {
+      background: #f1f5f9;
+      padding: 8px;
+      text-align: left;
+    }
+    td {
+      padding: 8px;
+      border-bottom: 1px solid $line;
+    }
+    .delta-pos { color: $green; font-weight: 600; }
+    .delta-neg { color: $red; font-weight: 600; }
+  }
+
+  .cid-decision-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+
+    textarea {
+      width: 100%;
+      min-height: 70px;
+      padding: 10px;
+      border: 1px solid $line-strong;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      &:focus { outline: none; border-color: $blue; }
+    }
+
+    .cid-form-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+
+      button {
+        padding: 8px 16px;
+        border-radius: 6px;
+        font-size: 0.82rem;
+        font-weight: 600;
+        cursor: pointer;
+        border: none;
+
+        &.btn-approve { background: $green; color: white; }
+        &.btn-reject { background: $red; color: white; }
+        &.btn-deploy { background: $blue; color: white; }
+      }
+    }
+  }
+}
+

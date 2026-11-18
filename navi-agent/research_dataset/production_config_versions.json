@@ -1,0 +1,17 @@
+[
+  {
+    "config_version": 1,
+    "active_prompt_version": "v1.0-baseline",
+    "active_validation_rules": [
+      "strict_cbse_science_pcm",
+      "grade_timeline_48_36_24_12",
+      "step_206_predeparture_terminus",
+      "zero_college_coursework_leakage"
+    ],
+    "deployed_candidate_id": null,
+    "deployed_by": "SYSTEM_INITIAL",
+    "deployed_at": "2026-11-15T16:59:34.339625+00:00",
+    "health_status": "HEALTHY",
+    "is_active": true
+  }
+]

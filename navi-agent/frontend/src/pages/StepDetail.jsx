@@ -17,16 +17,21 @@ const VIEWS = [
 ];
 
 function richText(value, fallback) {
-  let target = value || fallback;
+  let target = value != null && value !== "" ? value : fallback;
   if (target && typeof target === "object") {
-    if (typeof target.description === "string") target = target.description;
-    else if (typeof target.text === "string") target = target.text;
-    else if (typeof target.content === "string") target = target.content;
+    if (typeof target.strategic_context === "string" && target.strategic_context.trim()) target = target.strategic_context;
+    else if (typeof target.coursework_context === "string" && target.coursework_context.trim()) target = target.coursework_context;
+    else if (typeof target.evaluation_context === "string" && target.evaluation_context.trim()) target = target.evaluation_context;
+    else if (typeof target.description === "string" && target.description.trim()) target = target.description;
+    else if (typeof target.text === "string" && target.text.trim()) target = target.text;
+    else if (typeof target.content === "string" && target.content.trim()) target = target.content;
+    else if (typeof target.details === "string" && target.details.trim()) target = target.details;
+    else if (typeof target.desc === "string" && target.desc.trim()) target = target.desc;
     else target = JSON.stringify(target);
   }
   return typeof target === "string" && target.trim()
-    ? target
-    : "This step needs focused execution. Clarify the expected outcome, identify the skills required, and complete a small proof of work before moving forward. Use feedback from peers, mentors, or real users to check whether the work is strong enough for the next stage.";
+    ? target.trim()
+    : (typeof fallback === "string" ? fallback.trim() : "");
 }
 
 function renderDetailedContent(value, fallback) {
@@ -51,6 +56,8 @@ export default function StepDetail({ step, initialView = "macro", onViewClick })
   const [active, setActive] = useState(initialView);
   if (!step) return null;
 
+  const stepDescription = step.description || step.desc || step.details || (step.macro_view && (step.macro_view.strategic_context || step.macro_view.description)) || "";
+
   const view = VIEWS.find(v => v.key === active);
   const nanoOptions = [
     { Icon: IconUser, label: "1:1 Mentor session", desc: `Review your ${step.title} plan with a domain expert, pressure-test the next deliverable, and leave with a prioritized action list for this exact phase.`, tag: "pill-coral" },
@@ -67,7 +74,7 @@ export default function StepDetail({ step, initialView = "macro", onViewClick })
           <span style={{ fontSize: 13, color: "var(--text3)" }}>Phase {step.id}</span>
         </div>
         <h2 className="sd-title">{step.title}</h2>
-        <p className="sd-desc">{richText(step.description)}</p>
+        <p className="sd-desc">{stepDescription}</p>
       </div>
 
       <div className="sd-tabs">
@@ -93,8 +100,8 @@ export default function StepDetail({ step, initialView = "macro", onViewClick })
             <div className="step-reading-card card">
               <div className="macro-ov-title">What this phase means (Macro Vision)</div>
               {renderDetailedContent(
-                step.macro_view?.description || step.macro_view,
-                `${step.title} is a vital milestone. During ${step.duration}, this phase establishes foundational subject mastery and strategic alignment necessary for reaching ${step.description || 'your target goal'}.`
+                step.macro_view?.strategic_context || step.macro_view?.description || step.macro_view,
+                `Understand the strategic role of ${step.title} in your academic preparation and university admissions roadmap during this ${step.duration} milestone.`
               )}
             </div>
           </div>
@@ -109,8 +116,8 @@ export default function StepDetail({ step, initialView = "macro", onViewClick })
             <div className="step-reading-card card step-reading-card--micro">
               <div className="macro-ov-title">How to execute this step (Micro Roadmap)</div>
               {renderDetailedContent(
-                step.micro_view?.description || step.micro_view || step.detailed_description || step.details || step.content,
-                `Detailed weekly execution for ${step.title}: Allocate 5-8 hours weekly to practice problem sets, review core syllabus topics, complete diagnostic exercises, and maintain a structured progress log.`
+                step.micro_view?.coursework_context || step.micro_view?.description || step.micro_view || step.detailed_description || step.details || step.content,
+                `Work through the textbook exercises, problem sets, and key study tasks for ${step.title} across this ${step.duration} period.`
               )}
             </div>
           </div>
@@ -125,8 +132,8 @@ export default function StepDetail({ step, initialView = "macro", onViewClick })
             <div className="step-reading-card card step-reading-card--nano">
               <div className="macro-ov-title">Personalized guidance focus (Nano Audit)</div>
               {renderDetailedContent(
-                step.nano_view?.description || step.nano_view,
-                `1-on-1 Mentor Focus for ${step.title}: Schedule diagnostic review sessions with subject advisors or counselors to audit weak topics, verify concept mastery, and receive personalized feedback.`
+                step.nano_view?.evaluation_context || step.nano_view?.description || step.nano_view,
+                `Audit concept mastery, review practice results, and target diagnostic feedback for ${step.title}.`
               )}
             </div>
             <div className="nano-options">

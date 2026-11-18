@@ -1,0 +1,402 @@
+// PathwayReviewDashboard.scss
+@import url("https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap");
+
+$ink: #1a2340;
+$slate-700: #454f6b;
+$slate-500: #6b7390;
+$slate-300: #a4abc4;
+$line: #e4e7f0;
+$line-strong: #cdd2e3;
+$bg: #f8fafc;
+$card: #ffffff;
+
+$blue: #3b82f6;
+$blue-soft: #eff6ff;
+$teal: #0d9488;
+$teal-soft: #f0fdfa;
+$amber: #d97706;
+$amber-soft: #fffbeb;
+$green: #10b981;
+$green-soft: #ecfdf5;
+$red: #ef4444;
+$red-soft: #fef2f2;
+$purple: #8b5cf6;
+$purple-soft: #f5f3ff;
+
+.prd-root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow-y: auto;
+  font-family: 'Poppins', sans-serif !important;
+  color: $ink;
+  background: $bg;
+  padding: 24px 32px;
+
+  * {
+    box-sizing: border-box;
+    font-family: 'Poppins', sans-serif !important;
+  }
+}
+
+.prd-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+
+  .prd-header-left {
+    h1 {
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: $ink;
+      margin: 0 0 4px 0;
+    }
+    p {
+      font-size: 0.85rem;
+      color: $slate-500;
+      margin: 0;
+    }
+  }
+
+  .prd-refresh-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    background: $card;
+    border: 1px solid $line-strong;
+    border-radius: 8px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: $slate-700;
+    cursor: pointer;
+    transition: all 0.2s ease;
+
+    &:hover {
+      background: $blue-soft;
+      color: $blue;
+      border-color: $blue;
+    }
+  }
+}
+
+// Stats Ledger
+.prd-stats-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+
+  .prd-stat-card {
+    background: $card;
+    border: 1px solid $line;
+    border-radius: 10px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+
+    .prd-stat-label {
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: $slate-500;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 6px;
+    }
+
+    .prd-stat-value {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: $ink;
+    }
+
+    &.pending .prd-stat-value { color: $amber; }
+    &.in-review .prd-stat-value { color: $blue; }
+    &.approved .prd-stat-value { color: $green; }
+    &.rejected .prd-stat-value { color: $red; }
+    &.revision .prd-stat-value { color: $purple; }
+  }
+}
+
+// Navigation Tabs
+.prd-tabs {
+  display: flex;
+  gap: 8px;
+  border-bottom: 1px solid $line;
+  margin-bottom: 20px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+
+  .prd-tab-btn {
+    background: transparent;
+    border: none;
+    padding: 8px 16px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: $slate-500;
+    cursor: pointer;
+    border-radius: 6px;
+    transition: all 0.2s;
+    white-space: nowrap;
+
+    &:hover {
+      color: $ink;
+      background: rgba(0,0,0,0.02);
+    }
+
+    &.active {
+      color: $blue;
+      background: $blue-soft;
+    }
+  }
+}
+
+// Main Table / List Container
+.prd-table-container {
+  background: $card;
+  border: 1px solid $line;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+
+    th {
+      background: #f1f5f9;
+      color: $slate-700;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 12px 16px;
+      border-bottom: 1px solid $line;
+    }
+
+    td {
+      padding: 14px 16px;
+      font-size: 0.82rem;
+      color: $slate-700;
+      border-bottom: 1px solid $line;
+      vertical-align: middle;
+    }
+
+    tr:hover td {
+      background: #f8fafc;
+    }
+  }
+}
+
+// Status Badges
+.prd-badge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+
+  &.status-PENDING_REVIEW { background: $amber-soft; color: $amber; }
+  &.status-IN_REVIEW { background: $blue-soft; color: $blue; }
+  &.status-APPROVED { background: $green-soft; color: $green; }
+  &.status-REJECTED { background: $red-soft; color: $red; }
+  &.status-NEEDS_REVISION { background: $purple-soft; color: $purple; }
+  &.status-RESUBMITTED { background: $teal-soft; color: $teal; }
+  &.status-CLOSED { background: #e2e8f0; color: #475569; }
+
+  &.sev-Critical { background: $red-soft; color: $red; }
+  &.sev-Major { background: $amber-soft; color: $amber; }
+  &.sev-Minor { background: $blue-soft; color: $blue; }
+  &.sev-Suggestion { background: $green-soft; color: $green; }
+}
+
+.prd-inspect-btn {
+  padding: 6px 12px;
+  background: $blue-soft;
+  color: $blue;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+
+  &:hover {
+    background: $blue;
+    color: #ffffff;
+  }
+}
+
+// Modal Styles
+.prd-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(15, 23, 42, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 20px;
+}
+
+.prd-modal {
+  background: $card;
+  width: 100%;
+  max-width: 880px;
+  max-height: 90vh;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04);
+
+  .prd-modal-header {
+    padding: 18px 24px;
+    border-bottom: 1px solid $line;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+
+    h2 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: $ink;
+    }
+
+    .prd-close-btn {
+      background: transparent;
+      border: none;
+      font-size: 1.4rem;
+      cursor: pointer;
+      color: $slate-500;
+      &:hover { color: $ink; }
+    }
+  }
+
+  .prd-modal-body {
+    padding: 24px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .prd-modal-section {
+    background: #f8fafc;
+    border: 1px solid $line;
+    border-radius: 8px;
+    padding: 16px;
+
+    h3 {
+      margin: 0 0 12px 0;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: $ink;
+    }
+  }
+
+  .prd-comparison-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+
+    .prd-comp-col {
+      background: $card;
+      border: 1px solid $line;
+      border-radius: 6px;
+      padding: 12px;
+
+      h4 {
+        margin: 0 0 8px 0;
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: $slate-700;
+        text-transform: uppercase;
+      }
+
+      .prd-dim-row {
+        display: flex;
+        justify-content: space-between;
+        padding: 4px 0;
+        font-size: 0.78rem;
+        border-bottom: 1px dashed $line;
+
+        &:last-child { border-bottom: none; }
+        .score-val { font-weight: 600; }
+      }
+    }
+  }
+
+  .prd-disagreement-alert {
+    background: $amber-soft;
+    border: 1px solid #fde68a;
+    border-radius: 6px;
+    padding: 10px 14px;
+    font-size: 0.78rem;
+    color: #92400e;
+    margin-top: 10px;
+  }
+
+  .prd-decision-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+
+    textarea {
+      width: 100%;
+      min-height: 80px;
+      padding: 10px;
+      border: 1px solid $line-strong;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      resize: vertical;
+      &:focus {
+        outline: none;
+        border-color: $blue;
+      }
+    }
+
+    .prd-decision-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+
+      button {
+        padding: 8px 16px;
+        border-radius: 6px;
+        font-size: 0.82rem;
+        font-weight: 600;
+        cursor: pointer;
+        border: none;
+        transition: all 0.2s;
+
+        &.btn-approve {
+          background: $green;
+          color: white;
+          &:hover { background: darken($green, 8%); }
+        }
+
+        &.btn-revision {
+          background: $purple;
+          color: white;
+          &:hover { background: darken($purple, 8%); }
+        }
+
+        &.btn-reject {
+          background: $red;
+          color: white;
+          &:hover { background: darken($red, 8%); }
+        }
+      }
+    }
+  }
+}
+

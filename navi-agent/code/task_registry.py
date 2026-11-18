@@ -19,6 +19,7 @@ import asyncio
 import hashlib
 import re
 import threading
+from functools import lru_cache
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from uniqueness_models import (
@@ -33,6 +34,7 @@ from uniqueness_models import (
 )
 
 
+@lru_cache(maxsize=16384)
 def normalize_text_fingerprint(text: str) -> str:
     """Normalize text by stripping punctuation, extra spaces, casing, and common affixes."""
     if not text:
@@ -208,6 +210,28 @@ class GlobalTaskRegistry:
             elif p is not None:
                 clean_prereqs.append(p)
 
+        subj = raw_step.get("subject") or ""
+        if not subj:
+            t_low = title.lower() + " " + desc.lower()
+            if any(k in t_low for k in ["physics", "kinematics", "electromagnetism", "optics", "thermodynamics"]):
+                subj = "Physics"
+            elif any(k in t_low for k in ["chemistry", "organic", "inorganic", "mole", "equilibrium"]):
+                subj = "Chemistry"
+            elif any(k in t_low for k in ["math", "calculus", "algebra", "trigonometry", "matrices", "vectors"]):
+                subj = "Mathematics"
+            elif any(k in t_low for k in ["computer science", "python", "programming", "sql", "boolean"]):
+                subj = "Computer Science"
+            elif any(k in t_low for k in ["english", "literature", "reading comprehension", "writing"]):
+                subj = "English Core"
+            elif any(k in t_low for k in ["sat", "toefl", "ielts", "entrance test", "standardized"]):
+                subj = "Standardized Testing"
+            elif any(k in t_low for k in ["common app", "uc piq", "application", "dossier", "recommendation", "lor"]):
+                subj = "Admissions Dossier"
+            elif any(k in t_low for k in ["visa", "sevis", "ds-160", "i-20", "pre-departure", "consular"]):
+                subj = "Immigration & Pre-Departure"
+            else:
+                subj = "General Academic"
+
         identity = TaskIdentity(
             task_id=task_id,
             numeric_id=num_id,
@@ -216,6 +240,7 @@ class GlobalTaskRegistry:
             task_level=level,
             action=action,
             topic=topic,
+            subject=subj,
             learning_outcome=raw_step.get("learning_objectives", [""])[0] if raw_step.get("learning_objectives") else "",
             target_skill=topic,
             academic_level=AcademicComplexityLevel.FOUNDATIONAL,

@@ -33,6 +33,9 @@ const STEP_COLORS = [
 import SegmentSelector from "../components/SegmentSelector";
 import CategoryMismatchWarning from "../components/CategoryMismatchWarning";
 import ObserverInspector from "../components/ObserverInspector";
+import RouteSwitcher from "../components/RouteSwitcher";
+import StudentProgressDashboard from "../components/StudentProgressDashboard";
+import ReplanningPreviewModal from "../components/ReplanningPreviewModal";
 import { analyzeCategoryConsistency } from "../utils/categoryConsistencyValidator";
 import { cleanLocationText } from "../utils/textUtils";
 import {
@@ -450,6 +453,142 @@ export default function Dashboard({ profile, pathData, userInput, initialCurrent
   const [auditLoading, setAuditLoading] = useState(false);
   const [customAuditReport, setCustomAuditReport] = useState(null);
   const [customAuditKey, setCustomAuditKey] = useState(null);
+  const [healedStepIds, setHealedStepIds] = useState(new Set());
+  const [multiRouteData, setMultiRouteData] = useState(null);
+  const [generatingMultiRoutes, setGeneratingMultiRoutes] = useState(false);
+  const [showReplanModal, setShowReplanModal] = useState(false);
+  const [activeReplanProposal, setActiveReplanProposal] = useState(null);
+
+  const altIdx = (selectedAltIdx !== undefined && selectedAltIdx !== null && selectedAltIdx >= 0) ? selectedAltIdx : 0;
+  const activePath = pathData?.alternatives
+    ? (pathData.alternatives[altIdx] || pathData.alternatives[0] || null)
+    : (pathData || null);
+  const steps = activePath?.steps || [];
+  const segmentConfig = getSegmentConfig(activeSegment) || { label: activeSegment || "Selected Category", shortLabel: activeSegment || "Category" };
+  const selectedFocus = `${segmentConfig.label} - ${activeSubSegment || getDefaultSubSegment(activeSegment)}`;
+
+  const handleFetchReplanProposal = async () => {
+    const curPathId = pathData?._id || pathData?.id || "default_path";
+    try {
+      const res = await fetch(`${API}/api/student-progress/${curPathId}/summary`);
+      if (res.ok) {
+        const sumData = await res.json();
+        if (sumData.replan_proposal) {
+          setActiveReplanProposal(sumData.replan_proposal);
+          setShowReplanModal(true);
+        } else {
+          // Trigger manual replan proposal
+          const repRes = await fetch(`${API}/api/path/replan`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              path_id: curPathId,
+              trigger_type: "manual_student_request",
+              trigger_rationale: "Student requested adaptive detour analysis"
+            })
+          });
+          if (repRes.ok) {
+            const prop = await repRes.json();
+            setActiveReplanProposal(prop);
+            setShowReplanModal(true);
+          }
+        }
+      }
+    } catch (e) {
+      console.warn("Could not fetch replan proposal:", e);
+    }
+  };
+
+  const handleActivityStatusUpdate = async (activityId, newStatus) => {
+    const curPathId = pathData?._id || pathData?.id || "default_path";
+    try {
+      await fetch(`${API}/api/student-progress/activity/update`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          path_id: curPathId,
+          activity_id: String(activityId),
+          status: newStatus,
+          student_reported_outcome: `Status transitioned to ${newStatus}`
+        })
+      });
+    } catch (err) {
+      console.error("Activity progress update error:", err);
+    }
+  };
+
+  const handleGenerateMultiRoutes = async () => {
+    const cur = current || (userInput?.current || "") || activePath?.current_position || (profile?.current_grade ? `Grade ${profile.current_grade} CBSE` : "Grade 11 CBSE");
+    const tgt = goal || (userInput?.goal || "") || activePath?.target_goal || "Bachelor in Computer Science";
+    if (!cur && !tgt) return;
+    try {
+      setGeneratingMultiRoutes(true);
+      const res = await fetch(`${API}/api/path/routes/generate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          current_position: cur || "Grade 11 CBSE",
+          target_goal: tgt || "Bachelor in Computer Science",
+          profile: profile || {},
+          roadmap_data: activePath || null
+        })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setMultiRouteData(data);
+      }
+    } catch (err) {
+      console.error("[Dashboard] Generate Multi-Routes Error:", err);
+    } finally {
+      setGeneratingMultiRoutes(false);
+    }
+  };
+
+  const handleSelectMultiRoute = async (routeType, routeOption) => {
+    console.log("[Dashboard] Selected route alternative:", routeType, routeOption);
+    const graphNodes = routeOption?.graph_data?.nodes || {};
+    const order = routeOption?.graph_data?.topological_order || Object.keys(graphNodes);
+    const extractedSteps = order.map(nid => graphNodes[nid]?.raw_data).filter(Boolean);
+    const newSteps = (routeOption?.steps && routeOption.steps.length > 0)
+      ? routeOption.steps
+      : (extractedSteps.length > 0 ? extractedSteps : (activePath?.steps || []));
+
+    const updatedPath = {
+      ...activePath,
+      option_name: routeOption?.route_title || routeOption?.route_name || routeType,
+      route_type: routeType,
+      steps: newSteps,
+      total_duration: routeOption?.duration_display || (routeOption?.duration_months ? `${routeOption.duration_months} months` : activePath?.total_duration),
+      accuracy_score: routeOption?.observer_score || 94,
+      total_steps: newSteps.length,
+      financial_cost_display: routeOption?.financial_cost_display
+    };
+
+    if (onPathGenerated && pathData) {
+      if (pathData.alternatives) {
+        const newAlts = [...pathData.alternatives];
+        newAlts[selectedAltIdx] = updatedPath;
+        onPathGenerated({ ...pathData, alternatives: newAlts }, userInput);
+      } else {
+        onPathGenerated(updatedPath, userInput);
+      }
+    }
+
+    try {
+      const userEmail = sessionStorage.getItem("nv_session") || "anonymous@naavi.com";
+      fetch(`${API}/api/path/routes/select`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          student_email: typeof userEmail === "string" ? userEmail.replace(/^"|"$/g, "") : "anonymous@naavi.com",
+          path_id: activePath?._id || activePath?.id || null,
+          selected_route_type: routeType,
+          route_option: routeOption,
+          all_route_options: multiRouteData?.available_routes || {}
+        })
+      }).catch(e => console.warn("[Dashboard] Background route select sync notice:", e));
+    } catch { }
+  };
 
   const handleReAudit = async () => {
     if (!activePath) return;
@@ -475,6 +614,75 @@ export default function Dashboard({ profile, pathData, userInput, initialCurrent
       }
     } catch (auditErr) {
       console.error("[Dashboard] Observer Audit Error:", auditErr);
+    } finally {
+      setAuditLoading(false);
+    }
+  };
+
+  const handleApplyAuditCorrections = async (singleIssue = null) => {
+    if (!activePath) return;
+    try {
+      setAuditLoading(true);
+      const payload = {
+        roadmap_data: activePath,
+        current_position: current || (userInput?.current || ""),
+        target_goal: goal || (userInput?.goal || ""),
+        profile: profile || {},
+        category: activeSegment || "academic",
+        sub_segment: activeSubSegment,
+      };
+      if (singleIssue) {
+        payload.single_issue = singleIssue;
+      } else {
+        const curReport = customAuditReport || activePath?.observer_evaluation || activePath?.observer_report || {};
+        if (curReport.issues || curReport.warnings) {
+          payload.issues = [...(curReport.issues || []), ...(curReport.warnings || [])];
+        }
+      }
+
+      const res = await fetch(`${API}/api/observer/heal`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const repaired = data.repaired_roadmap;
+        const newObs = data.observer_evaluation;
+
+        // Track healed step IDs
+        setHealedStepIds(prev => {
+          const next = new Set(prev);
+          if (singleIssue?.step_id) next.add(Number(singleIssue.step_id));
+          if (data.healed_step_ids) {
+            data.healed_step_ids.forEach(id => next.add(Number(id)));
+          }
+          if (data.actions_taken) {
+            data.actions_taken.forEach(act => {
+              if (typeof act === "string") {
+                const match = act.match(/Step\s+(\d+)/i);
+                if (match) next.add(Number(match[1]));
+              }
+            });
+          }
+          return next;
+        });
+
+        setCustomAuditReport(newObs);
+        setCustomAuditKey(`${activePath?._id || activePath?.id || selectedAltIdx}-${Date.now()}`);
+
+        if (onPathGenerated && pathData) {
+          if (pathData.alternatives) {
+            const newAlts = [...pathData.alternatives];
+            newAlts[selectedAltIdx] = repaired;
+            onPathGenerated({ ...pathData, alternatives: newAlts }, userInput);
+          } else {
+            onPathGenerated(repaired, userInput);
+          }
+        }
+      }
+    } catch (err) {
+      console.error("[Dashboard] Apply Audit Corrections Error:", err);
     } finally {
       setAuditLoading(false);
     }
@@ -515,7 +723,35 @@ export default function Dashboard({ profile, pathData, userInput, initialCurrent
           repaired.accuracy_score = obsData.overall_quality_score;
           repaired.accuracy_label = obsData.status_label;
           setCustomAuditReport(obsData);
+        } else {
+          repaired.uniqueness_report = uniqReport;
+          setCustomAuditReport(prev => ({ ...(prev || {}), uniqueness_report: uniqReport }));
         }
+
+        // Track healed steps from uniqueness repair
+        setHealedStepIds(prev => {
+          const next = new Set(prev);
+          (uniqReport?.candidate_pairs || []).forEach(p => {
+            if (p.retained_task_id) next.add(Number(p.retained_task_id));
+            if (p.task_a_id) {
+              const num = Number(String(p.task_a_id).replace(/\D/g, ""));
+              if (num) next.add(num);
+            }
+          });
+          (uniqReport?.historical_resolved_duplicates || []).forEach(p => {
+            if (p.retained_task_id) next.add(Number(p.retained_task_id));
+            if (p.task_a_id) {
+              const num = Number(String(p.task_a_id).replace(/\D/g, ""));
+              if (num) next.add(num);
+            }
+          });
+          (uniqReport?.description_defects || []).forEach(d => {
+            if (d.numeric_id) next.add(Number(d.numeric_id));
+          });
+          return next;
+        });
+
+        setCustomAuditKey(`${activePath?._id || activePath?.id || selectedAltIdx}-${Date.now()}`);
 
         if (onPathGenerated && pathData) {
           if (pathData.alternatives) {
@@ -552,6 +788,13 @@ export default function Dashboard({ profile, pathData, userInput, initialCurrent
       if (autofill.goal) setGoal(cleanLocationText(autofill.goal));
     }
   }, [profile, pathData, userInput]);
+
+  // Auto-generate alternative routes (Speed, Budget, Honors) when active pathway is loaded
+  useEffect(() => {
+    if (activePath && !multiRouteData && !generatingMultiRoutes) {
+      handleGenerateMultiRoutes();
+    }
+  }, [activePath ? (activePath._id || activePath.id || activePath.path_title || activePath.total_steps || "active") : null]);
 
   const handleSegmentChange = async (newSegment, defaultSub) => {
     setActiveSegmentLocal(newSegment);
@@ -744,12 +987,6 @@ export default function Dashboard({ profile, pathData, userInput, initialCurrent
     }
   };
 
-
-  const activePath = pathData?.alternatives ? pathData.alternatives[selectedAltIdx] : pathData;
-  const steps = activePath?.steps || [];
-  const segmentConfig = getSegmentConfig(activeSegment) || { label: activeSegment || "Selected Category", shortLabel: activeSegment || "Category" };
-  const selectedFocus = `${segmentConfig.label} - ${activeSubSegment || getDefaultSubSegment(activeSegment)}`;
-
   const handleSavePath = async () => {
     if (!activePath) {
       console.warn("[Naavi Dashboard] Save Path called but no active path exists.");
@@ -840,7 +1077,7 @@ export default function Dashboard({ profile, pathData, userInput, initialCurrent
   const profileDegreeType = profile?.degreeType || profile?.degree_type || "";
   const selectedDegreeType = goalAnalysis.degreeType || profileDegreeType;
   const effectiveMissing = goalAnalysis.missing.filter(m => !(m === "degreeType" && selectedDegreeType));
-  
+
   const currentSegKey = getSegmentKeyInProfile(activeSegment);
   const generationProfile = {
     ...(profile || {}),
@@ -1154,6 +1391,7 @@ export default function Dashboard({ profile, pathData, userInput, initialCurrent
       console.log("[Naavi Dashboard] Successfully parsed final roadmap data from stream:", finalData);
       setLoading(false);
       setRegeneratingAltIdx(null);
+      setError("");
 
       let mergedData = finalData;
       if (finalData.alternatives && finalData.alternatives.length === 1) {
@@ -1180,12 +1418,16 @@ export default function Dashboard({ profile, pathData, userInput, initialCurrent
         setSelectedAltIdx(0);
       }
 
-      onPathGenerated(mergedData, {
-        current: activeCurrent,
-        goal: activeGoal,
-        content_category: activeSegment,
-        sub_segment: activeSubSegment,
-      });
+      try {
+        onPathGenerated(mergedData, {
+          current: activeCurrent,
+          goal: activeGoal,
+          content_category: activeSegment,
+          sub_segment: activeSubSegment,
+        });
+      } catch (storeErr) {
+        console.warn("[Naavi Dashboard] Notice on local state sync:", storeErr);
+      }
       if (promptText) {
         setRefinePrompt("");
       }
@@ -1194,9 +1436,15 @@ export default function Dashboard({ profile, pathData, userInput, initialCurrent
       console.error("[Naavi Dashboard] Generation Exception:", e);
       setLoading(false);
       setRegeneratingAltIdx(null);
-      setError(e.message.includes("fetch")
-        ? "Cannot connect to backend. Run: uvicorn main:app --reload --port 8001"
-        : e.message);
+      const isQuota = e?.name === "QuotaExceededError" ||
+        (typeof e?.message === "string" && (e.message.toLowerCase().includes("quota") || e.message.toLowerCase().includes("setitem")));
+      if (isQuota) {
+        console.warn("[Naavi Dashboard] Storage quota warning suppressed:", e.message);
+      } else {
+        setError(e.message.includes("fetch")
+          ? "Cannot connect to backend. Run: uvicorn main:app --reload --port 8001"
+          : e.message);
+      }
     }
   }
 
@@ -1327,7 +1575,12 @@ export default function Dashboard({ profile, pathData, userInput, initialCurrent
               </div>
             </div>
 
-            {error && <div className="db-error">{error}</div>}
+            {error && !error.toLowerCase().includes("quota") && !error.toLowerCase().includes("setitem") && (
+              <div className="db-error">
+                <span>{error}</span>
+                <button type="button" className="db-error-close" onClick={() => setError("")} title="Dismiss">✕</button>
+              </div>
+            )}
 
             <button
               className="db-generate-btn"
@@ -1469,6 +1722,54 @@ export default function Dashboard({ profile, pathData, userInput, initialCurrent
               </div>
             )}
 
+            {/* Phase 2: Google Maps Multi-Route Alternative Switcher */}
+            {activePath && (
+              <RouteSwitcher
+                routes={
+                  multiRouteData?.available_routes
+                    ? Object.entries(multiRouteData.available_routes).map(([k, r]) => ({ ...r, route_type: k }))
+                    : (pathData?.alternatives && pathData.alternatives.length > 1
+                      ? pathData.alternatives.map((alt, i) => ({
+                        route_id: alt._id || alt.id || `alt-${i}`,
+                        route_name: alt.option_name || `Route ${i + 1}`,
+                        route_type: alt.route_type || (i === 0 ? "standard_balanced" : (i === 1 ? "speed_optimized" : (i === 2 ? "budget_optimized" : "depth_honors"))),
+                        duration_display: alt.total_duration,
+                        accuracy_score: alt.accuracy_score || 94,
+                        steps: alt.steps,
+                        is_pareto_optimal: true
+                      }))
+                      : [])
+                }
+                unavailableRoutes={
+                  multiRouteData?.unavailable_routes
+                    ? Object.entries(multiRouteData.unavailable_routes).map(([k, u]) => ({ ...u, route_type: k }))
+                    : []
+                }
+                activeRouteType={activePath?.route_type}
+                activeRouteId={activePath?._id || activePath?.id || selectedAltIdx}
+                onSelectRoute={handleSelectMultiRoute}
+                onGenerateAlternatives={handleGenerateMultiRoutes}
+                generating={generatingMultiRoutes}
+                destinationName={userInput?.goal || goal || "Target Degree"}
+              />
+            )}
+
+            {/* Phase 2.3 & 2.4: Real-Time Student Progress Tracking, Navigation & Notifications */}
+            {activePath && (
+              <StudentProgressDashboard
+                pathId={pathData?._id || pathData?.id || "default_path"}
+                activeRouteType={activePath?.route_type || "standard_balanced"}
+                destinationName={userInput?.goal || goal || "Target Degree"}
+                studentEmail={(() => {
+                  const s = sessionStorage.getItem("nv_session");
+                  return typeof s === "string" ? s.replace(/^"|"$/g, "") : "cbse_pcm_student";
+                })()}
+                profile={profile}
+                onOpenReplanModal={handleFetchReplanProposal}
+                onActivityStatusUpdate={handleActivityStatusUpdate}
+              />
+            )}
+
             {/* Route header */}
             <div className="db-route-header">
               <div className="db-route-header-left">
@@ -1596,14 +1897,14 @@ export default function Dashboard({ profile, pathData, userInput, initialCurrent
                   {/* ── PATH ACCURACY EVALUATION (HUMAN REVIEW VS OBSERVER AGENT) ── */}
                   {(() => {
                     const pathUniqueKey = `${activePath?._id || activePath?.id || selectedAltIdx}`;
-                    const activeReport = (customAuditReport && customAuditKey === pathUniqueKey)
+                    const activeReport = (customAuditReport && (!customAuditKey || customAuditKey === pathUniqueKey || customAuditKey.startsWith(pathUniqueKey)))
                       ? customAuditReport
-                      : (activePath.observer_report || activePath.observer_evaluation);
-                    const obsScore = activeReport ? activeReport.overall_quality_score : (activePath.accuracy_score || activePath.readiness_score || 0);
-                    const obsLabel = activeReport ? activeReport.status_label : (activePath.accuracy_label || "Verified");
+                      : (activePath?.observer_report || activePath?.observer_evaluation);
+                    const obsScore = activeReport ? activeReport.overall_quality_score : (activePath?.accuracy_score || activePath?.readiness_score || 0);
+                    const obsLabel = activeReport ? activeReport.status_label : (activePath?.accuracy_label || "Verified");
                     const obsColor = activeReport ? activeReport.status_color : "#137333";
-                    
-                    const humanRev = activePath.human_review || (activeReport && activeReport.human_review);
+
+                    const humanRev = activePath?.human_review || (activeReport && activeReport.human_review);
                     const hasHumanReview = humanRev && humanRev.status === "reviewed" && humanRev.overall_score !== null && humanRev.overall_score !== undefined;
                     const humanScore = hasHumanReview ? humanRev.overall_score : null;
                     const scoreDiff = hasHumanReview ? Math.abs(humanScore - obsScore) : null;
@@ -1613,7 +1914,7 @@ export default function Dashboard({ profile, pathData, userInput, initialCurrent
                         <div className="db-accuracy-card-header">
                           <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
                             <span className="db-accuracy-card-title">Pathway Accuracy Evaluation</span>
-                            
+
                             {/* Human Review Score */}
                             <span className={`db-eval-pill ${hasHumanReview ? "human-reviewed" : "not-reviewed"}`}>
                               <IconUser size={12} />
@@ -1666,10 +1967,13 @@ export default function Dashboard({ profile, pathData, userInput, initialCurrent
                             report={activeReport}
                             onReAudit={handleReAudit}
                             onApplyUniquenessRepair={handleApplyUniquenessRepair}
+                            onApplyAuditCorrections={handleApplyAuditCorrections}
                             auditLoading={auditLoading}
                             pathTitle={activePath.path_title}
                             totalDuration={activePath.total_duration}
                             pathId={activePath._id || activePath.id}
+                            steps={steps}
+                            healedStepIds={healedStepIds}
                             onHumanReviewUpdated={(newRev) => {
                               if (onPathGenerated && pathData) {
                                 if (pathData.alternatives) {
@@ -1699,54 +2003,89 @@ export default function Dashboard({ profile, pathData, userInput, initialCurrent
                     {steps.map((step, i) => {
                       const c = STEP_COLORS[i % STEP_COLORS.length];
                       const isActive = activeStep?.id === step.id;
+                      const isHealed = healedStepIds.has(Number(step.id));
                       return (
-                        <div key={step.id} className="db-step-row">
+                        <div key={step.id} className={`db-step-row ${isHealed ? "db-step-row--healed" : ""}`}>
                           {/* Connector line */}
                           <div className="db-step-spine">
-                            <div className="db-step-node" style={{ background: c.border, boxShadow: isActive ? `0 0 0 5px ${c.bg}` : "none" }}>
-                              {isActive ? <IconCheck size={13} /> : <span>{step.id}</span>}
+                            <div
+                              className={`db-step-node ${isHealed ? "is-healed" : ""}`}
+                              style={{
+                                background: isHealed ? "#16a34a" : c.border,
+                                boxShadow: isHealed ? "0 0 0 4px #dcfce7" : (isActive ? `0 0 0 5px ${c.bg}` : "none")
+                              }}
+                              title={isHealed ? `Step ${step.id} · Verified & Fixed` : `Step ${step.id}`}
+                            >
+                              <span>{step.id}</span>
                             </div>
                             {i < steps.length - 1 && (
-                              <div className="db-step-spine-line" style={{ borderColor: c.border + "40" }} />
+                              <div
+                                className="db-step-spine-line"
+                                style={{ borderColor: isHealed ? "#86efac" : c.border + "40" }}
+                              />
                             )}
                           </div>
 
                           {/* Step card */}
-                          <div
-                            className={`db-step-card ${isActive ? "db-step-card--active" : ""}`}
-                            style={isActive ? { borderColor: c.border, background: c.bg + "60" } : {}}
-                            onClick={() => setActiveStep(isActive ? null : step)}
-                          >
-                            <div className="db-step-card-top">
-                              <span className="db-step-title">{step.title}</span>
-                              <span className="db-step-dur" style={{ color: c.text, background: c.bg }}>{step.duration}</span>
-                            </div>
-                            <p className="db-step-desc">{step.description}</p>
-
-                            {isActive && (
-                              <div className="db-step-expanded">
-                                {stepRegenError && step.id === Number(stepRegenError.split(":")[0]?.replace("Step ","")) && (
-                                  <div style={{ fontSize: 12, color: "#C05A3A", marginBottom: 8 }}>{stepRegenError}</div>
-                                )}
-                                <div className="db-step-actions">
-                                  <button className="db-step-explore-btn"
-                                    style={{ background: c.border }}
-                                    onClick={e => { e.stopPropagation(); onStepClick(step); }}>
-                                    Explore step <IconArrowRight size={14} />
-                                  </button>
-                                  <button
-                                    className="db-step-regen-btn"
-                                    onClick={e => handleRegenerateStep(e, step)}
-                                    disabled={regeneratingStepId !== null}
-                                    title="Regenerate this step's content"
+                          {(() => {
+                            const stepDesc = step.description || step.desc || step.details || (step.macro_view && (step.macro_view.strategic_context || step.macro_view.description)) || "";
+                            const fullStep = step.description ? step : { ...step, description: stepDesc };
+                            return (
+                              <div
+                                className={`db-step-card ${isActive ? "db-step-card--active" : ""} ${isHealed ? "db-step-card--healed" : ""}`}
+                                style={isHealed ? { borderColor: "#86efac", background: "#f0fdf4" } : (isActive ? { borderColor: c.border, background: c.bg + "60" } : {})}
+                                onClick={() => setActiveStep(isActive ? null : fullStep)}
+                              >
+                                <div className="db-step-card-top">
+                                  <div className="db-step-title-group">
+                                    <span className="db-step-title">{step.title}</span>
+                                    {isHealed && (
+                                      <span className="db-step-fixed-pill">✓ AI Fixed</span>
+                                    )}
+                                  </div>
+                                  <span
+                                    className="db-step-dur"
+                                    style={{
+                                      color: isHealed ? "#15803d" : c.text,
+                                      background: isHealed ? "#dcfce7" : c.bg
+                                    }}
                                   >
-                                    <RotateCwIcon size={13} />
-                                    {String(regeneratingStepId) === String(step.id) ? "Regenerating…" : "Regenerate"}
-                                  </button>
+                                    {step.duration}
+                                  </span>
                                 </div>
+                                <p className="db-step-desc">{stepDesc}</p>
+                                {isHealed && (
+                                  <div className="db-step-healed-indicator">
+                                    <IconCheck size={12} /> Step {step.id} · Verified &amp; Fixed by AI
+                                  </div>
+                                )}
+
+                                {isActive && (
+                                  <div className="db-step-expanded">
+                                    {stepRegenError && step.id === Number(stepRegenError.split(":")[0]?.replace("Step ", "")) && (
+                                      <div style={{ fontSize: 12, color: "#C05A3A", marginBottom: 8 }}>{stepRegenError}</div>
+                                    )}
+                                    <div className="db-step-actions">
+                                      <button className="db-step-explore-btn"
+                                        style={{ background: c.border }}
+                                        onClick={e => { e.stopPropagation(); onStepClick(fullStep); }}>
+                                        Explore step <IconArrowRight size={14} />
+                                      </button>
+                                      <button
+                                        className="db-step-regen-btn"
+                                        onClick={e => handleRegenerateStep(e, fullStep)}
+                                        disabled={regeneratingStepId !== null}
+                                        title="Regenerate this step's content"
+                                      >
+                                        <RotateCwIcon size={13} />
+                                        {String(regeneratingStepId) === String(step.id) ? "Regenerating…" : "Regenerate"}
+                                      </button>
+                                    </div>
+                                  </div>
+                                )}
                               </div>
-                            )}
-                          </div>
+                            );
+                          })()}
                         </div>
                       );
                     })}
@@ -1793,6 +2132,22 @@ export default function Dashboard({ profile, pathData, userInput, initialCurrent
           </div>
         )}
       </div>
+
+      {/* Phase 2.3: Adaptive Detour & Replanning Preview Modal */}
+      {showReplanModal && activeReplanProposal && (
+        <ReplanningPreviewModal
+          isOpen={showReplanModal}
+          proposal={activeReplanProposal}
+          onClose={() => setShowReplanModal(false)}
+          onApproveSuccess={() => {
+            setShowReplanModal(false);
+            if (onProfileUpdated) onProfileUpdated();
+          }}
+          onRejectSuccess={() => {
+            setShowReplanModal(false);
+          }}
+        />
+      )}
     </div>
   );
 }

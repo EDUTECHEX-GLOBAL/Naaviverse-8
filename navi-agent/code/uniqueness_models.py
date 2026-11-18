@@ -97,6 +97,7 @@ class TaskIdentity(BaseModel):
     learning_outcome: str = ""               # Concrete outcome
     target_skill: str = ""                   # Specific skill
     academic_level: AcademicComplexityLevel = AcademicComplexityLevel.FOUNDATIONAL
+    subject: str = ""                        # Academic subject (e.g. Mathematics, Physics, Chemistry, Computer Science)
     scope: str = "academic"
     deliverable: str = ""                    # Tangible deliverable: completed 40 problem sets, GitHub repo
     prerequisites: List[Any] = Field(default_factory=list)
@@ -114,9 +115,9 @@ class TaskIdentity(BaseModel):
     fingerprint: str = ""
 
     def generate_fingerprint(self) -> str:
-        """Deterministic fingerprint based on normalized action + topic + deliverable."""
+        """Deterministic fingerprint based on normalized action + subject + topic + deliverable."""
         import hashlib
-        core = f"{self.action.lower()}|{self.topic.lower()}|{self.deliverable.lower()}"
+        core = f"{self.action.lower()}|{self.subject.lower()}|{self.topic.lower()}|{self.deliverable.lower()}"
         return hashlib.sha256(core.encode("utf-8")).hexdigest()[:16]
 
 
@@ -179,7 +180,9 @@ class UniquenessReport(BaseModel):
     
     # Quantitative Counts
     total_original_activities: int = 0
+    total_active_activities: int = 0
     total_unique_activities: int = 0
+    duplicate_candidates_detected: int = 0
     confirmed_duplicates_detected: int = 0
     confirmed_duplicates_resolved: int = 0
     descriptions_regenerated: int = 0
@@ -199,6 +202,7 @@ class UniquenessReport(BaseModel):
     
     # Detailed collections
     candidate_pairs: List[CandidateDuplicatePair] = Field(default_factory=list)
+    historical_resolved_duplicates: List[Dict[str, Any]] = Field(default_factory=list)
     description_defects: List[DescriptionDefect] = Field(default_factory=list)
     marketplace_duplicates: List[MarketplaceDuplicate] = Field(default_factory=list)
     repaired_dependency_edges: List[Dict[str, Any]] = Field(default_factory=list)

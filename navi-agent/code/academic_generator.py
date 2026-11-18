@@ -1485,6 +1485,17 @@ async def generate_single_academic_pathway(
     """Generates and validates one complete academic pathway route."""
     current_stage = getattr(req, "academic_stage", None) or getattr(req, "current_position", None) or "Grade 11"
     target_goal = getattr(req, "academic_goal", None) or getattr(req, "target_goal", None) or "Bachelor of Science in Computer Science"
+
+    from academic_pre_admission_engine import is_pre_admission_scope, pre_admission_engine
+    is_pre, grade, dest, major = is_pre_admission_scope(current_stage, target_goal)
+    if is_pre:
+        return pre_admission_engine.generate_full_pathway(
+            starting_grade=grade,
+            target_destination=dest,
+            target_major=major,
+            total_steps_target=max(200, target_steps)
+        )
+
     route_name = route_config.get("name", "Standard Comprehensive Pathway")
     route_type = route_config.get("type", "Standard Comprehensive")
 

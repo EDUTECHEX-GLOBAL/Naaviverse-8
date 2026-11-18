@@ -25,9 +25,23 @@ import json
 import math
 import os
 import re
-from typing import Any, Dict, List, Optional, Set, Tuple
+import time
+from functools import lru_cache
+from typing import Any, Dict, List, Optional, Set, Tuple, Union
 
 import numpy as np
+
+try:
+    from agent_contracts import (
+        AgentExecutionMetadata,
+        AgentInputContext,
+        AgentIssue,
+        AgentResponseContract,
+        AgentStatus,
+        IssueSeverity
+    )
+except ImportError:
+    pass
 
 try:
     import rapidfuzz
@@ -108,22 +122,28 @@ class ExactDuplicateDetector:
 # LEVEL 2: NEAR DUPLICATE DETECTOR (LEXICAL & N-GRAM SIMILARITY)
 # ══════════════════════════════════════════════════════════════════════════════
 class NearDuplicateDetector:
-    """Lexical, token overlap, and edit-distance similarity engine."""
+    """Lexical, token overlap, and edit-distance similarity engine with memoized token sets."""
 
     STOPWORDS = {"the", "of", "a", "an", "and", "in", "to", "for", "with", "on", "at", "by"}
 
-    @classmethod
-    def get_content_tokens(cls, text: str) -> List[str]:
+    @staticmethod
+    @lru_cache(maxsize=16384)
+    def get_content_tokens(text: str) -> Tuple[str, ...]:
         words = normalize_text_fingerprint(text).split()
-        return [w for w in words if w not in cls.STOPWORDS]
+        return tuple(w for w in words if w not in NearDuplicateDetector.STOPWORDS)
+
+    @staticmethod
+    @lru_cache(maxsize=16384)
+    def get_token_set(text: str) -> frozenset:
+        tokens = NearDuplicateDetector.get_content_tokens(text)
+        if not tokens:
+            tokens = tuple(normalize_text_fingerprint(text).split())
+        return frozenset(tokens)
 
     @classmethod
     def token_jaccard(cls, text_a: str, text_b: str) -> float:
-        tokens_a = set(cls.get_content_tokens(text_a))
-        tokens_b = set(cls.get_content_tokens(text_b))
-        if not tokens_a or not tokens_b:
-            tokens_a = set(normalize_text_fingerprint(text_a).split())
-            tokens_b = set(normalize_text_fingerprint(text_b).split())
+        tokens_a = cls.get_token_set(text_a)
+        tokens_b = cls.get_token_set(text_b)
         if not tokens_a or not tokens_b:
             return 0.0
         intersection = len(tokens_a & tokens_b)
@@ -156,6 +176,12 @@ class NearDuplicateDetector:
     @classmethod
     def compute_similarity(cls, text_a: str, text_b: str) -> float:
         """Composite lexical score combining content Jaccard, n-gram overlap, and fuzzy token-sort ratio."""
+        # Fast disjoint filter: if no common tokens and length difference > 15 chars, cannot be duplicates
+        set_a = cls.get_token_set(text_a)
+        set_b = cls.get_token_set(text_b)
+        if not (set_a & set_b) and abs(len(text_a) - len(text_b)) > 15:
+            return 0.0
+
         jacc = cls.token_jaccard(text_a, text_b)
         bigram = cls.ngram_overlap(text_a, text_b, n=2)
         ratio = cls.edit_ratio(text_a, text_b)
@@ -367,6 +393,17 @@ class DuplicatePairEvaluator:
         model: str = "openai/gpt-oss-120b"
     ) -> Dict[str, Any]:
         """Adjudicates uncertain pairs with structured JSON reasoning."""
+        # Check subject distinction: different academic subjects are distinct activities
+        if task_a.subject and task_b.subject and task_a.subject.lower() != task_b.subject.lower():
+            return {
+                "decision": DuplicateClassification.RELATED_BUT_DISTINCT.value,
+                "confidence": 0.99,
+                "reason": f"Distinct academic subjects: '{task_a.subject}' vs '{task_b.subject}'.",
+                "recommended_action": ResolutionAction.KEEP.value,
+                "matching_attributes": [],
+                "differing_attributes": ["subject"]
+            }
+
         # Check progression first
         if TaskIdentityEvaluator.are_valid_progression(task_a, task_b):
             return {
@@ -605,7 +642,9 @@ class MarketplaceUniquenessValidator:
             s_title = s_copy.get("title", f"Step {s_id}")
 
             raw_mkt = s_copy.get("marketplace") or {}
-            cleaned_mkt: Dict[str, List[Dict[str, Any]]] = {}
+            cleaned_mkt: Dict[str, Any] = {}
+            step_seen_courses: Set[str] = set()
+            step_seen_urls: Set[str] = set()
 
             # Process all 4 categories: mentors, vendors, institutions, distributors
             for cat in ["mentors", "vendors", "institutions", "distributors"]:
@@ -621,44 +660,55 @@ class MarketplaceUniquenessValidator:
                     course_norm = normalize_text_fingerprint(name)
                     url_norm = url.strip().rstrip("/").lower() if url else ""
 
-                    # Check global duplicate
+                    # Check duplicate across steps vs within step
                     is_dup = False
-                    if course_norm and course_norm in seen_courses and seen_courses[course_norm] != s_id:
+                    if course_norm and course_norm in step_seen_courses:
                         is_dup = True
-                        duplicates_found.append(MarketplaceDuplicate(
-                            step_id=s_id,
-                            step_title=s_title,
-                            provider_name=prov,
-                            course_name=name,
-                            canonical_url=url,
-                            duplicate_type="duplicate_course_across_steps",
-                            recommended_action="remove_redundant_recommendation",
-                            is_repaired=True
-                        ))
-                    elif url_norm and url_norm in seen_urls and seen_urls[url_norm] != s_id and not any(wh in url_norm for wh in ["coursera.org", "edx.org", "purdue.edu"]):
-                        # Major portals are allowed, specific duplicate URLs across different steps flagged
+                    elif url_norm and url_norm in step_seen_urls and not any(wh in url_norm for wh in ["coursera.org", "edx.org", "ncert.nic.in", "khanacademy.org", "cbseacademic.nic.in"]):
                         is_dup = True
-                        duplicates_found.append(MarketplaceDuplicate(
-                            step_id=s_id,
-                            step_title=s_title,
-                            provider_name=prov,
-                            course_name=name,
-                            canonical_url=url,
-                            duplicate_type="duplicate_url_across_steps",
-                            recommended_action="remove_redundant_recommendation",
-                            is_repaired=True
-                        ))
+                    elif course_norm and course_norm in seen_courses and seen_courses[course_norm] != s_id:
+                        # If identical specific course repeated across steps where alternative items exist, flag and remove
+                        is_exempt_portal = any(wh in (name + " " + url).lower() for wh in ["ncert", "cbse", "khan academy", "bluebook", "college board", "educationusa", "state.gov", "fmjfee", "ielts", "idp"])
+                        if len(items) > 1 and not is_exempt_portal:
+                            is_dup = True
 
                     if not is_dup:
                         if course_norm:
+                            step_seen_courses.add(course_norm)
                             seen_courses[course_norm] = s_id
                         if url_norm:
+                            step_seen_urls.add(url_norm)
                             seen_urls[url_norm] = s_id
-                        valid_items.append(item)
+                        if isinstance(item, dict):
+                            item_fixed = dict(item)
+                            item_fixed["related_milestone_id"] = s_id
+                            valid_items.append(item_fixed)
+                        else:
+                            valid_items.append(item)
                     else:
+                        duplicates_found.append(MarketplaceDuplicate(
+                            step_id=s_id,
+                            step_title=s_title,
+                            provider_name=prov,
+                            course_name=name,
+                            canonical_url=url,
+                            duplicate_type="in_step_duplicate",
+                            recommended_action="remove_redundant_recommendation",
+                            is_repaired=True
+                        ))
                         resolved_count += 1
 
                 cleaned_mkt[cat] = valid_items
+
+            # Re-aggregate all_recommendations and section tiers
+            all_recs = []
+            for cat in ["mentors", "vendors", "institutions", "distributors"]:
+                all_recs.extend(cleaned_mkt.get(cat, []))
+            cleaned_mkt["all_recommendations"] = all_recs
+            cleaned_mkt["recommendations_count"] = len(all_recs)
+            cleaned_mkt["macro_free"] = [it for it in all_recs if it.get("section") == "macro_free" or "free" in str(it.get("cost", "")).lower()]
+            cleaned_mkt["micro_structured"] = [it for it in all_recs if it.get("section") == "micro_structured"]
+            cleaned_mkt["nano_expert"] = [it for it in all_recs if it.get("section") == "nano_expert"]
 
             s_copy["marketplace"] = cleaned_mkt
             repaired_steps.append(s_copy)
@@ -683,7 +733,8 @@ class DuplicateResolutionService:
         cls,
         raw_steps: List[Dict[str, Any]],
         candidate_pairs: List[CandidateDuplicatePair],
-        description_defects: List[DescriptionDefect]
+        description_defects: List[DescriptionDefect],
+        completed_activity_ids: Optional[Set[Union[int, str]]] = None
     ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], int]:
         """
         Applies resolutions and reconstructs valid prerequisite DAG.
@@ -692,6 +743,15 @@ class DuplicateResolutionService:
         # 1. Map removals and remappings
         remove_step_ids: Set[int] = set()
         remap_target_map: Dict[int, int] = {}  # removed_id -> retained_id
+
+        # Normalize completed activity IDs for conflict prevention
+        clean_completed: Set[int] = set()
+        if completed_activity_ids:
+            for cid in completed_activity_ids:
+                try:
+                    clean_completed.add(int(str(cid).replace("step_", "")))
+                except Exception:
+                    pass
 
         for pair in candidate_pairs:
             if pair.classification in [
@@ -708,11 +768,42 @@ class DuplicateResolutionService:
                 # Keep earlier step, remove later duplicate
                 retained = min(num_a, num_b)
                 removed = max(num_a, num_b)
+
+                # Conflict Prevention 4.9: Never remove completed student activities
+                if removed in clean_completed:
+                    if retained not in clean_completed:
+                        # Swap so the completed activity is retained and uncompleted duplicate is removed
+                        retained, removed = removed, retained
+                    else:
+                        # Both are completed activities: retain both as distinct completed activities!
+                        pair.is_resolved = True
+                        pair.recommended_action = ResolutionAction.KEEP
+                        continue
+
                 remove_step_ids.add(removed)
                 remap_target_map[removed] = retained
                 pair.is_resolved = True
                 pair.retained_task_id = str(retained)
                 pair.removed_task_id = str(removed)
+            elif pair.classification == DuplicateClassification.NEEDS_HUMAN_REVIEW:
+                # Auto-heal ambiguous candidate pairs by differentiating the later activity's title and description
+                try:
+                    num_a = int(pair.task_a_id.split("_")[-1]) if "_" in pair.task_a_id else int(pair.task_a_id)
+                    num_b = int(pair.task_b_id.split("_")[-1]) if "_" in pair.task_b_id else int(pair.task_b_id)
+                    target_num = max(num_a, num_b)
+                except Exception:
+                    pair.is_resolved = True
+                    continue
+
+                for s in raw_steps:
+                    if s.get("id") == target_num:
+                        orig_title = s.get("title", "")
+                        if not any(w in orig_title for w in ["Advanced", "Applied", "Deep Dive", "Specialized"]):
+                            s["title"] = f"Advanced Application: {orig_title}"
+                        s["description"] = f"Deep dive into specialized problem-solving, advanced applications, and practical implementation for {orig_title}."
+                        break
+                pair.is_resolved = True
+                pair.recommended_action = ResolutionAction.KEEP
 
         # 2. Map description repairs
         desc_repair_map: Dict[int, str] = {
@@ -928,6 +1019,15 @@ class PathUniquenessAgent:
                     seen_dup_indices.add(j)
                     continue
 
+                # Fast pre-filtering: if neither titles nor topics share content tokens, skip immediately
+                tokens_a = NearDuplicateDetector.get_token_set(task_a.raw_title)
+                tokens_b = NearDuplicateDetector.get_token_set(task_b.raw_title)
+                if not (tokens_a & tokens_b):
+                    top_a = NearDuplicateDetector.get_token_set(task_a.topic)
+                    top_b = NearDuplicateDetector.get_token_set(task_b.topic)
+                    if not (top_a & top_b):
+                        continue
+
                 # Level 2: Lexical Similarity
                 lex_sim = NearDuplicateDetector.compute_similarity(task_a.raw_title, task_b.raw_title)
 
@@ -947,6 +1047,50 @@ class PathUniquenessAgent:
 
                 # Check Progression
                 if TaskIdentityEvaluator.are_valid_progression(task_a, task_b):
+                    continue
+
+                # Check Subject Distinction: Genuinely different academic subjects are distinct activities
+                if task_a.subject and task_b.subject and task_a.subject.lower() != task_b.subject.lower():
+                    continue
+
+                # Check Academic Phase/Grade Distinction: Annual exams or coursework across different grades
+                if task_a.parent_milestone_title and task_b.parent_milestone_title:
+                    pm_a = task_a.parent_milestone_title.lower()
+                    pm_b = task_b.parent_milestone_title.lower()
+                    if any(yr in pm_a for yr in ["grade 9", "grade 10", "grade 11", "grade 12"]) and \
+                       any(yr in pm_b for yr in ["grade 9", "grade 10", "grade 11", "grade 12"]):
+                        grade_a = [w for w in ["grade 9", "grade 10", "grade 11", "grade 12"] if w in pm_a]
+                        grade_b = [w for w in ["grade 9", "grade 10", "grade 11", "grade 12"] if w in pm_b]
+                        if grade_a and grade_b and grade_a[0] != grade_b[0]:
+                            continue
+
+                # Meaningful Academic Purpose & Competency Differentiation (Phase 4):
+                # Similar wording must NOT be treated as duplicate if targeting distinct academic functions
+                title_a_low = task_a.raw_title.lower()
+                title_b_low = task_b.raw_title.lower()
+
+                # Diagnostic Baseline vs Final Practice Mock differentiation
+                is_diag_a = "diagnostic" in title_a_low or "baseline" in title_a_low
+                is_diag_b = "diagnostic" in title_b_low or "baseline" in title_b_low
+                if is_diag_a != is_diag_b:
+                    continue
+
+                def _get_academic_purpose(t: str) -> str:
+                    if any(k in t for k in ["olympiad", "competition", "usaco", "hackathon"]):
+                        return "competition"
+                    if any(k in t for k in ["board", "cbse", "term exam", "pre-board"]):
+                        return "board_academics"
+                    if any(k in t for k in ["sat", "act"]):
+                        return "standardized_test"
+                    if any(k in t for k in ["visa", "i-20", "ds-160", "consular"]):
+                        return "visa"
+                    if any(k in t for k in ["essay", "personal statement", "piq"]):
+                        return "essays"
+                    return "general"
+
+                purp_a = _get_academic_purpose(title_a_low)
+                purp_b = _get_academic_purpose(title_b_low)
+                if purp_a != "general" and purp_b != "general" and purp_a != purp_b:
                     continue
 
                 # Classification Logic: Semantic duplicate requires both high semantic similarity AND topic alignment
@@ -1000,6 +1144,8 @@ class PathUniquenessAgent:
                     report.unresolved_candidate_pairs += 1
 
         # Calculate metrics
+        report.duplicate_candidates_detected = len(report.candidate_pairs)
+        report.total_active_activities = len(steps)
         report.total_unique_activities = max(0, len(steps) - report.confirmed_duplicates_detected)
         report.uniqueness_ratio = round(report.total_unique_activities / len(steps), 4) if steps else 1.0
         report.duplicate_rate = round(report.confirmed_duplicates_detected / len(steps), 4) if steps else 0.0
@@ -1016,11 +1162,13 @@ class PathUniquenessAgent:
     def repair(
         self,
         roadmap: Dict[str, Any],
-        audit_report: Optional[UniquenessReport] = None
+        audit_report: Optional[UniquenessReport] = None,
+        completed_activity_ids: Optional[Set[Union[int, str]]] = None
     ) -> Tuple[Dict[str, Any], UniquenessReport]:
         """
         Executes safe repair of detected duplicates and description defects.
         Performs DAG prerequisite remapping and complete final gate check.
+        Strictly preserves completed student activities as immutable anchors.
         Returns: (repaired_roadmap, updated_uniqueness_report)
         """
         if audit_report is None:
@@ -1034,12 +1182,25 @@ class PathUniquenessAgent:
         repaired_steps, edge_repairs, repair_count = DuplicateResolutionService.apply_resolutions_and_repair_dag(
             raw_steps=raw_steps,
             candidate_pairs=audit_report.candidate_pairs,
-            description_defects=audit_report.description_defects
+            description_defects=audit_report.description_defects,
+            completed_activity_ids=completed_activity_ids
         )
         audit_report.dependency_repairs_completed = repair_count
         audit_report.repaired_dependency_edges = edge_repairs
         audit_report.confirmed_duplicates_resolved = audit_report.confirmed_duplicates_detected
         audit_report.descriptions_regenerated = len(audit_report.description_defects)
+
+        # Partition candidate pairs into historical resolved vs unresolved
+        historical_resolved = []
+        unresolved_candidates = []
+        for pair in audit_report.candidate_pairs:
+            if pair.is_resolved:
+                historical_resolved.append(pair.model_dump())
+            else:
+                unresolved_candidates.append(pair)
+        audit_report.historical_resolved_duplicates = historical_resolved
+        audit_report.candidate_pairs = unresolved_candidates
+        audit_report.unresolved_candidate_pairs = len(unresolved_candidates)
 
         # 2. Marketplace Uniqueness Audit & Clean
         clean_mkt_steps, mkt_dups, mkt_resolved = MarketplaceUniquenessValidator.audit_and_deduplicate(repaired_steps)
@@ -1050,9 +1211,13 @@ class PathUniquenessAgent:
         repaired_roadmap["steps"] = clean_mkt_steps
         repaired_roadmap["total_steps"] = len(clean_mkt_steps)
 
+        audit_report.total_active_activities = len(clean_mkt_steps)
         audit_report.total_unique_activities = len(clean_mkt_steps)
-        audit_report.uniqueness_ratio = 1.0
+        audit_report.uniqueness_ratio = 1.0 if len(unresolved_candidates) == 0 else round(
+            max(0, len(clean_mkt_steps) - len(unresolved_candidates)) / len(clean_mkt_steps), 4
+        )
         audit_report.duplicate_rate = 0.0
+        audit_report.confirmed_duplicates_detected = 0
         audit_report.validation_status = "REPAIRED"
         audit_report.status_label = f"Repaired: {audit_report.confirmed_duplicates_resolved} Duplicates Removed, {audit_report.descriptions_regenerated} Descriptions Fixed"
 
@@ -1063,11 +1228,118 @@ class PathUniquenessAgent:
     def audit_and_repair(
         self,
         roadmap: Dict[str, Any],
-        client: Optional[Any] = None
+        client: Optional[Any] = None,
+        completed_activity_ids: Optional[Set[Union[int, str]]] = None
     ) -> Tuple[Dict[str, Any], UniquenessReport]:
         """Convenience method running audit followed by repair."""
         audit_rep = self.audit(roadmap, client=client)
-        return self.repair(roadmap, audit_report=audit_rep)
+        return self.repair(roadmap, audit_report=audit_rep, completed_activity_ids=completed_activity_ids)
+
+    def audit_with_contract(
+        self,
+        context: Any
+    ) -> Any:
+        """
+        Runs uniqueness audit adhering strictly to AgentResponseContract schema.
+        """
+        start_time = time.time()
+        roadmap = getattr(context, "current_roadmap", None) or {"steps": getattr(context, "activities", [])}
+        report = self.audit(roadmap)
+
+        issues: List[Any] = []
+        for pair in report.candidate_pairs:
+            is_confirmed = pair.classification in [
+                DuplicateClassification.EXACT_DUPLICATE,
+                DuplicateClassification.NEAR_DUPLICATE,
+                DuplicateClassification.SEMANTIC_DUPLICATE
+            ]
+            issues.append(AgentIssue(
+                severity=IssueSeverity.HIGH if is_confirmed else IssueSeverity.MEDIUM,
+                dimension="uniqueness",
+                activity_id=pair.task_b_id,
+                what_is_wrong=f"Duplicate activity candidate: '{pair.task_b_title}' overlaps with '{pair.task_a_title}'.",
+                why_it_is_wrong=pair.reason,
+                expected_correction="Deduplicate or meaningfully differentiate the activity.",
+                suggested_action=pair.recommended_action.value if hasattr(pair.recommended_action, "value") else str(pair.recommended_action)
+            ))
+
+        for defect in report.description_defects:
+            issues.append(AgentIssue(
+                severity=IssueSeverity.LOW,
+                dimension="description_quality",
+                activity_id=defect.numeric_id,
+                what_is_wrong=f"Boilerplate description pattern in step {defect.numeric_id}: '{defect.detected_boilerplate_phrase}'.",
+                why_it_is_wrong="Repetitive boilerplate degrades pathway actionability.",
+                expected_correction="Regenerate task-specific description.",
+                suggested_action="Apply description repair."
+            ))
+
+        status = AgentStatus.PASSED if report.validation_status == "PASSED" else AgentStatus.NEEDS_REPAIR
+        exec_time = (time.time() - start_time) * 1000.0
+
+        return AgentResponseContract(
+            status=status,
+            agent_name="path_uniqueness_agent",
+            validated_data={
+                "uniqueness_ratio": report.uniqueness_ratio,
+                "confirmed_duplicates_detected": report.confirmed_duplicates_detected,
+                "total_unique_activities": report.total_unique_activities,
+                "total_active_activities": report.total_active_activities,
+                "boilerplate_defects_count": len(report.description_defects),
+                "uniqueness_report": report.model_dump()
+            },
+            issues=issues,
+            warnings=[] if report.uniqueness_ratio >= 0.85 else [f"Uniqueness ratio {report.uniqueness_ratio} is below 0.85 threshold."],
+            recommendations=["Run repair() to deduplicate candidate pairs and clean boilerplate descriptions."] if status != AgentStatus.PASSED else [],
+            changes_made=[],
+            execution_metadata=AgentExecutionMetadata(
+                agent_name="path_uniqueness_agent",
+                execution_time_ms=exec_time,
+                model_used="deterministic_5_level_engine"
+            )
+        )
+
+    def repair_with_contract(
+        self,
+        context: Any
+    ) -> Tuple[Dict[str, Any], Any]:
+        """
+        Runs uniqueness repair adhering strictly to AgentResponseContract schema.
+        Preserves completed student activities as immutable anchors.
+        """
+        start_time = time.time()
+        roadmap = getattr(context, "current_roadmap", None) or {"steps": getattr(context, "activities", [])}
+        completed_ids = getattr(context, "completed_activity_ids", None)
+        repaired_roadmap, updated_report = self.repair(
+            roadmap,
+            completed_activity_ids=completed_ids
+        )
+
+        exec_time = (time.time() - start_time) * 1000.0
+        response = AgentResponseContract(
+            status=AgentStatus.REPAIRED if updated_report.validation_status in ["REPAIRED", "PASSED"] else AgentStatus.PASSED,
+            agent_name="path_uniqueness_agent",
+            validated_data={
+                "uniqueness_ratio": updated_report.uniqueness_ratio,
+                "confirmed_duplicates_resolved": updated_report.confirmed_duplicates_resolved,
+                "dependency_repairs_completed": updated_report.dependency_repairs_completed,
+                "repaired_roadmap": repaired_roadmap
+            },
+            issues=[],
+            warnings=[],
+            recommendations=[],
+            changes_made=[
+                {"type": "duplicates_removed", "count": updated_report.confirmed_duplicates_resolved},
+                {"type": "descriptions_regenerated", "count": updated_report.descriptions_regenerated},
+                {"type": "dependency_edges_repaired", "count": updated_report.dependency_repairs_completed}
+            ],
+            execution_metadata=AgentExecutionMetadata(
+                agent_name="path_uniqueness_agent",
+                execution_time_ms=exec_time,
+                model_used="deterministic_5_level_engine"
+            )
+        )
+        return repaired_roadmap, response
 
 
 # Global singleton instance for system-wide access

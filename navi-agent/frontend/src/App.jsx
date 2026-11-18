@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Routes, Route, useNavigate, useLocation, Navigate } from "react-router-dom";
 import AuthFlow, { useAuth, logout } from "./pages/authflow";
 import Dashboard from "./pages/Dashboard";
@@ -25,6 +25,7 @@ import {
   IconLogOut,
   IconMessageSquare,
   IconBookmark,
+  IconBell,
 } from "./pages/Icons";
 import { cleanLocationText } from "./utils/textUtils";
 import "./App.css";
@@ -76,6 +77,114 @@ async function removeStaleSavedIds(pathData) {
   return pathData;
 }
 
+function safeSetStorage(key, value) {
+  // Never let localStorage exceptions bubble up to user UI
+  try {
+    localStorage.setItem(key, value);
+    return;
+  } catch (err) {
+    console.warn(`[Naavi App] localStorage quota exceeded for key '${key}', caching ultra-lightweight summary:`, err);
+  }
+
+  // Attempt 1: Clear old stale path data keys first
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith("nv_path_data_") && k !== key) {
+        localStorage.removeItem(k);
+      }
+    }
+    localStorage.setItem(key, value);
+    return;
+  } catch {}
+
+  // Attempt 2: Minimal representation (strip heavy reports, preserve step id, title, description, and views)
+  try {
+    const parsed = typeof value === "string" ? JSON.parse(value) : value;
+    if (parsed && typeof parsed === "object") {
+      const compactStepList = (stepList) =>
+        (stepList || []).map(s => ({
+          id: s.id,
+          title: s.title,
+          description: s.description || s.desc || s.details || (s.macro_view && (s.macro_view.strategic_context || s.macro_view.description)) || "",
+          academic_stage: s.academic_stage,
+          duration: s.duration,
+          prerequisites: s.prerequisites || [],
+          marketplace: s.marketplace || {},
+          macro_view: s.macro_view ? {
+            strategic_context: s.macro_view.strategic_context || s.macro_view.description || "",
+            marketplace: s.macro_view.marketplace || s.marketplace || { mentors: [], vendors: [], institutions: [], distributors: [] }
+          } : undefined,
+          micro_view: s.micro_view ? {
+            coursework_context: s.micro_view.coursework_context || s.micro_view.description || "",
+            marketplace: s.micro_view.marketplace || s.marketplace || { mentors: [], vendors: [], institutions: [], distributors: [] }
+          } : undefined,
+          nano_view: s.nano_view ? {
+            evaluation_context: s.nano_view.evaluation_context || s.nano_view.description || "",
+            marketplace: s.nano_view.marketplace || s.marketplace || { mentors: [], vendors: [], institutions: [], distributors: [] }
+          } : undefined
+        }));
+
+      let lightweight = { ...parsed };
+      delete lightweight.original_raw_steps;
+      delete lightweight.observer_report;
+      delete lightweight.observer_evaluation;
+      delete lightweight.uniqueness_report;
+
+      if (Array.isArray(lightweight.alternatives)) {
+        lightweight.alternatives = lightweight.alternatives.map(alt => {
+          const cAlt = { ...alt };
+          delete cAlt.original_raw_steps;
+          delete cAlt.observer_report;
+          delete cAlt.observer_evaluation;
+          delete cAlt.uniqueness_report;
+          cAlt.steps = compactStepList(cAlt.steps);
+          return cAlt;
+        });
+      } else if (Array.isArray(lightweight.steps)) {
+        lightweight.steps = compactStepList(lightweight.steps);
+      }
+
+      localStorage.setItem(key, JSON.stringify(lightweight));
+      return;
+    }
+  } catch (innerErr) {
+    console.warn("[Naavi App] Failed to store compact representation:", innerErr);
+  }
+
+  // Attempt 3: Pointer representation
+  try {
+    const parsed = typeof value === "string" ? JSON.parse(value) : value;
+    const targetId = parsed?.db_id || parsed?._id;
+    if (targetId) {
+      const pointer = {
+        _is_pointer: true,
+        db_id: targetId,
+        generation_id: parsed.generation_id,
+        path_title: parsed.path_title || "Academic Pathway"
+      };
+      localStorage.setItem(key, JSON.stringify(pointer));
+      return;
+    }
+  } catch {}
+
+  // Final fallback: do nothing, leave state in React memory
+  console.info("[Naavi App] Large pathway preserved safely in React memory state & MongoDB source of truth.");
+}
+
+export function computeInputHash(input, profile) {
+  const cur = (input?.current || "").trim().toLowerCase();
+  const goal = (input?.goal || "").trim().toLowerCase();
+  const prof = JSON.stringify(profile || {});
+  const str = `${cur}|${goal}|${prof}`;
+  let hash = 5381;
+  for (let i = 0; i < str.length; i++) {
+    hash = ((hash << 5) + hash) + str.charCodeAt(i);
+    hash |= 0;
+  }
+  return Math.abs(hash).toString(36);
+}
+
 export default function App() {
   const { user, profile: savedProfile } = useAuth();
   const navigate = useNavigate();
@@ -94,7 +203,13 @@ export default function App() {
     })();
     if (!email) return null;
     try {
-      return JSON.parse(localStorage.getItem(`nv_path_data_${email.toLowerCase()}`) || "null");
+      const savedInput = JSON.parse(localStorage.getItem(`nv_user_input_${email.toLowerCase()}`) || "null");
+      const savedProf = JSON.parse(localStorage.getItem(`nv_profile_${email.toLowerCase()}`) || "null");
+      if (!savedInput || !savedInput.current || !savedInput.goal) return null;
+      const inputHash = computeInputHash(savedInput, savedProf);
+      const pointer = JSON.parse(localStorage.getItem(`nv_path_pointer_${email.toLowerCase()}_${inputHash}`) || "null");
+      if (pointer && pointer.db_id) return pointer;
+      return JSON.parse(localStorage.getItem(`nv_path_data_${email.toLowerCase()}_${inputHash}`) || "null");
     } catch {
       return null;
     }
@@ -133,9 +248,18 @@ export default function App() {
   const routeViewMatch = location.pathname.match(/^\/marketplace\/[^/]+\/([^/]+)/);
   const routeView = routeViewMatch?.[1] || savedNav.view || null;
   const routeStep = routeStepId
-    ? activePath?.steps?.find(step => Number(step.id) === routeStepId)
+    ? activePath?.steps?.find(step => Number(String(step.id || step.step_id).replace("step_", "")) === Number(String(routeStepId).replace("step_", "")))
     : null;
-  const currentStep = routeStep || activeStep;
+  const resolvedStep = routeStep && activeStep && Number(String(routeStep.id || routeStep.step_id).replace("step_", "")) === Number(String(activeStep.id || activeStep.step_id).replace("step_", ""))
+    ? {
+        ...routeStep,
+        ...activeStep,
+        description: activeStep.description || routeStep.description || activeStep.desc || routeStep.desc || activeStep.details || routeStep.details || "",
+        marketplace: activeStep.marketplace || routeStep.marketplace || {}
+      }
+    : (routeStep || activeStep);
+  const defaultStep = activePath?.steps?.[0] || null;
+  const currentStep = resolvedStep || defaultStep;
   const currentView = routeView || activeView || "macro";
 
   function handleAuthenticated(email, profileData) {
@@ -162,18 +286,99 @@ export default function App() {
   useEffect(() => {
     if (!activeEmail || !pathData) return;
 
+    if (pathData._is_pointer && pathData.db_id) {
+      fetch(`/api/paths/${pathData.db_id}`)
+        .then(res => res.ok ? res.json() : null)
+        .then(doc => {
+          if (doc?.roadmap_data) {
+            console.log("[Naavi App] Restored complete 200+ step pathway from MongoDB source of truth.");
+            setPathData(doc.roadmap_data);
+          }
+        })
+        .catch(err => console.warn("[Naavi App] Notice on restoring pathway from backend:", err));
+      return;
+    }
+
     let canceled = false;
     removeStaleSavedIds(pathData).then((checkedPathData) => {
       if (canceled || checkedPathData === pathData) return;
       console.log("[Naavi App] Removed stale saved DB reference from cached path data.");
       setPathData(checkedPathData);
-      localStorage.setItem(`nv_path_data_${activeEmail.toLowerCase()}`, JSON.stringify(checkedPathData));
+      safeSetStorage(`nv_path_data_${activeEmail.toLowerCase()}`, JSON.stringify(checkedPathData));
     });
 
     return () => {
       canceled = true;
     };
   }, [activeEmail, pathData]);
+
+  // Topbar Notification Bell State
+  const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [showNotifDropdown, setShowNotifDropdown] = useState(false);
+  const notifDropdownRef = useRef(null);
+
+  const fetchNotifications = async () => {
+    try {
+      const sId = activeEmail || "cbse_pcm_student";
+      const res = await fetch(`/api/notifications/${encodeURIComponent(sId)}`);
+      if (res.ok) {
+        const data = await res.json();
+        setNotifications(data.notifications || []);
+        setUnreadCount(data.unread_count || 0);
+      }
+    } catch (e) {
+      console.warn("[Naavi Header] Could not fetch notifications:", e);
+    }
+  };
+
+  useEffect(() => {
+    fetchNotifications();
+    const timer = setInterval(fetchNotifications, 60000);
+    return () => clearInterval(timer);
+  }, [activeEmail, pathData]);
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (notifDropdownRef.current && !notifDropdownRef.current.contains(e.target)) {
+        setShowNotifDropdown(false);
+      }
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") setShowNotifDropdown(false);
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []);
+
+  const handleMarkNotificationRead = async (notifId) => {
+    try {
+      await fetch(`/api/notifications/${notifId}/read`, { method: "POST" });
+      setNotifications(prev => prev.map(n => (n.notification_id === notifId || n.id === notifId) ? { ...n, is_read: true } : n));
+      setUnreadCount(prev => Math.max(0, prev - 1));
+    } catch (e) {
+      console.warn("[Naavi Header] Error marking notification read:", e);
+    }
+  };
+
+  const handleMarkAllRead = async () => {
+    try {
+      const sId = activeEmail || "cbse_pcm_student";
+      await fetch("/api/notifications/read-all", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ student_id: sId })
+      });
+      setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
+      setUnreadCount(0);
+    } catch (e) {
+      console.warn("[Naavi Header] Error marking all notifications read:", e);
+    }
+  };
 
   if (!authed) {
     return (
@@ -207,16 +412,9 @@ export default function App() {
   const handleGenerationStart = (input, isRegen = false) => {
     console.log("[Naavi App] Generation Start requested. Input:", input, "isRegen:", isRegen);
     setUserInput(input);
-    if (!isRegen) {
-      console.log("[Naavi App] Clearing old path data (not a tab-isolated regeneration).");
-      setPathData(null); // Clear old path while generating
-      setSelectedAltIdx(0);
-      if (activeEmail) {
-        localStorage.removeItem(`nv_path_data_${activeEmail.toLowerCase()}`);
-      }
-    } else {
-      console.log("[Naavi App] Tab-isolated regeneration. Retaining remaining alternative paths.");
-    }
+    // Clear old steps immediately before generating fresh path
+    setPathData(null);
+    setSelectedAltIdx(0);
     setSidebarOpen(false); // Auto-collapse sidebar so the path panel has full width
     if (activeEmail) {
       localStorage.setItem(`nv_user_input_${activeEmail.toLowerCase()}`, JSON.stringify(input));
@@ -228,17 +426,12 @@ export default function App() {
     setPathData(data);
     const checkedInput = input || { current: "", goal: "" };
     setUserInput(checkedInput);
-    if (data?.alternatives) {
-      if (selectedAltIdx >= data.alternatives.length) {
-        setSelectedAltIdx(0);
-      }
-    } else {
-      setSelectedAltIdx(0);
-    }
+    setSelectedAltIdx(0);
     // stay on dashboard — path renders inline on right
     if (activeEmail) {
-      localStorage.setItem(`nv_path_data_${activeEmail.toLowerCase()}`, JSON.stringify(data));
-      localStorage.setItem(`nv_user_input_${activeEmail.toLowerCase()}`, JSON.stringify(checkedInput));
+      const inputHash = computeInputHash(checkedInput, profile);
+      safeSetStorage(`nv_path_data_${activeEmail.toLowerCase()}_${inputHash}`, JSON.stringify(data));
+      try { localStorage.setItem(`nv_user_input_${activeEmail.toLowerCase()}`, JSON.stringify(checkedInput)); } catch {}
     }
   };
 
@@ -286,9 +479,9 @@ export default function App() {
       } else {
         updated = { ...prev, steps: updateStepsArr(prev.steps || []) };
       }
-      // Persist to localStorage
+      // Persist to storage safely
       if (activeEmail) {
-        localStorage.setItem(`nv_path_data_${activeEmail.toLowerCase()}`, JSON.stringify(updated));
+        safeSetStorage(`nv_path_data_${activeEmail.toLowerCase()}`, JSON.stringify(updated));
       }
       return updated;
     });
@@ -437,9 +630,78 @@ export default function App() {
             </div>
           </div>
 
-          <div className="topbar-profile" title={cleanLocationText(profile?.city) || activeEmail}>
-            <IconPin size={15} />
-            <span>{cleanLocationText(profile?.city) || activeEmail}</span>
+          <div className="topbar-right-actions">
+            <div className="topbar-profile" title={cleanLocationText(profile?.city) || activeEmail}>
+              <IconPin size={15} />
+              <span>{cleanLocationText(profile?.city) || activeEmail}</span>
+            </div>
+
+            {/* Notification Bell positioned at extreme right of top header */}
+            <div className="topbar-notif-container" ref={notifDropdownRef}>
+              <button
+                type="button"
+                className={`topbar-bell-btn ${unreadCount > 0 ? "has-unread" : ""}`}
+                onClick={() => setShowNotifDropdown(o => !o)}
+                title="Academic Notifications & Deadlines"
+                aria-label="Academic Notifications"
+              >
+                <IconBell size={18} />
+                {unreadCount > 0 && <span className="topbar-bell-badge">{unreadCount}</span>}
+              </button>
+
+              {showNotifDropdown && (
+                <div className="topbar-notif-dropdown">
+                  <div className="topbar-notif-header">
+                    <div className="topbar-notif-title">
+                      <IconBell size={16} />
+                      <span>Notifications</span>
+                      {unreadCount > 0 && <span className="topbar-notif-badge">{unreadCount} unread</span>}
+                    </div>
+                    {unreadCount > 0 && (
+                      <button
+                        type="button"
+                        className="topbar-notif-markall"
+                        onClick={handleMarkAllRead}
+                      >
+                        Mark All Read
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="topbar-notif-list">
+                    {notifications.length === 0 ? (
+                      <div className="topbar-notif-empty">
+                        <IconCheck size={22} color="#10b981" />
+                        <p>All academic milestones are up to date! No pending alerts.</p>
+                      </div>
+                    ) : (
+                      notifications.map(n => {
+                        const notifId = n.notification_id || n.id;
+                        return (
+                          <div key={notifId} className={`topbar-notif-item ${!n.is_read ? "unread" : ""}`}>
+                            <div className="topbar-notif-item-header">
+                              <span className="topbar-notif-tag">{(n.type || "").replace(/_/g, " ")}</span>
+                              <span className="topbar-notif-time">{n.created_at ? new Date(n.created_at).toLocaleDateString() : ""}</span>
+                            </div>
+                            <div className="topbar-notif-item-title">{n.title}</div>
+                            <div className="topbar-notif-item-msg">{n.message}</div>
+                            {!n.is_read && (
+                              <button
+                                type="button"
+                                className="topbar-notif-read-btn"
+                                onClick={() => handleMarkNotificationRead(notifId)}
+                              >
+                                Mark Read
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </header>
 
@@ -481,6 +743,11 @@ export default function App() {
                   profile={profile}
                   onStepPatched={handleStepPatched}
                 />
+              ) : pathData?._is_pointer ? (
+                <div className="page" style={{ padding: 60, textAlign: "center" }}>
+                  <div style={{ margin: "0 auto 16px", width: 32, height: 32, border: "3px solid #cbd5e1", borderTopColor: "#3b82f6", borderRadius: "50%", animation: "spin 0.8s linear infinite" }} />
+                  <p style={{ fontSize: 15, color: "var(--text2)" }}>Loading academic pathway...</p>
+                </div>
               ) : (
                 <Navigate to="/dashboard" replace />
               )
@@ -490,11 +757,17 @@ export default function App() {
                 <Marketplace
                   step={currentStep}
                   view={currentView}
+                  pathId={pathData?._id || pathData?.id || "default"}
                   onBack={() => navigate(`/step-detail/${currentStep.id}`)}
                   userInput={userInput}
                   profile={profile}
                   onStepPatched={handleStepPatched}
                 />
+              ) : pathData?._is_pointer ? (
+                <div className="page" style={{ padding: 60, textAlign: "center" }}>
+                  <div style={{ margin: "0 auto 16px", width: 32, height: 32, border: "3px solid #cbd5e1", borderTopColor: "#3b82f6", borderRadius: "50%", animation: "spin 0.8s linear infinite" }} />
+                  <p style={{ fontSize: 15, color: "var(--text2)" }}>Loading academic marketplace resources...</p>
+                </div>
               ) : (
                 <Navigate to="/dashboard" replace />
               )

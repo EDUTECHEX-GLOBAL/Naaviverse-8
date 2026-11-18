@@ -65,6 +65,9 @@ import MenuNav from "../../components/MenuNav/index.jsx";
 import EditServiceForm from "./EditServices";
 import Subscriptions from "./Subscriptions.jsx";
 import AdminFeedback from "./AdminFeedback.jsx";
+import PathwayReviewDashboard from "./PathwayReviewDashboard.jsx";
+import ContinuousImprovementDashboard from "./ContinuousImprovementDashboard.jsx";
+import ResearchIntelligenceDashboard from "./ResearchIntelligenceDashboard.jsx";
 import InternalPartners from "./InternalPartners/InternalPartners.jsx";
 import { SvgClose, SvgEdit, SvgEye, SvgTrash } from "../../utils/SvgIcons";
 
@@ -250,6 +253,9 @@ const AccDashboard = () => {
     "/admin/dashboard/paths": "Paths",
     "/admin/dashboard/steps": "Steps",
     "/admin/dashboard/marketplace": "Marketplace",
+    "/admin/dashboard/academic-reviews": "Academic Reviews",
+    "/admin/dashboard/continuous-improvement": "Continuous Improvement",
+    "/admin/dashboard/research-intelligence": "Research Intelligence",
   };
   const [profileId, setProfileId] = useState("");
 
@@ -1308,6 +1314,21 @@ const AccDashboard = () => {
                     <AdminFeedback />
                   )}
 
+                  {/* ACADEMIC REVIEWS SECTION */}
+                  {accsideNav === "Academic Reviews" && (
+                    <PathwayReviewDashboard />
+                  )}
+
+                  {/* CONTINUOUS IMPROVEMENT SECTION */}
+                  {accsideNav === "Continuous Improvement" && (
+                    <ContinuousImprovementDashboard />
+                  )}
+
+                  {/* RESEARCH INTELLIGENCE SECTION */}
+                  {accsideNav === "Research Intelligence" && (
+                    <ResearchIntelligenceDashboard />
+                  )}
+
                   {/* INTERNAL PARTNERS SECTION */}
                   {accsideNav === "Internal Partners" && (
                     <InternalPartners />
@@ -1329,6 +1350,9 @@ const AccDashboard = () => {
                     "Universities",
                     "Steps",
                     "Feedback",
+                    "Academic Reviews",
+                    "Continuous Improvement",
+                    "Research Intelligence",
                     "Internal Partners",
                   ].includes(accsideNav) && (
                       <div

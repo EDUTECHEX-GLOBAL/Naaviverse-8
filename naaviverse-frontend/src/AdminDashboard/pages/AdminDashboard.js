@@ -7,6 +7,7 @@ import {
   FaBars,
   FaHome,
   FaTimes,
+  FaShieldAlt,
 } from 'react-icons/fa';
 
 import assessalogo from "../../assets/images/logo/naavi_final_logo2.webp";
@@ -74,6 +75,7 @@ function Sidebar({ sidebarOpen, setSidebarOpen }) {
           <NavItem icon={FaEnvelope} label="Contact Us" path="/admin-dashboard/admin-contact" setSidebarOpen={setSidebarOpen} />
           <NavItem icon={FaUserPlus} label="Subscribe" path="/admin-dashboard/admin-subscribe" setSidebarOpen={setSidebarOpen} />
           <NavItem icon={FaUsers} label="Visitors" path="/admin-dashboard/admin-visitors" setSidebarOpen={setSidebarOpen} />
+          <NavItem icon={FaShieldAlt} label="Observer Quality" path="/admin-dashboard/admin-observer-quality" setSidebarOpen={setSidebarOpen} />
           <div
             className="admin-nav-link admin-nav-link--logout"
             style={{ cursor: 'pointer' }}

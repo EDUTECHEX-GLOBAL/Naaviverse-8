@@ -90,7 +90,12 @@ class ResearchDatasetService:
                 import asyncio
                 coll = getattr(db, "research_evaluations", None)
                 if coll is not None:
-                    asyncio.create_task(coll.insert_one(record.model_dump()))
+                    async def _do_insert():
+                        try:
+                            await coll.insert_one(record.model_dump())
+                        except Exception as ins_err:
+                            print(f"[Research Dataset Insert Notice] {ins_err}")
+                    asyncio.create_task(_do_insert())
             except Exception as e:
                 print(f"[Research Dataset Warning] Async MongoDB insert failed: {e}")
 
