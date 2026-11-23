@@ -19,6 +19,9 @@ const ROUTE_MAP = {
   Marketplace:       "/admin/dashboard/marketplace",
   Feedback:          "/admin/dashboard/feedback",
   "Internal Partners": "/admin/dashboard/internal-partners",
+  "Academic Reviews": "/admin/dashboard/academic-reviews",
+  "Continuous Improvement": "/admin/dashboard/continuous-improvement",
+  "Research Intelligence": "/admin/dashboard/research-intelligence",
 };
 
 // ── Icons ──────────────────────────────────────────────────────────────────
@@ -94,6 +97,26 @@ const Icons = {
       <path d="M6 12v5c3 3 9 3 12 0v-5" />
     </svg>
   ),
+  "Academic Reviews": ({ color }) => (
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+      <polyline points="14 2 14 8 20 8" />
+      <line x1="16" y1="13" x2="8" y2="13" />
+      <line x1="16" y1="17" x2="8" y2="17" />
+      <polyline points="10 9 9 9 8 9" />
+    </svg>
+  ),
+  "Continuous Improvement": ({ color }) => (
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 20v-6M6 20V10M18 20V4" />
+    </svg>
+  ),
+  "Research Intelligence": ({ color }) => (
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="10" />
+      <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+    </svg>
+  ),
 };
 
 const getIcon = (title, color) => {
@@ -118,6 +141,9 @@ const sidebarMenu2 = [
   { id: 5, display: "Marketplace",       title: "Marketplace",       click: true },
   { id: 6, display: "Internal Partners", title: "Internal Partners", click: true },
   { id: 7, display: "Feedback",          title: "Feedback",          click: true },
+  { id: 8, display: "Academic Reviews",  title: "Academic Reviews",  click: true },
+  { id: 9, display: "Continuous Improvement", title: "Continuous Improvement", click: true },
+  { id: 10, display: "Research Intelligence", title: "Research Intelligence", click: true },
 ];
 
 const sidebarMenu3 = [];

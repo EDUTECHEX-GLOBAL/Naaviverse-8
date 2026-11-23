@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   IconBuilding,
   IconPackage,
@@ -48,18 +48,25 @@ function getCtaLabel(category, view) {
 }
 
 function classifyMarketplaceItem(item) {
-  const explicitCategory = (item.category || "").toLowerCase();
+  if (!item) return "vendors";
+  const explicitCategory = (item.category || "").toLowerCase().trim();
   if (CATEGORIES.some(category => category.key === explicitCategory)) return explicitCategory;
 
-  const type = (item.type || "").toLowerCase();
-  const name = (item.name || "").toLowerCase();
+  // Map sub-categories from academic catalog
+  if (explicitCategory.includes("mentor") || explicitCategory.includes("essay") || explicitCategory.includes("advising") || explicitCategory.includes("counsel") || explicitCategory.includes("portfolio")) return "mentors";
+  if (explicitCategory.includes("institution") || explicitCategory.includes("visa") || explicitCategory.includes("university") || explicitCategory.includes("consular") || explicitCategory.includes("official_exam")) return "institutions";
+  if (explicitCategory.includes("distributor") || explicitCategory.includes("free_educational") || explicitCategory.includes("community")) return "distributors";
+  if (explicitCategory.includes("prep") || explicitCategory.includes("tutoring") || explicitCategory.includes("vendor") || explicitCategory.includes("course") || explicitCategory.includes("programming") || explicitCategory.includes("robotics")) return "vendors";
+
+  const type = (item.type || item.provider_type || item.structure || "").toLowerCase();
+  const name = (item.name || item.title || "").toLowerCase();
   if (type.includes("mentor") || type.includes("coach") || type.includes("expert") || type.includes("advisor") || type.includes("tutor") || type.includes("specialist") || type.includes("counselor") || type.trim() === "expert review") return "mentors";
   if (type.includes("course") || type.includes("platform") || type.includes("certification") || type.includes("bootcamp") || type.includes("prep") || type.includes("provider")) return "vendors";
   if (type.includes("youtube") || type.includes("docs") || type.includes("community") || type.includes("book") || type.includes("library") || type.includes("articles") || type.includes("github") || type.includes("publication") || type.includes("channel") || type.includes("guide")) return "distributors";
-  if (type.includes("university") || type.includes("college") || type.includes("school") || type.includes("institute") || type.includes("academy")) return "institutions";
+  if (type.includes("university") || type.includes("college") || type.includes("school") || type.includes("institute") || type.includes("academy") || type.includes("official_exam_body") || type.includes("consular")) return "institutions";
   if (name.includes("mentor") || name.includes("coach") || name.includes("counselor") || name.includes("advisor")) return "mentors";
   if (name.includes("youtube") || name.includes("docs") || name.includes("community") || name.includes("book") || name.includes("library") || name.includes("articles") || name.includes("github") || name.includes("publication") || name.includes("channel") || name.includes("guide")) return "distributors";
-  if (name.includes("university") || name.includes("college") || name.includes("institute")) return "institutions";
+  if (name.includes("university") || name.includes("college") || name.includes("institute") || name.includes("board")) return "institutions";
   return "vendors";
 }
 
@@ -81,16 +88,25 @@ function RotateCwIcon({ size = 14 }) {
 function getViewMarketplaceItems(step, view, category) {
   if (!step) return [];
 
-  // --- NEW SCHEMA: nested view marketplaces ---
-  // macro_view.marketplace = { mentors, vendors, institutions, distributors }
-  // Also tolerate the earlier list-shaped marketplace while records migrate.
+  const section = getSectionForView(view);
+
+  // 1. Direct step.marketplace category lookup
+  if (step.marketplace && typeof step.marketplace === "object") {
+    if (category && Array.isArray(step.marketplace[category]) && step.marketplace[category].length > 0) {
+      const catList = step.marketplace[category];
+      const viewFiltered = catList.filter(item => !item.section || item.section === section || item.view === view);
+      if (viewFiltered.length > 0) return viewFiltered;
+      return catList;
+    }
+  }
+
+  // 2. Nested view marketplaces (e.g. macro_view.marketplace)
   let viewItems = [];
   const itemsFromViewMarketplace = (marketplace) => {
     if (Array.isArray(marketplace)) return marketplace;
     if (marketplace && typeof marketplace === "object") {
-      return category && Array.isArray(marketplace[category])
-        ? marketplace[category]
-        : Object.values(marketplace).flatMap(items => Array.isArray(items) ? items : []);
+      if (category && Array.isArray(marketplace[category])) return marketplace[category];
+      return Object.values(marketplace).flatMap(items => Array.isArray(items) ? items : []);
     }
     return [];
   };
@@ -104,22 +120,33 @@ function getViewMarketplaceItems(step, view, category) {
   }
 
   if (viewItems.length > 0) {
-    // Filter by category if set
     if (category) {
-      return viewItems.filter(item => classifyMarketplaceItem(item) === category);
+      const catFiltered = viewItems.filter(item => classifyMarketplaceItem(item) === category);
+      if (catFiltered.length > 0) return catFiltered;
+    } else {
+      return viewItems;
     }
-    return viewItems;
   }
 
-  // --- LEGACY FALLBACK: flat step.marketplace by section ---
-  if (step.marketplace) {
-    const section = getSectionForView(view);
-    const providerItems = Array.isArray(step.marketplace[category])
-      ? step.marketplace[category].filter(item => !item.section || item.section === section || item.view === view)
-      : [];
-    if (providerItems.length > 0) return providerItems;
-    const legacyItems = Array.isArray(step.marketplace[section]) ? step.marketplace[section] : [];
-    return legacyItems.filter(item => classifyMarketplaceItem(item) === category);
+  // 3. Fallback to all_recommendations or section in step.marketplace
+  if (step.marketplace && typeof step.marketplace === "object") {
+    if (Array.isArray(step.marketplace[section]) && step.marketplace[section].length > 0) {
+      const sItems = step.marketplace[section];
+      if (category) {
+        const catFiltered = sItems.filter(item => classifyMarketplaceItem(item) === category);
+        if (catFiltered.length > 0) return catFiltered;
+      } else {
+        return sItems;
+      }
+    }
+    if (Array.isArray(step.marketplace.all_recommendations) && step.marketplace.all_recommendations.length > 0) {
+      if (category) {
+        const catFiltered = step.marketplace.all_recommendations.filter(item => classifyMarketplaceItem(item) === category);
+        if (catFiltered.length > 0) return catFiltered;
+      } else {
+        return step.marketplace.all_recommendations;
+      }
+    }
   }
 
   return [];
@@ -167,35 +194,42 @@ const CANONICAL_URLS = {
 
 function resolveProviderUrl(item) {
   if (!item) return "https://www.google.com";
-  const rawUrl = item.url || item.website || item.link;
+  const rawUrl = item.url || item.source_url || item.website || item.link;
   if (rawUrl && (String(rawUrl).startsWith("http://") || String(rawUrl).startsWith("https://"))) {
     return rawUrl;
   }
-  const name = String(item.name || "").toLowerCase().trim();
+  const name = String(item.name || item.title || "").toLowerCase().trim();
   for (const [key, url] of Object.entries(CANONICAL_URLS)) {
     if (name.includes(key)) return url;
   }
   if (name) {
-    return `https://www.google.com/search?q=${encodeURIComponent(item.name + " official website")}`;
+    return `https://www.google.com/search?q=${encodeURIComponent(name + " official website")}`;
   }
   return "https://www.google.com";
 }
 
 function formatCardItem(item, sourceIndex, view, category) {
   if (!item) return null;
-  const name = item.name || "Resource";
-  const price = item.discount || item.cost || item.price || (view === "macro" ? "Free" : "Varies");
+  const name = item.name || item.title || "Resource";
+  const price = item.cost_display || item.discount || item.cost || item.price || (view === "macro" ? "Free" : "Varies");
   const url = resolveProviderUrl(item);
+  const why = item.why || item.why_recommended || item.relevance_explanation || item.value || item.expected_outcomes || "";
+  const next_step = item.next_step || item.session_details || "";
+  const role = item.structure || item.type || item.provider_type || (category === "mentors" ? "Expert Guide" : (category === "institutions" ? "Accredited Body" : (category === "distributors" ? "Free Platform" : "Learning Resource")));
+  const tags = Array.isArray(item.tags) ? item.tags : (Array.isArray(item.target_keywords) ? item.target_keywords : []);
+  const rating = item.rating ? String(item.rating) : "4.8";
+  const sessions = item.sessions || item.reviews_count || item.review_count || (category === "mentors" ? 42 : null);
+
   return {
     sourceIndex,
     name: name,
-    role: item.structure || item.type || (category === "mentors" ? "Expert Guide" : "Learning Resource"),
-    why: item.why || item.value || item.expected_outcomes || "",
-    next_step: item.next_step || item.session_details || "",
-    tags: Array.isArray(item.tags) ? item.tags : [],
+    role: role,
+    why: why,
+    next_step: next_step,
+    tags: tags,
     price: price,
-    rating: item.rating || "4.8",
-    sessions: item.sessions || (category === "mentors" ? 42 : null),
+    rating: rating,
+    sessions: sessions,
     avatar: name.split(" ").filter(Boolean).map(w => w[0]).join("").substring(0, 2).toUpperCase() || "NV",
     url: url,
     website: url,
@@ -215,7 +249,7 @@ function getHistoryPillLabel(hi, total) {
   return `Option ${hi + 1}`;
 }
 
-export default function Marketplace({ step, view, userInput, profile, onStepPatched }) {
+export default function Marketplace({ step, view, pathId, userInput, profile, onStepPatched }) {
   const [activeCategory, setActiveCategory] = useState("mentors");
   const [activeView, setActiveView] = useState(view || "macro");
   const [search, setSearch] = useState("");
@@ -226,6 +260,69 @@ export default function Marketplace({ step, view, userInput, profile, onStepPatc
   const [generationHistory, setGenerationHistory] = useState({});
   // Which version pill is active per card: { [itemKey]: index }
   const [activeHistoryVersion, setActiveHistoryVersion] = useState({});
+
+  // Asynchronous API fallback & loading state
+  const [apiItems, setApiItems] = useState([]);
+  const [apiLoading, setApiLoading] = useState(false);
+  const [apiError, setApiError] = useState("");
+  const [reloadTrigger, setReloadTrigger] = useState(0);
+
+  // Synchronize view state if prop changes
+  useEffect(() => {
+    if (view && (view === "macro" || view === "micro" || view === "nano")) {
+      setActiveView(view);
+    }
+  }, [view]);
+
+  // Reset transient search/error on step change
+  useEffect(() => {
+    setSearch("");
+    setRegenError("");
+    setRegenSuccess("");
+  }, [step?.id]);
+
+  // Fetch verified catalog recommendations when step doesn't have embedded items for this view
+  useEffect(() => {
+    if (!step?.id) return;
+    const embedded = getViewMarketplaceItems(step, activeView, activeCategory);
+    if (embedded.length > 0) {
+      setApiError("");
+      setApiLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    setApiLoading(true);
+    setApiError("");
+
+    const targetPathId = pathId || "default";
+    const titleParam = encodeURIComponent(step.title || "");
+    const stageParam = encodeURIComponent(step.academic_stage || "");
+    const budgetParam = activeView === "macro" ? "low_cost" : "standard";
+
+    fetch(`${API}/api/marketplace/recommendations/${targetPathId}/${step.id}?title=${titleParam}&stage=${stageParam}&budget_tier=${budgetParam}`, {
+      signal: controller.signal
+    })
+      .then(res => {
+        if (!res.ok) throw new Error("Could not load recommendations");
+        return res.json();
+      })
+      .then(data => {
+        const list = Array.isArray(data.recommendations) ? data.recommendations : [];
+        setApiItems(list);
+        setApiError("");
+      })
+      .catch(err => {
+        if (err.name === "AbortError") return;
+        console.warn("[Marketplace] API fetch notice:", err.message);
+        setApiError("Unable to fetch verified catalog recommendations.");
+      })
+      .finally(() => {
+        setApiLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [step?.id, step?.title, step?.academic_stage, activeView, activeCategory, reloadTrigger, pathId]);
 
   const availableCats = CATEGORIES;
 
@@ -245,8 +342,15 @@ export default function Marketplace({ step, view, userInput, profile, onStepPatc
   };
 
   const items = useMemo(() => {
-    const rawItems = getViewMarketplaceItems(step, activeView, currentCategory);
-    const matchedDynamic = rawItems.map((item, sourceIndex) =>
+    const rawEmbedded = getViewMarketplaceItems(step, activeView, currentCategory);
+    let chosenRaw = rawEmbedded;
+
+    if (chosenRaw.length === 0 && apiItems.length > 0) {
+      const filteredApi = apiItems.filter(item => classifyMarketplaceItem(item) === currentCategory);
+      chosenRaw = filteredApi.length > 0 ? filteredApi : (currentCategory === "vendors" ? apiItems : []);
+    }
+
+    const matchedDynamic = chosenRaw.map((item, sourceIndex) =>
       formatCardItem(item, sourceIndex, activeView, currentCategory)
     );
 
@@ -254,10 +358,10 @@ export default function Marketplace({ step, view, userInput, profile, onStepPatc
     return matchedDynamic.filter(item => {
       if (!item) return false;
       if (!search.trim()) return true;
-      const hay = `${item.name} ${item.role} ${item.tags.join(" ")} ${item.why} ${item.next_step}`.toLowerCase();
+      const hay = `${item.name} ${item.role} ${(item.tags || []).join(" ")} ${item.why} ${item.next_step}`.toLowerCase();
       return hay.includes(search.toLowerCase());
     });
-  }, [step, currentCategory, activeView, search]);
+  }, [step, currentCategory, activeView, search, apiItems]);
 
   const activeCat = CATEGORIES.find(c => c.key === currentCategory);
 
@@ -419,8 +523,36 @@ export default function Marketplace({ step, view, userInput, profile, onStepPatc
 
       {/* Count */}
       <div className="section-label" style={{ marginBottom: 16 }}>
-        {items.length} {activeCat?.label.toLowerCase()} · {activeView === "macro" ? "free options" : activeView === "micro" ? "structured options" : "expert options"}
+        {apiLoading ? "Searching..." : `${items.length} ${activeCat?.label.toLowerCase()} · ${activeView === "macro" ? "free options" : activeView === "micro" ? "structured options" : "expert options"}`}
       </div>
+
+      {apiLoading && items.length === 0 && (
+        <div className="mp-loading-card card">
+          <div className="mp-spinner" />
+          <div style={{ fontWeight: 600, color: "var(--text)", marginBottom: 6 }}>
+            Searching verified academic resources...
+          </div>
+          <div style={{ fontSize: 13, color: "var(--text2)" }}>
+            Checking official courseware, Bluebook tests, and accredited partners for {step?.title || "this step"}
+          </div>
+        </div>
+      )}
+
+      {apiError && items.length === 0 && (
+        <div className="mp-error-card card">
+          <div style={{ color: "#ef4444", fontWeight: 600, marginBottom: 8 }}>
+            {apiError}
+          </div>
+          <button
+            type="button"
+            className="btn-primary"
+            style={{ padding: "8px 18px", fontSize: 13, display: "inline-flex", alignItems: "center", gap: "6px" }}
+            onClick={() => setReloadTrigger(c => c + 1)}
+          >
+            <RotateCwIcon size={14} /> Retry Loading Marketplace
+          </button>
+        </div>
+      )}
 
       {/* Recommended Section */}
       {recommendedItems.length > 0 && (
@@ -645,15 +777,26 @@ export default function Marketplace({ step, view, userInput, profile, onStepPatc
         </div>
       )}
 
-      {items.length === 0 && (
+      {items.length === 0 && !apiLoading && !apiError && (
         <div className="mp-empty card">
           <div className="mp-empty-icon"><IconSearch size={32} /></div>
-          <div style={{ fontWeight: 600, marginBottom: 6 }}>No results found</div>
-          <div style={{ fontSize: 13, color: "var(--text2)" }}>Try a different search or category</div>
+          <div style={{ fontWeight: 600, marginBottom: 6 }}>No {activeCat?.label} for this filter</div>
+          <div style={{ fontSize: 13, color: "var(--text2)" }}>
+            Try selecting another category tab above (Mentors, Vendors, Institutions, Distributors) or switching between Free, Structured, and Expert 1:1 views.
+          </div>
         </div>
       )}
 
       <style>{`
+        .mp-loading-card, .mp-error-card { text-align: center; padding: 48px; margin-bottom: 24px; }
+        .mp-spinner {
+          margin: 0 auto 16px; width: 32px; height: 32px;
+          border: 3px solid #cbd5e1; border-top-color: var(--accent);
+          border-radius: 50%; animation: mp-spin 0.8s linear infinite;
+        }
+        @keyframes mp-spin {
+          to { transform: rotate(360deg); }
+        }
         .mp-header { margin-bottom: 24px; }
 
         /* ── History comparison bar ── */

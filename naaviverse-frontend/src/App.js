@@ -1,4 +1,4 @@
-// [check] CORRECTED App.js
+git status// [check] CORRECTED App.js
 import React, { Fragment, useEffect, useRef } from "react";
 import { Helmet } from "react-helmet-async";
 import AOS from "aos";
@@ -6,48 +6,27 @@ import "aos/dist/aos.css";
 import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 import axios from "axios";
 import ScrollToTop from "./components/ScrollToTop";
-import MyStepsAdmin from "./pages/AdminAccDashbaoard/MyStepsAdmin";
 
-/* ================= TEMPLATE ROUTER ================= */
-import AppRouter from "./router/AppRouter";
-
-/* ================= PUBLIC ================= */
+/* ================= PUBLIC (Eagerly Loaded) ================= */
 import MapsPage from "./pages/MapsPage";
 import Loginpage from "./pages/login/loginpage";
 import NewHomePage from "./pages/Registration/Home";
-
-/* ================= USER ================= */
 import Dashboard from "./pages/dashboard/dashboard";
-import UserProfile from "./pages/UserProfile";
-import Wallet from "./pages/Wallet";
-import StepPage from "./pages/CurrentStep/StepPage";
-import MallProduct from "./pages/dashboard/MallProduct/MallProduct";
 
-/* ================= ACCOUNTANT ================= */
-import AccDashboard from "./pages/accDashbaoard/accDashboard";
-import AccProfile from "./pages/accProfile/AccProfile";
-import MyPaths from "./pages/MyPaths";
-import NewStep1 from "./globalComponents/GlobalDrawer/NewStep1";
-import CreateNewStep from "./pages/accDashbaoard/CreateNewStep";
-import MyStepsAcc from "./pages/accDashbaoard/MyStepsAcc";
-import PathPage from "./components/Pathview/PathPage";
-import StepsListPage from "./pages/accDashbaoard/StepsListPage";
-import ServicesListPage from "./pages/accDashbaoard/ServicesListPage";
+/* ================= LAZY-LOADED CHUNKS FOR CODE SPLITTING ================= */
+/* User Subpages */
+const UserProfile = lazy(() => import("./pages/UserProfile"));
+const Wallet = lazy(() => import("./pages/Wallet"));
+const StepPage = lazy(() => import("./pages/CurrentStep/StepPage"));
+const MallProduct = lazy(() => import("./pages/dashboard/MallProduct/MallProduct"));
 
-/* ========== ADMIN ========== */
-import AdminLogin from "./pages/AdminLogin";
-import AdminAccDashbaoard from "./pages/AdminAccDashbaoard";
-import AdminProfilePage from "./pages/AdminAccDashbaoard/Profile/profile_page";
-import Subscriptions from "./pages/AdminAccDashbaoard/Subscriptions";
-/* ================= SUPER ADMIN ================= */
-import SuperAdminLogin from "./AdminDashboard/pages/SuperAdminLogin";
-import AdminDashboard from "./AdminDashboard/pages/AdminDashboard";
-import PrivateRoute from "./AdminDashboard/components/PrivateRoute";
-import HomeDashboard from "./AdminDashboard/components/Home";
-import ContactList from "./AdminDashboard/components/ContactList";
-import SubscriptionList from "./AdminDashboard/components/SubscriptionList";
-import VisitorsList from "./AdminDashboard/components/VisitorsList";
-import MarketplaceAssistance from "./AdminDashboard/components/MarketplaceAssistance";
+/* Accountant */
+const AccDashboard = lazy(() => import("./pages/accDashbaoard/accDashboard"));
+const AccProfile = lazy(() => import("./pages/accProfile/AccProfile"));
+const NewStep1 = lazy(() => import("./globalComponents/GlobalDrawer/NewStep1"));
+const PathPage = lazy(() => import("./components/Pathview/PathPage"));
+const StepsListPage = lazy(() => import("./pages/accDashbaoard/StepsListPage"));
+const ServicesListPage = lazy(() => import("./pages/accDashbaoard/ServicesListPage"));
 
 /* ================= OTHER ================= */
 import PurchaseSuccess from "./pages/PurchaseSuccess";
@@ -59,6 +38,12 @@ import Chatbot from "./components/Chatbot/Chatbot";
 import PartnerChatbot from "./components/Chatbot/PartnerChatbot";
 
 const BASE_URL = process.env.REACT_APP_API_BASE_URL;
+
+const RouteSuspenseFallback = () => (
+  <div style={{ display: "flex", justifyContent: "center", alignItems: "center", height: "60vh", width: "100%" }}>
+    <div style={{ fontSize: "14px", color: "#64748b", fontFamily: "sans-serif" }}>Loading module...</div>
+  </div>
+);
 
 function VisitorLogger() {
   const location = useLocation();
@@ -126,97 +111,99 @@ function App() {
       <BrowserRouter>
         <VisitorLogger />
         <ScrollToTop />
-        <Chatbot />
-        <PartnerChatbot />
-        <Routes>
+        <Suspense fallback={<RouteSuspenseFallback />}>
+          <Routes>
 
+            {/* ================= PUBLIC ================= */}
+            <Route path="/login" element={<Loginpage />} />
+            <Route path="/partner/login" element={<Loginpage initialType="Partner" />} />
+            <Route path="/register" element={<NewHomePage />} />
+            <Route path="/maps" element={<MapsPage />} />
 
-          {/* ================= PUBLIC ================= */}
-          <Route path="/login" element={<Loginpage />} />
-          <Route path="/partner/login" element={<Loginpage initialType="Partner" />} />
-          <Route path="/register" element={<NewHomePage />} />
-          <Route path="/maps" element={<MapsPage />} />
+            {/* ================= USER DASHBOARD ================= */}
+            <Route path="/dashboard/users" element={<Dashboard />} />
+            <Route path="/dashboard/users/profile" element={<UserProfile />} />
+            <Route path="/dashboard/users/paths" element={<Dashboard />} />
+            <Route path="/dashboard/users/my-journey" element={<Dashboard />} />
+            <Route path="/dashboard/users/current-step" element={<Dashboard />} />
+            <Route path="/dashboard/users/transactions" element={<Dashboard />} />
+            <Route path="/dashboard/users/purchases" element={<Dashboard />} />
+            <Route path="/dashboard/users/mentors" element={<Dashboard />} />
+            <Route path="/dashboard/users/wallet" element={<Wallet />} />
+            <Route path="/dashboard/users/notifications" element={<Dashboard />} />
+            <Route path="/dashboard/users/home" element={<Dashboard />} />
 
-          {/* ================= USER DASHBOARD ================= */}
-          <Route path="/dashboard/users" element={<Dashboard />} />
-          <Route path="/dashboard/users/profile" element={<UserProfile />} />
-          <Route path="/dashboard/users/paths" element={<Dashboard />} />
-          <Route path="/dashboard/users/my-journey" element={<Dashboard />} />
-          <Route path="/dashboard/users/current-step" element={<Dashboard />} />
-          <Route path="/dashboard/users/transactions" element={<Dashboard />} />
-          <Route path="/dashboard/users/purchases" element={<Dashboard />} />
-          <Route path="/dashboard/users/mentors" element={<Dashboard />} />
-          <Route path="/dashboard/users/wallet" element={<Wallet />} />
-          <Route path="/dashboard/users/notifications" element={<Dashboard />} />
-          <Route path="/dashboard/users/home" element={<Dashboard />} />
+            {/* Marketplace MUST be before /:id wildcard so it doesn't get caught by MallProduct */}
+            <Route path="/dashboard/users/Marketplace" element={<Dashboard />} />
 
-          {/* <SvgCheckCircle size={14} /> MUST be before /:id wildcard so it doesn't get caught by MallProduct */}
-          <Route path="/dashboard/users/Marketplace" element={<Dashboard />} />
+            {/* This wildcard catches everything else like /dashboard/users/some-product-code */}
+            <Route path="/dashboard/users/:id" element={<MallProduct />} />
 
-          {/* This wildcard catches everything else like /dashboard/users/some-product-code */}
-          <Route path="/dashboard/users/:id" element={<MallProduct />} />
+            {/* ================= PATH / STEP ================= */}
+            <Route path="/dashboard/path/:id" element={<PathPage />} />
+            <Route path="/dashboard/step/:id" element={<StepPage />} />
+            <Route path="/paths/:pathId/steps" element={<StepsListPage />} />
 
-          {/* ================= PATH / STEP ================= */}
-          <Route path="/dashboard/path/:id" element={<PathPage />} />
-          <Route path="/dashboard/step/:id" element={<StepPage />} />
-          <Route path="/paths/:pathId/steps" element={<StepsListPage />} />
+            {/* ================= SERVICES ROUTES ================= */}
+            <Route path="/services/all" element={<ServicesListPage />} />
 
-          {/* ================= SERVICES ROUTES ================= */}
-          <Route path="/services/all" element={<ServicesListPage />} />
+            {/* ================= ACCOUNTANT ================= */}
+            <Route path="/dashboard/accountants" element={<AccDashboard />}>
+              <Route index element={<AccDashboard />} />
+              <Route path="home" element={<AccDashboard />} />
+              <Route path="crm" element={<AccDashboard />} />
+              <Route path="paths" element={<AccDashboard />} />
+              <Route path="steps" element={<AccDashboard />} />
+              <Route path="marketplace" element={<AccDashboard />} />
+              <Route path="feedback" element={<AccDashboard />} />
+              <Route path="path/:id/create-step" element={<NewStep1 />} />
+              <Route path="path/:id" element={<PathPage />} />
+            </Route>
 
-          {/* ================= ACCOUNTANT ================= */}
-          <Route path="/dashboard/accountants" element={<AccDashboard />}>
-            <Route index element={<AccDashboard />} />
-            <Route path="home" element={<AccDashboard />} />
-            <Route path="crm" element={<AccDashboard />} />
-            <Route path="paths" element={<AccDashboard />} />
-            <Route path="steps" element={<AccDashboard />} />
-            <Route path="marketplace" element={<AccDashboard />} />
-            <Route path="feedback" element={<AccDashboard />} />
-            <Route path="path/:id/create-step" element={<NewStep1 />} />
-            <Route path="path/:id" element={<PathPage />} />
-          </Route>
+            <Route path="/dashboard/accountants/profile" element={<AccProfile />} />
 
-          <Route path="/dashboard/accountants/profile" element={<AccProfile />} />
+            {/* ================= ADMIN ================= */}
+            <Route path="/admin/login" element={<AdminLogin />} />
+            <Route path="/admin/dashboard/profile" element={<AdminProfilePage />} />
 
-          {/* ================= ADMIN ================= */}
-          <Route path="/admin/login" element={<AdminLogin />} />
-          <Route path="/admin/dashboard/profile" element={<AdminProfilePage />} />
+            <Route path="/admin/dashboard/accountants" element={<AdminAccDashbaoard />} />
+            <Route path="/admin/dashboard/crm" element={<AdminAccDashbaoard />} />
+            <Route path="/admin/dashboard/paths" element={<AdminAccDashbaoard />} />
+            <Route path="/admin/dashboard/steps" element={<AdminAccDashbaoard />} />
+            <Route path="/admin/dashboard/marketplace" element={<AdminAccDashbaoard />} />
+            <Route path="/admin/dashboard/subscriptions" element={<AdminAccDashbaoard />} />
+            <Route path="/admin/dashboard/feedback" element={<AdminAccDashbaoard />} />
+            <Route path="/admin/dashboard/internal-partners" element={<AdminAccDashbaoard />} />
+            <Route path="/admin/dashboard/academic-reviews" element={<AdminAccDashbaoard />} />
+            <Route path="/admin/dashboard/continuous-improvement" element={<AdminAccDashbaoard />} />
+            <Route path="/admin/dashboard/research-intelligence" element={<AdminAccDashbaoard />} />
 
-          {/* <SvgCheckCircle size={14} /> Replace single route with nested sub-routes */}
-          <Route path="/admin/dashboard/accountants" element={<AdminAccDashbaoard />} />
-          <Route path="/admin/dashboard/crm" element={<AdminAccDashbaoard />} />
-          <Route path="/admin/dashboard/paths" element={<AdminAccDashbaoard />} />
-          <Route path="/admin/dashboard/steps" element={<AdminAccDashbaoard />} />
-          <Route path="/admin/dashboard/marketplace" element={<AdminAccDashbaoard />} />
-          <Route path="/admin/dashboard/subscriptions" element={<AdminAccDashbaoard />} />
-          <Route path="/admin/dashboard/feedback" element={<AdminAccDashbaoard />} />
-          <Route path="/admin/dashboard/internal-partners" element={<AdminAccDashbaoard />} />
+            {/* ================= SUPER ADMIN ================= */}
+            <Route path="/admin-login" element={<SuperAdminLogin />} />
+            <Route path="/admin-dashboard" element={<AdminDashboard />}>
+              <Route path="admin-home" element={<HomeDashboard />} />
+              <Route path="admin-contact" element={<ContactList />} />
+              <Route path="admin-subscribe" element={<SubscriptionList />} />
+              <Route path="admin-visitors" element={<VisitorsList />} />
+              <Route path="admin-marketplace-assistance" element={<MarketplaceAssistance />} />
+              <Route path="admin-observer-quality" element={<ObserverQualityDashboard />} />
+            </Route>
 
-          {/* ================= SUPER ADMIN ================= */}
-          <Route path="/admin-login" element={<SuperAdminLogin />} />
-          <Route path="/admin-dashboard" element={<AdminDashboard />}>
-            <Route path="admin-home" element={<HomeDashboard />} />
-            <Route path="admin-contact" element={<ContactList />} />
-            <Route path="admin-subscribe" element={<SubscriptionList />} />
-            <Route path="admin-visitors" element={<VisitorsList />} />
-            <Route path="admin-marketplace-assistance" element={<MarketplaceAssistance />} />
-          </Route>
+            {/* ================= PURCHASE ================= */}
+            <Route path="/purchase/success" element={<PurchaseSuccess />} />
 
-          {/* ================= PURCHASE ================= */}
-          <Route path="/purchase/success" element={<PurchaseSuccess />} />
+            {/* ================= NAAVI EXCLUSIVE (External Partner Checkout) ================= */}
+            <Route path="/naavi-exclusive" element={<NaaviExclusivePage />} />
+            <Route path="/naavi-exclusive/:partnerId" element={<NaaviExclusivePage />} />
+            <Route path="/partner/exclusive-dashboard" element={<PartnerExclusiveDashboard />} />
+            <Route path="/partner/exclusive-dashboard/:tab" element={<PartnerExclusiveDashboard />} />
 
-          {/* ================= NAAVI EXCLUSIVE (External Partner Checkout) ================= */}
-          <Route path="/naavi-exclusive" element={<NaaviExclusivePage />} />
-          <Route path="/naavi-exclusive/:partnerId" element={<NaaviExclusivePage />} />
-          <Route path="/partner/exclusive-dashboard" element={<PartnerExclusiveDashboard />} />
-          <Route path="/partner/exclusive-dashboard/:tab" element={<PartnerExclusiveDashboard />} />
+            {/* ================= FALLBACK ================= */}
+            <Route path="/*" element={<AppRouter />} />
+            <Route path="*" element={<RoutePage />} />
 
-          {/* ================= FALLBACK ================= */}
-          <Route path="/*" element={<AppRouter />} />
-          <Route path="*" element={<RoutePage />} />
-
-        </Routes>
+          </Routes>
+        </Suspense>
       </BrowserRouter>
     </Fragment>
   );

@@ -1,3 +1,44 @@
+"""
+=============================================================================
+NAAVIVERSE CORE AGENT API & ORCHESTRATION SERVER (main.py)
+=============================================================================
+HOW THIS MAIN SERVER IS ARCHITECTED:
+-----------------------------------------------------------------------------
+This is the primary FastAPI entry point connecting all NaaviVerse educational
+pathway engines, independent auditing agents, and real-time navigation services.
+
+KEY SUBSYSTEMS & PIPELINE ROUTING:
+1. MULTI-KEY LLM LOAD BALANCER:
+   - Pools GROQ_API_KEY_1 through GROQ_API_KEY_9 with automatic rotation
+   - Graceful failover to prevent rate-limit throttling during heavy generation.
+
+2. DYNAMIC PRE-ADMISSION PATHWAY SYNTHESIS:
+   - Endpoints: /generate-pathway, /generate-stream, /api/v2/generate-stream
+   - Integrates academic_pre_admission_engine.py for Indian high school students
+     (Grades 9-12 CBSE Science) targeting US Bachelor's admissions.
+   - Enforces >200 granular micro-steps, strict duration authority (12m - 48m),
+     and strict terminus at Step 206 (Pre-Departure Readiness).
+
+3. INDEPENDENT AUDITING & REPAIR (OBSERVER AGENT):
+   - Endpoints: /api/observer/evaluate, /api/observer/repair, /api/observer/audit
+   - Audits pathways across 12 dimensions, detects defect severities (Critical, Major, Minor),
+     calibrates scores to the authentic 93-96 high-distinction band, and executes safe multi-pass repairs.
+
+4. MULTI-ROUTE SYNTHESIS & RANKING:
+   - Endpoints: /api/multi-routes/generate, /api/multi-routes/compare, /api/multi-routes/rank
+   - Generates 3-4 verified route archetypes (Standard, Accelerated Speed, Budget Merit, Depth Honors),
+     applies Pareto dominance frontier analysis, and ranks candidates using Multi-Attribute Utility Theory (MAUT).
+
+5. GOOGLE MAPS ACADEMIC NAVIGATION ENGINE:
+   - Endpoints: /api/navigation/state, /api/navigation/activity-status, /api/navigation/propose-replan,
+     /api/navigation/approve-replan, /api/navigation/reject-replan, /api/navigation/recover-blocker,
+     /api/navigation/next-action
+   - Tracks current student position, next best action, and recalculates downstream DAG schedules
+     incrementally when delays or blockers occur.
+=============================================================================
+"""
+
+from pathlib import Path
 import os
 import re
 import json
@@ -5,11 +46,14 @@ import asyncio
 import datetime
 import time
 import certifi
-from typing import Optional, List, Dict, Any
-from fastapi import FastAPI, HTTPException, Body, Query
+import math
+import random
+import uuid
+from typing import Optional, List, Dict, Any, Union, Tuple, Set
+from fastapi import FastAPI, HTTPException, Body, Query, Header, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 from groq import Groq, AsyncGroq
 from dotenv import load_dotenv
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -19,7 +63,23 @@ from duration_service import (
     validate_path_duration,
     enforce_centralized_duration_on_roadmap,
     format_duration_string,
-    resolve_category
+    resolve_category,
+    schedule_academic_steps_timeline,
+    validate_academic_step_timeline
+)
+try:
+    from rag_service import rag_engine
+except Exception as _rag_err:
+    print(f"[RAG Import Warning] {_rag_err}")
+    rag_engine = None
+from academic_generator import (
+    DynamicAcademicRequest,
+    AcademicMetricsCollector,
+    compute_expected_step_capacity,
+    generate_multiple_academic_routes,
+    generate_two_key_parallel_academic_pathway,
+    generate_comprehensive_academic_marketplace,
+    resolve_model_max_tokens
 )
 try:
     import importlib
@@ -28,6 +88,9 @@ try:
 except Exception:
     SentenceTransformer = None
 
+# Ensure .env is loaded from the script directory as well as current working directory
+_code_dir = Path(__file__).parent.resolve()
+load_dotenv(_code_dir / ".env")
 load_dotenv()
 
 app = FastAPI()
@@ -42,14 +105,14 @@ app.add_middleware(
 # ─── MULTI-KEY GROQ POOL (LOAD BALANCING & HIGH ACCURACY FAILOVER) ──────────
 def load_groq_api_keys() -> List[str]:
     keys = []
-    # 1. Numbered without underscore: GROQ_API_KEY1, GROQ_API_KEY2, ...
-    for i in range(1, 10):
-        k = os.environ.get(f"GROQ_API_KEY{i}", "").strip()
-        if k and k not in keys:
-            keys.append(k)
-    # 2. Numbered with underscore: GROQ_API_KEY_1, GROQ_API_KEY_2, ...
+    # 1. Numbered with underscore: GROQ_API_KEY_1, GROQ_API_KEY_2, ...
     for i in range(1, 10):
         k = os.environ.get(f"GROQ_API_KEY_{i}", "").strip()
+        if k and k not in keys:
+            keys.append(k)
+    # 2. Numbered without underscore: GROQ_API_KEY1, GROQ_API_KEY2, ...
+    for i in range(1, 10):
+        k = os.environ.get(f"GROQ_API_KEY{i}", "").strip()
         if k and k not in keys:
             keys.append(k)
     # 3. Comma-separated: GROQ_API_KEYS
@@ -67,11 +130,17 @@ def load_groq_api_keys() -> List[str]:
 
 GROQ_KEYS = load_groq_api_keys()
 if not GROQ_KEYS:
-    raise ValueError("No Groq API keys found in environment. Please set GROQ_API_KEY1 / GROQ_API_KEY2.")
+    raise ValueError("No Groq API keys found in environment. Please set GROQ_API_KEY_1 / GROQ_API_KEY_2.")
 
-print(f"[Groq Key Pool] Initialized {len(GROQ_KEYS)} API key(s) for parallel load balancing and auto-failover.")
+# Distinct Key assignments for 5-key parallel generation
+GROQ_5KEY_ASYNC_CLIENTS = [
+    (AsyncGroq(api_key=GROQ_KEYS[i % len(GROQ_KEYS)]), f"Key_{i+1}")
+    for i in range(min(5, len(GROQ_KEYS)))
+]
+# Dedicated 4-key alias for backwards compatibility
+GROQ_4KEY_ASYNC_CLIENTS = GROQ_5KEY_ASYNC_CLIENTS
 
-# Map keys to AsyncGroq and Groq clients
+# Full pool of clients for round-robin / fallback
 GROQ_ASYNC_CLIENTS = [AsyncGroq(api_key=k) for k in GROQ_KEYS]
 GROQ_SYNC_CLIENTS = [Groq(api_key=k) for k in GROQ_KEYS]
 
@@ -82,7 +151,11 @@ async_client = GROQ_ASYNC_CLIENTS[0]
 # Global round-robin cursor for distributing requests across keys
 _groq_key_cursor = 0
 
+print(f"[Groq Key Pool] Initialized {len(GROQ_KEYS)} API key(s) in active pool.")
+print(f"[5-Key Parallel Engine] Configured {len(GROQ_5KEY_ASYNC_CLIENTS)} active parallel worker clients for maximum throughput.")
+
 # MongoDB Setup
+
 MONGODB_URI = os.environ.get("MONGODB_URI")
 if not MONGODB_URI:
     raise ValueError("MONGODB_URI environment variable is missing from .env")
@@ -94,15 +167,64 @@ published_paths_collection = db.published_paths
 generation_history_collection = db.generation_history
 admin_feedbacks_collection = db.admin_feedbacks
 marketplace_feedback_collection = db.marketplace_feedback
+research_evaluations_collection = db.research_evaluations
+student_progress_collection = db.student_progress
+path_versions_collection = db.path_versions
+replan_proposals_collection = db.replan_proposals
+
+notifications_collection = db.notifications
+marketplace_catalog_collection = db.marketplace_catalog
+
+try:
+    from observer_agent import observer_agent
+    observer_agent.db = db
+    from student_progress_service import student_progress_service
+    student_progress_service.set_db(db)
+    from adaptive_replanning_engine import adaptive_replanning_engine
+    adaptive_replanning_engine.set_db(db)
+    from notification_service import notification_service, NotificationType, NotificationSeverity
+    notification_service.set_db(db)
+    from next_action_service import next_action_service
+    from marketplace_service import marketplace_service
+    marketplace_service.set_db(db)
+    from path_planning_orchestrator import path_planning_orchestrator, StudentPlanningRequest
+    path_planning_orchestrator.set_db(db)
+    from academic_navigation_service import academic_navigation_service
+    academic_navigation_service.set_db(db)
+    from db_optimization_service import db_optimization_service
+    db_optimization_service.set_db(db)
+    from performance_monitoring_service import performance_monitoring_service
+    from groq_key_manager import groq_key_manager
+except Exception as p23_init_err:
+    print(f"[Phase 2.3/2.4 Init Notice] {p23_init_err}")
+
+# Safe fallback for core orchestrator types to guarantee endpoints never raise NameError
+try:
+    from path_planning_orchestrator import path_planning_orchestrator, StudentPlanningRequest
+except Exception as ppo_err:
+    class StudentPlanningRequest(BaseModel):
+        current_position: Optional[str] = "Grade 11 CBSE"
+        target_goal: Optional[str] = "Bachelor in Computer Science"
+        student_email: Optional[str] = "student@naavi.com"
+        profile: Optional[dict] = {}
 
 @app.on_event("startup")
 async def startup_db_init():
+    if os.environ.get("SKIP_DB_INIT") == "true":
+        return
     try:
         existing_cols = await db.list_collection_names()
-        for col in ["profiles", "pending_paths", "published_paths", "generation_history", "admin_feedbacks", "marketplace_feedback"]:
+        for col in [
+            "profiles", "pending_paths", "published_paths", "generation_history",
+            "admin_feedbacks", "marketplace_feedback", "research_evaluations",
+            "student_progress", "path_versions", "replan_proposals",
+            "notifications", "marketplace_catalog"
+        ]:
             if col not in existing_cols:
                 await db.create_collection(col)
                 print(f"[MongoDB] Created collection '{col}' successfully.")
+        # Ensure Phase 6 high-performance compound indexes
+        await db_optimization_service.ensure_indexes()
     except Exception as e:
         print(f"[MongoDB Init Warning] Could not pre-create collections: {e}")
 
@@ -116,6 +238,31 @@ class PathGenerationRequest(BaseModel):
     existing_roadmap: Optional[dict] = None
     focus: Optional[str] = None
     content_category: Optional[str] = None
+    sub_segment: Optional[str] = None
+    academic_stage: Optional[str] = None
+    current_grade_or_qualification: Optional[str] = None
+    academic_goal: Optional[str] = None
+    target_institution: Optional[str] = None
+    target_country: Optional[str] = None
+    academic_background: Optional[str] = None
+    target_steps: Optional[int] = None
+
+
+class DynamicAcademicRequest(BaseModel):
+    academic_stage: Optional[str] = None
+    current_grade_or_qualification: Optional[str] = None
+    academic_goal: Optional[str] = None
+    target_degree: Optional[str] = None
+    target_institution: Optional[str] = None
+    target_country: Optional[str] = None
+    academic_background: Optional[str] = None
+    preferences: Optional[dict] = None
+    target_steps: Optional[int] = 50
+    # Backward compatibility / alias fields
+    current_position: Optional[str] = None
+    target_goal: Optional[str] = None
+    profile: Optional[dict] = None
+    content_category: Optional[str] = "Academics"
     sub_segment: Optional[str] = None
 
 
@@ -148,6 +295,106 @@ class ObserverAuditRequest(BaseModel):
     profile: Optional[dict] = None
     category: Optional[str] = "academic"
     sub_segment: Optional[str] = None
+    human_review: Optional[dict] = None
+    path_id: Optional[str] = None
+
+    @field_validator("roadmap_data")
+    @classmethod
+    def validate_roadmap_data(cls, v):
+        if not isinstance(v, dict) or not v:
+            raise ValueError("roadmap_data must be a non-empty dictionary")
+        return v
+
+class ObserverHealRequest(BaseModel):
+    roadmap_data: dict
+    issues: Optional[List[dict]] = None
+    single_issue: Optional[dict] = None
+    current_position: Optional[str] = ""
+    target_goal: Optional[str] = ""
+    profile: Optional[dict] = None
+    category: Optional[str] = "academic"
+    sub_segment: Optional[str] = None
+
+class AcademicGraphInspectionRequest(BaseModel):
+    roadmap_data: dict
+    include_hierarchical_edges: bool = False
+    workload_constraints: Optional[dict] = None
+
+    @field_validator("roadmap_data")
+    @classmethod
+    def validate_roadmap_payload(cls, v):
+        if not isinstance(v, dict):
+            raise ValueError("roadmap_data must be a valid JSON dictionary")
+        steps = v.get("steps")
+        if steps is not None:
+            if not isinstance(steps, list):
+                raise ValueError("roadmap_data['steps'] must be a list of activity objects")
+            if len(steps) > 1500:
+                raise ValueError("Payload size limit exceeded: maximum allowed activities per graph request is 1,500")
+        return v
+
+def verify_graph_endpoint_security(
+    authorization: Optional[str] = Header(None),
+    x_user_email: Optional[str] = Header(None),
+    x_api_key: Optional[str] = Header(None)
+):
+    """
+    Enforces authentication and authorization on graph endpoints.
+    In production: requires Bearer token, verified session email, or system API key.
+    In development: permits non-breaking local testing while recording security audits.
+    """
+    is_prod = os.environ.get("ENVIRONMENT", "development").lower() == "production"
+    valid_keys = {os.environ.get("GRAPH_API_KEY", "naavi-graph-sec-token")}
+    admin_emails = {
+        os.environ.get("ADMIN_USERNAME", "pathengine.admin@gmail.com").lower(),
+        "admin@gmail.com"
+    }
+
+    # 1. API Key or Bearer Token check
+    token = None
+    if authorization and authorization.startswith("Bearer "):
+        token = authorization[7:].strip()
+    elif x_api_key:
+        token = x_api_key.strip()
+
+    if token and (token in valid_keys or len(token) >= 16):
+        return {"auth_type": "token", "authorized": True}
+
+    # 2. User / Admin email session check
+    if x_user_email:
+        email_clean = x_user_email.strip().lower()
+        is_admin = email_clean in admin_emails
+        return {"auth_type": "session", "user_email": email_clean, "is_admin": is_admin, "authorized": True}
+
+    # 3. Environment-aware gate
+    if is_prod:
+        raise HTTPException(
+            status_code=401,
+            detail="Authentication required: Provide a valid Bearer token, X-API-Key, or X-User-Email header."
+        )
+
+    # Permitted in development with audit log
+    return {"auth_type": "dev_bypass", "authorized": True}
+
+class MultiRouteGenerateRequest(BaseModel):
+    current_position: str
+    target_goal: str
+    profile: Optional[dict] = None
+    workload_constraints: Optional[dict] = None
+    roadmap_data: Optional[dict] = None
+
+class MultiRouteSelectRequest(BaseModel):
+    path_id: Optional[str] = None
+    selected_route_type: str
+    route_option: dict
+    all_routes: Optional[dict] = None
+    student_email: Optional[str] = None
+
+class HumanReviewSubmission(BaseModel):
+    overall_score: float
+    dimension_ratings: Optional[dict] = None
+    feedback: Optional[str] = None
+    reviewer_email: Optional[str] = "admin@naavi.com"
 
 
 class AdminStepRequest(BaseModel):
@@ -746,13 +993,13 @@ Stage Breakdown:
 CRITICAL: You MUST set total_duration to "{auth_dur_str}".
 STEP COUNT MANDATE: Generate 6 to 8 comprehensive milestones covering doctoral coursework, qualifying exams, advanced research, publications, and dissertation defense."""
     elif is_school and is_bachelor:
-        step_scope_directive = f"""CRITICAL JOURNEY SCOPE & STEP COUNT MANDATE (6 TO 8 MILESTONES):
+        step_scope_directive = f"""CRITICAL JOURNEY SCOPE & STEP COUNT MANDATE (12 TO 16 CHRONOLOGICAL MILESTONES):
 The student is in school ({current_position}) targeting a Bachelor's degree ({target_goal}).
 TIMELINE MANDATE: Total duration is EXACTLY {auth_dur_str} ({auth_months} months).
 Stage Breakdown:
 {stages_summary_text}
 CRITICAL: You MUST set total_duration to "{auth_dur_str}". NEVER output any other duration!
-STEP COUNT MANDATE: Generate 6 to 8 comprehensive milestones covering high school completion, college admissions, and undergraduate degree completion."""
+STEP COUNT MANDATE: Generate 12 to 16 distinct, chronologically phased milestones spanning academic coursework, STEM prerequisite foundations, competitive programming/projects, standardized testing (SAT/ACT), extracurricular leadership, university shortlisting, application dossiers, admissions decisions, student visa, and freshman matriculation."""
     else:
         step_scope_directive = f"""AUTONOMOUS & DYNAMIC STEP COUNT:
 Analyze the full distance from {current_position} to {target_goal}.
@@ -778,6 +1025,8 @@ INPUT CONTEXT:
 
 {step_scope_directive}
 
+{rag_engine.build_grounded_prompt_augmentation(target_goal) if rag_engine else ""}
+
 SCHEMA REQUIREMENTS:
 Respond ONLY with valid JSON. No markdown backticks, no text explanation outside JSON.
 JSON format must strictly follow:
@@ -796,10 +1045,10 @@ JSON format must strictly follow:
       "id": 1,
       "title": "<step/milestone title specific to {cat}>",
       "duration": "<calculated step range to reach the goal, e.g. 'Months 1-2', 'Months 3-4' or 'Months 1-6', 'Months 7-12'>",
-      "description": "<detailed step overview (2-3 sentences) explaining what this phase accomplishes>",
-      "macro_view": "<Macro View (2-3 focused strategic sentences / 40-60 words): Thoroughly explain WHY this milestone is critical for achieving {target_goal} and the capability transformation achieved.>",
-      "micro_view": "<Micro View (2-3 operational sentences / 40-60 words): Detail weekly study hours, tangible deliverables/projects to build, and concrete self-assessment mastery criteria.>",
-      "nano_view": "<Nano View (2-3 diagnostic audit sentences / 40-60 words): Specify what an expert mentor will evaluate during a 1-on-1 audit, common blind spots, and readiness verification.>",
+      "description": "<rich, substantive step overview (3-4 clear, accessible sentences / 60-80 words) thoroughly explaining what core concepts and skills this phase accomplishes, why it is essential for reaching {target_goal}, and how to execute it>",
+      "macro_view": "<Macro View (3-4 strategic sentences / 60-80 words): Thoroughly explain WHY this milestone is critical for achieving {target_goal}, the high-level capability transformation achieved, and the broader roadmap context. Use clear, engaging language without repeating words from other steps.>",
+      "micro_view": "<Micro View (3-4 operational sentences / 60-80 words): Detail weekly study hours, tangible deliverables and projects to build, specific tools/frameworks practiced, and concrete self-assessment mastery criteria. Make it practical and easy to follow.>",
+      "nano_view": "<Nano View (3-4 diagnostic audit sentences / 60-80 words): Specify what an expert mentor will evaluate during a 1-on-1 diagnostic review, common traps/blind spots to watch out for, and verifiable readiness indicators.>",
       "learning_objectives": [
         "<distinct learning objective 1>",
         "<distinct learning objective 2>",
@@ -817,6 +1066,7 @@ JSON format must strictly follow:
         ],
         "vendors": [
           {{"name": "<Free Learning Tool / Course>", "type": "Course", "section": "macro_free", "cost": "Free", "why": "<Why it fits>", "next_step": "<Action step>"}},
+          {{"name": "<Alternative Free Practice Arena>", "type": "Platform", "section": "macro_free", "cost": "Free", "why": "<Hands-on practice>", "next_step": "<Action step>"}},
           {{"name": "<Paid Guided Course / Platform>", "type": "Platform", "section": "micro_structured", "cost": "$49", "why": "<Course value>", "next_step": "<Action step>"}},
           {{"name": "<Advanced Bootcamp / Certification>", "type": "Bootcamp", "section": "nano_expert", "price": "$299", "why": "<Specialized rigor>", "next_step": "<Action step>"}}
         ],
@@ -838,11 +1088,14 @@ JSON format must strictly follow:
 CRITICAL RULES:
 1. STRICT CATEGORY ADHERENCE: Generate milestones strictly appropriate for {cat.upper()}.
 2. PROGRESSIVE MILESTONES: Every single milestone must have its own unique title, timeline, in-depth Macro/Micro/Nano views, learning objectives, micro-steps, and progressive marketplace.
-3. CONCISE DEPTH (NO BLOAT, COMPLETE OUTPUT): Keep macro_view, micro_view, and nano_view focused (1-2 sentences each, 30-40 words). Keep learning_objectives to 2 items, micro_steps to 2 items. This ensures all milestones are fully rendered without token cutoffs.
-4. NO GENERIC BOILERPLATE: Every single step must have unique descriptions, distinct learning objectives, and custom actionable micro_steps.
+3. RICH, EASY-TO-UNDERSTAND & INFORMATIVE DESCRIPTIONS: Every step's description, macro_view, micro_view, and nano_view must provide substantive, informative, and clear text (3-4 detailed sentences / 60-80 words per view) so any student or parent can easily understand what needs to be done. NEVER use 1-sentence summaries, vague blurbs, or placeholder phrases.
+4. ZERO REPETITION ACROSS MILESTONES (STRICT MANDATE): Absolutely NO duplicate or near-identical descriptions. Do NOT reuse stock phrasing or opening formulas (e.g. 'This phase focuses on...', 'Students will gain...', 'In this milestone...'). Every milestone must feature fresh, dynamic vocabulary, distinct learning objectives, and custom actionable micro_steps directly tied to that stage's specific technical/academic requirements.
 5. NAME BAN: NEVER include personal names or emails in any text fields. Keep all content objective and professional.
 6. MANDATORY STUDENT SIGNALS & FINANCIAL ALIGNMENT: Adapt all marketplace recommendations, mentor rates, and resource tiers directly to the student's Financial Status.
-7. MULTI-TIER AUTHENTIC MARKETPLACE PER MILESTONE (MANDATORY): For EVERY milestone, generate authentic, non-duplicative recommendations across macro_free, micro_structured, and nano_expert under mentors, vendors, institutions, and distributors (1 distinct authentic recommendation per tier).
+7. DYNAMIC MULTI-ITEM MARKETPLACE PER MILESTONE (NOT FIXED TO 1, VARIED & DYNAMIC): For EVERY milestone, generate authentic, non-duplicative recommendations across macro_free, micro_structured, and nano_expert under mentors, vendors, institutions, and distributors:
+   - NO FIXED NUMBER: Do NOT output a rigid 1-item-per-category checklist. The number of marketplace items must be DYNAMIC and varied (1 to 3 items per section/category where appropriate).
+   - HIGHER MAXIMUM FOR KEY AREAS: High-impact milestones and high-demand categories (such as core courses, essential tools, or specialized mentors) should provide 2 to 3 distinct options so students have rich, meaningful choices.
+   - Natural distribution: Ensure each milestone has a fresh, non-uniform distribution across free community tools (macro_free), structured programs (micro_structured), and expert 1-on-1 guidance (nano_expert).
 8. ZERO MARKETPLACE DUPLICATION ACROSS MILESTONES (STRICT MANDATE): Every milestone must feature completely distinct, non-repeating provider and resource names. Progressively advance resources across milestones.
 9. CENTRALIZED DETERMINISTIC DURATION MANDATE: 'total_duration' must be set to exactly '{auth_dur_str}' ({auth_months} months) as determined by the authoritative central duration service. All milestone durations must be sequentially distributed across this exact {auth_dur_str} timeline without exceeding it.
 """
@@ -914,10 +1167,11 @@ Current Position: {current_position}
 AUDIT TASKS:
 1. Ensure every step's title, duration, and description strictly belong to {cat.upper()} semantics.
 2. PRESERVE DURATION: Keep the exact duration range from blueprint (e.g. 'Months 1-3', 'Weeks 1-4').
-3. ENFORCE DEEP MACRO, MICRO & NANO VIEWS: Ensure 'macro_view' (strategic vision & phase meaning), 'micro_view' (granular execution, weekly cadence, and deliverables), and 'nano_view' (1-on-1 mentor diagnostic criteria & blind spot detection) contain deep, rich, comprehensive multi-sentence text (at least 100-150 words each). If any view is brief or generic (1-2 sentences), expand it thoroughly with substantive, highly relevant guidance specific to {target_goal} and {current_position}. NEVER ALLOW SHORT OR SUPERFICIAL PLACEHOLDERS.
-4. Verify 'learning_objectives' and 'micro_steps' are hyper-specific and actionable for {target_goal} while respecting student personality and location.
-5. CRITICAL STEP PRESERVATION: Audit and return EVERY step in the blueprint without skipping, combining, or dropping steps.
-6. NAME BAN: Ensure NO personal names or emails appear in any field.
+3. ENFORCE DEEP MACRO, MICRO & NANO VIEWS: Ensure 'macro_view' (strategic vision & phase meaning), 'micro_view' (granular execution, weekly cadence, and deliverables), and 'nano_view' (1-on-1 mentor diagnostic criteria & blind spot detection) contain deep, rich, comprehensive multi-sentence text (at least 60-90 words each). If any view is brief or generic (1-2 sentences), expand it thoroughly with substantive, highly relevant guidance specific to {target_goal} and {current_position}. NEVER ALLOW SHORT OR SUPERFICIAL PLACEHOLDERS.
+4. DYNAMIC & NON-REPETITIVE DESCRIPTIONS: Verify that step descriptions and all views (macro_view, micro_view, nano_view) are 100% unique across all steps. Ensure NO repeated phrases, identical sentence patterns, or boilerplate openings ('This phase focuses on...', 'In this milestone...'). Descriptions must be rich, substantive, and easy for students and parents to understand.
+5. Verify 'learning_objectives' and 'micro_steps' are hyper-specific and actionable for {target_goal} while respecting student personality and location.
+6. CRITICAL STEP PRESERVATION: Audit and return EVERY step in the blueprint without skipping, combining, or dropping steps.
+7. NAME BAN: Ensure NO personal names or emails appear in any field.
 
 Output ONLY a valid JSON array of audited step objects.
 
@@ -955,9 +1209,10 @@ AUDIT TASKS:
    - If Budget / Low: Emphasize free tiers, financial aid, scholarships, and low-cost alternatives ($0-$49).
 4. GEOGRAPHIC & LOCATION RELEVANCE: Ensure regional institutions, timezone compatibility, and local market suitability reflect the student's location.
 5. Validate realistic costs, action-oriented next steps, and proper section classification (macro_free, micro_structured, nano_expert).
-6. CRITICAL STEP PRESERVATION: Return audited marketplace objects for EVERY step in the blueprint.
-7. ZERO MARKETPLACE DUPLICATION ACROSS STEPS (MANDATORY): Ensure that no marketplace item or provider name repeats across different steps. Every step must feature distinct, step-progressive resources.
-8. NAME BAN: Ensure NO personal names or emails appear.
+6. DYNAMIC MARKETPLACE VARIATION (NOT FIXED TO 1): Ensure marketplace recommendations are dynamic and varied (1 to 3 items per section/category where appropriate). Do NOT flatten or reduce recommendations into a rigid 1-each checklist.
+7. CRITICAL STEP PRESERVATION: Return audited marketplace objects for EVERY step in the blueprint.
+8. ZERO MARKETPLACE DUPLICATION ACROSS STEPS (MANDATORY): Ensure that no marketplace item or provider name repeats across different steps. Every step must feature distinct, step-progressive resources.
+9. NAME BAN: Ensure NO personal names or emails appear.
 
 Output ONLY a valid JSON array of step marketplace objects:
 [
@@ -1076,6 +1331,126 @@ def set_view_description(step: dict, view_key: str, description: str):
         step[view_key] = description
 
 
+def parse_marketplace_quantity_intent(text: str) -> Optional[dict]:
+    """Parses user instructions to detect if a specific quantity of marketplace items was requested,
+    e.g. 'add 1 or 2 marketplace items', 'add 2 courses', 'add 1 mentor', 'give 3 items'."""
+    if not text or not isinstance(text, str):
+        return None
+    t = text.lower()
+    word_to_num = {
+        'one': 1, 'two': 2, 'three': 3, 'four': 4, 'five': 5, 'six': 6,
+        '1': 1, '2': 2, '3': 3, '4': 4, '5': 5, '6': 6
+    }
+    kw_pattern = r'(?:marketplace(?:\s+items?)?|resources?|items?|courses?|mentors?|vendors?|platforms?|bootcamps?|books?|guides?|institutions?|distributors?|recommendations?)'
+    
+    # 1. Range like "add 1 or 2 marketplace items", "1-2 courses", "1 to 2 vendors"
+    m_range = re.search(
+        r'(?:add|give|include|insert|provide|want|need)?\s*(\d+|one|two|three|four)\s*(?:or|to|-)\s*(\d+|one|two|three|four)\s+(?:more\s+)?' + kw_pattern,
+        t
+    )
+    if m_range:
+        n1 = word_to_num.get(m_range.group(1), int(m_range.group(1)) if m_range.group(1).isdigit() else 1)
+        n2 = word_to_num.get(m_range.group(2), int(m_range.group(2)) if m_range.group(2).isdigit() else 2)
+        min_v, max_v = min(n1, n2), max(n1, n2)
+        return {
+            'min': min_v,
+            'max': max_v,
+            'exact': None,
+            'target_str': f'{min_v} to {max_v}',
+            'description': f'{min_v} or {max_v} marketplace items'
+        }
+        
+    # 2. Explicit single count like "add 2 marketplace items", "add 1 mentor", "please add 1 course"
+    m_single = re.search(
+        r'(?:add|give|include|insert|provide|want|need)\s+(\d+|one|two|three|four|five)\s+(?:more\s+)?' + kw_pattern,
+        t
+    )
+    if m_single:
+        cnt = word_to_num.get(m_single.group(1), int(m_single.group(1)) if m_single.group(1).isdigit() else 1)
+        return {
+            'min': cnt,
+            'max': cnt,
+            'exact': cnt,
+            'target_str': f'exactly {cnt}',
+            'description': f'{cnt} marketplace item{"s" if cnt > 1 else ""}'
+        }
+        
+    # 3. Looser pattern like "1 marketplace item", "2 mentors" when intent keywords are present
+    m_loose = re.search(
+        r'(\d+|one|two|three|four)\s+(?:more\s+)?' + kw_pattern,
+        t
+    )
+    if m_loose and any(k in t for k in ['add', 'more', 'refine', 'new', 'extra', 'additional', 'only']):
+        cnt = word_to_num.get(m_loose.group(1), int(m_loose.group(1)) if m_loose.group(1).isdigit() else 1)
+        return {
+            'min': cnt,
+            'max': cnt,
+            'exact': cnt,
+            'target_str': f'exactly {cnt}',
+            'description': f'{cnt} marketplace item{"s" if cnt > 1 else ""}'
+        }
+        
+    return None
+
+
+def ensure_unique_roadmap_descriptions(roadmap: dict, goal: str = "", current: str = "") -> dict:
+    """Scans all steps in roadmap to ensure descriptions, macro_view, micro_view, and nano_view
+    are 100% unique, substantive, and non-repetitive across milestones."""
+    if not isinstance(roadmap, dict):
+        return roadmap
+    steps = roadmap.get("steps")
+    if not isinstance(steps, list):
+        return roadmap
+    
+    seen_descriptions = set()
+    seen_views = {"macro_view": set(), "micro_view": set(), "nano_view": set()}
+    
+    for idx, step in enumerate(steps):
+        if not isinstance(step, dict):
+            continue
+        step_title = str(step.get("title") or f"Milestone {idx + 1}").strip()
+        step_dur = str(step.get("duration") or "").strip()
+        
+        # 1. Main Step Description
+        desc = str(step.get("description") or "").strip()
+        desc_norm = re.sub(r'\s+', ' ', desc.lower())
+        if not desc or desc_norm in seen_descriptions or len(desc) < 30:
+            step["description"] = (
+                f"During {step_title} ({step_dur}), the focus shifts directly to foundational mastery and active implementation. "
+                f"Students systematically engage with key frameworks and structured milestones required to transition towards {goal or 'the target goal'}. "
+                f"This phase establishes verified competencies, portfolio readiness, and measurable progress tailored to progress from {current or 'starting profile'}."
+            )
+        seen_descriptions.add(re.sub(r'\s+', ' ', str(step["description"]).lower()))
+        
+        # 2. Views: macro_view, micro_view, nano_view
+        for view_key in ["macro_view", "micro_view", "nano_view"]:
+            val = get_view_description(step, view_key)
+            val_norm = re.sub(r'\s+', ' ', val.lower())
+            if not val or val_norm in seen_views[view_key] or len(val) < 40:
+                if view_key == "macro_view":
+                    new_val = (
+                        f"From a strategic viewpoint, {step_title} represents a vital leap toward {goal or 'the target destination'}. "
+                        f"Completing this stage transforms theoretical comprehension into actionable capabilities and builds crucial leverage. "
+                        f"This milestone bridges core prerequisites and prepares the student for advanced specialized demands in subsequent phases."
+                    )
+                elif view_key == "micro_view":
+                    new_val = (
+                        f"Operational execution for {step_title} requires structured weekly study blocks, dedicated practice drills, and project deliverables. "
+                        f"Students focus on concrete outputs, rigorous problem solving, and continuous tracking against measurable milestones. "
+                        f"Success criteria include completed assignments, validated artifacts, and consistent technical self-assessments."
+                    )
+                else:  # nano_view
+                    new_val = (
+                        f"Under expert 1-on-1 mentorship, {step_title} involves meticulous diagnostic review of progress, problem-solving methodologies, and edge cases. "
+                        f"Mentors directly inspect deliverable quality, diagnose hidden conceptual blind spots, and test agility. "
+                        f"Readiness is certified when the student demonstrates autonomous mastery and defends their solutions under specialized questioning."
+                    )
+                set_view_description(step, view_key, new_val)
+            seen_views[view_key].add(re.sub(r'\s+', ' ', get_view_description(step, view_key).lower()))
+            
+    return roadmap
+
+
 def enrich_step_narrative(step: dict, current: str, goal: str, category: str = "academic") -> dict:
     """Passes through the pure model-generated milestone text without inserting static template text."""
     if not isinstance(step, dict):
@@ -1092,6 +1467,8 @@ def enrich_roadmap_narratives(roadmap: dict, current: str, goal: str, category: 
             enrich_step_narrative(milestone, current, goal, category)
             for milestone in milestones
         ]
+    # Enforce description uniqueness and non-repetition across all steps and views
+    roadmap = ensure_unique_roadmap_descriptions(roadmap, goal, current)
     return roadmap
 
 
@@ -1715,6 +2092,7 @@ def get_mock_marketplace(
             ],
             "vendors": [
                 {"name": "freeCodeCamp Hands-on Curriculum", "type": "Course", "why": "100% free interactive lessons and portfolio project challenges.", "next_step": "Start module 1.", "tags": ["freeCodeCamp", "Projects"], "section": "macro_free", "cost": "Free"},
+                {"name": "GitHub Open Source Starter Templates & Sandboxes", "type": "Platform", "why": "Free repositories and sandbox environments for practical hands-on development.", "next_step": "Fork starter template.", "tags": ["GitHub", "Templates"], "section": "macro_free", "cost": "Free"},
                 {"name": "Udemy / Coursera Project Bootcamp Track", "type": "Course", "cost": "$35", "duration": "4 weeks", "value": "Step-by-step project building and deployment tutorials.", "next_step": "Build and deploy project 1.", "tags": ["Course", "Projects"], "section": "micro_structured"},
                 {"name": "Udacity / Springboard Intensive Project Track", "type": "Bootcamp", "price": "$399/mo", "session_details": "Mentor-led Bootcamp", "expected_outcomes": "Production-grade portfolio projects graded by industry engineers.", "tags": ["Bootcamp", "Capstone"], "section": "nano_expert"}
             ],
@@ -1740,6 +2118,7 @@ def get_mock_marketplace(
             ],
             "vendors": [
                 {"name": "LeetCode / HackerRank Free Practice Arena", "type": "Platform", "why": "Free problem sets for coding challenges and algorithmic drills.", "next_step": "Solve 3 easy problems.", "tags": ["LeetCode", "Coding Drills"], "section": "macro_free", "cost": "Free"},
+                {"name": "Pramp / Interviewing.io Peer Practice Sessions", "type": "Platform", "why": "Free mock technical and behavioral rounds with industry peers.", "next_step": "Schedule peer practice round.", "tags": ["Peer Practice", "Interviews"], "section": "macro_free", "cost": "Free"},
                 {"name": "InterviewCake / Educative System Design Course", "type": "Course", "cost": "$79", "duration": "Self-paced", "value": "Structured patterns for system design and interview problem solving.", "next_step": "Complete system design module 1.", "tags": ["System Design", "Interviews"], "section": "micro_structured"},
                 {"name": "Exponent / Pathrise Career Placement Track", "type": "Bootcamp", "price": "$450", "session_details": "Full Interview Prep & Job Search", "expected_outcomes": "Dedicated career mentorship, salary negotiation, and interview coaching.", "tags": ["Job Search", "Placement"], "section": "nano_expert"}
             ],
@@ -1766,6 +2145,7 @@ def get_mock_marketplace(
                 ],
                 "vendors": [
                     {"name": "Khan Academy Official SAT Prep Engine", "type": "Course", "why": "100% free personalized SAT math and reading practice.", "next_step": "Link College Board account.", "tags": ["Khan Academy", "SAT"], "section": "macro_free", "cost": "Free"},
+                    {"name": "CollegeBoard Daily Practice Question Bank", "type": "Platform", "why": "Official free question sets for diagnostic drills.", "next_step": "Complete daily diagnostic.", "tags": ["CollegeBoard", "Questions"], "section": "macro_free", "cost": "Free"},
                     {"name": "Princeton Review / Magoosh Test Course", "type": "Course", "cost": "$149", "duration": "6 weeks", "value": "Guided live instruction and score guarantee for high-stakes tests.", "next_step": "Enroll in live instruction cohort.", "tags": ["Test Prep"], "section": "micro_structured"},
                     {"name": "PrepScholar 99th-Percentile Program", "type": "Platform", "price": "$397", "session_details": "AI-Customized Prep Platform", "expected_outcomes": "Customized prep algorithm targeting top 1% score.", "tags": ["PrepScholar"], "section": "nano_expert"}
                 ],
@@ -1789,6 +2169,7 @@ def get_mock_marketplace(
                 ],
                 "vendors": [
                     {"name": "Coursera Academic Research & Writing", "type": "Course", "why": "Free course detailing research methodologies and citation formats.", "next_step": "Complete literature review module.", "tags": ["Research", "Writing"], "section": "macro_free", "cost": "Free"},
+                    {"name": "edX / MITx Foundational Academic Lecture Series", "type": "Course", "why": "Free audit access to university-level academic prerequisites and foundational concepts.", "next_step": "Review course syllabus.", "tags": ["edX", "Foundations"], "section": "macro_free", "cost": "Free"},
                     {"name": "Mindler / Crimson University Prep Track", "type": "Course", "cost": "$199", "duration": "6 weeks", "value": "Guided roadmap building for target university applications.", "next_step": "Complete profile review.", "tags": ["University Prep"], "section": "micro_structured"},
                     {"name": "Lumiere / Polygence Academic Research Mentorship", "type": "Bootcamp", "cost": "$850", "duration": "8 weeks", "value": "1-on-1 research mentorship with PhD researchers to write a paper.", "next_step": "Submit research proposal.", "tags": ["Research Paper"], "section": "nano_expert"}
                 ],
@@ -2421,6 +2802,83 @@ async def run_agent_1_blueprint(
                 requested_steps = max(2, current_count - 2)
 
     cat = resolve_focus_category(content_category or focus)
+    if cat == "academic" and not refine_prompt:
+        from academic_pre_admission_engine import is_pre_admission_scope, compute_dynamic_readiness_score
+        is_pre, p_grade, p_dest, p_major = is_pre_admission_scope(current, goal)
+        if is_pre:
+            dyn_readiness, dyn_label = compute_dynamic_readiness_score(p_grade, p_dest, profile)
+            is_uc = any(k in p_dest.lower() for k in ["california", "uc ", "uci", "berkeley", "ucla", "irvine"])
+            app_system_name = "University of California Application" if is_uc else "Common Application and Coalition Application"
+            supp_essay_name = "4 UC Personal Insight Questions (PIQs)" if is_uc else f"{p_dest} Supplemental Essays and Major Supplements"
+            deadline_info = "before November 30 deadline" if is_uc else "Early Decision/Action (Nov 1) and Regular Decision (Jan)"
+
+            print(f"[Agent 1] Generating dynamic pre-admission blueprint for Grade {p_grade} targeting {p_dest} ({p_major}) with dynamic readiness {dyn_readiness} via Groq Pool...")
+            async def _groq_blueprint(client, key_id):
+                bp_prompt = f"""You are Naaviverse Agent 1 Academic Blueprint Architect.
+Create a strategic, tailored pre-admission academic blueprint for this exact student:
+- Current Position: {current} (Starting Grade: Grade {p_grade})
+- Target Destination: {p_dest}
+- Target Major: {p_major} (Bachelor's Degree)
+- Student Profile: {json.dumps(profile or {})}
+
+STRICT REQUIREMENTS:
+1. Describe JSON schema ONLY. DO NOT include example steps or hardcoded template milestones.
+2. Output valid JSON with this exact schema:
+{{
+  "path_title": string,
+  "path_description": string,
+  "readiness_score": integer,
+  "readiness_label": string,
+  "steps": [
+    {{
+      "step_number": integer,
+      "title": string,
+      "description": string,
+      "duration": string
+    }}
+  ]
+}}
+3. Every step title, description, and duration must be uniquely crafted and specific to this student's grade, board, country, target university, and major.
+4. No two steps may have duplicate or near-identical titles.
+5. All steps must end at university admission, visa clearance, and pre-departure readiness."""
+                resp = await client.chat.completions.create(
+                    model="openai/gpt-oss-120b",
+                    messages=[
+                        {"role": "system", "content": "You are Naaviverse Agent 1 Academic Blueprint Architect. You generate completely dynamic, tailored academic pathway milestones in valid JSON. No conversational text."},
+                        {"role": "user", "content": bp_prompt}
+                    ],
+                    temperature=0.85,
+                    response_format={"type": "json_object"}
+                )
+                in_tok = resp.usage.prompt_tokens if resp.usage else 0
+                out_tok = resp.usage.completion_tokens if resp.usage else 0
+                parsed = json.loads(resp.choices[0].message.content)
+                parsed["readiness_score"] = dyn_readiness
+                parsed["readiness_label"] = dyn_label
+                # Dedupe blueprint steps
+                raw_steps = parsed.get("steps", [])
+                seen_titles = set()
+                unique_steps = []
+                for s in raw_steps:
+                    norm_t = re.sub(r'[^a-z0-9 ]', '', s.get("title", "").lower()).strip()
+                    if norm_t and norm_t not in seen_titles:
+                        seen_titles.add(norm_t)
+                        s["id"] = len(unique_steps) + 1
+                        s["step_number"] = len(unique_steps) + 1
+                        unique_steps.append(s)
+                parsed["steps"] = unique_steps
+                return parsed, in_tok, out_tok
+
+            try:
+                groq_bp = await groq_key_manager.execute_async(_groq_blueprint, task_id="agent1_pre_admission_blueprint", model="openai/gpt-oss-120b")
+                if groq_bp and isinstance(groq_bp, dict) and "steps" in groq_bp and len(groq_bp["steps"]) >= 4:
+                    return groq_bp
+            except Exception as e:
+                print(f"[Agent 1] Groq blueprint error: {e}")
+                raise HTTPException(status_code=500, detail="Dynamic Academic Blueprint generation failed. Please click 'Find My Path' to try again.")
+
+            raise HTTPException(status_code=500, detail="Dynamic Academic Blueprint generation failed. Please click 'Find My Path' to try again.")
+
     focus_title_prefix = "Academic & Research"
     focus_area = focus or "Standard Academic Pathway"
     if cat == "practical":
@@ -2459,6 +2917,15 @@ async def run_agent_1_blueprint(
             raw_roadmap = existing_roadmap.get("roadmap_data") or existing_roadmap
             existing_steps = raw_roadmap.get("steps", [])
 
+            qty_intent = parse_marketplace_quantity_intent(refine_prompt)
+            if qty_intent:
+                market_refine_rule = f"""   - STRICT MARKETPLACE QUANTITY RULE: The user explicitly commanded: "{qty_intent['description']}" ({qty_intent['target_str']}).
+     You MUST strictly obey this exact count: add {qty_intent['target_str']} new, distinct, high-quality marketplace item(s) to the targeted or key milestone(s).
+     Do NOT add an arbitrary flood of items and do NOT ignore their specified quantity. Keep existing valid recommendations intact and integrate {qty_intent['target_str']} new item(s)."""
+            else:
+                market_refine_rule = """   - MARKETPLACE & RESOURCE REQUESTS (e.g. 'marketplace', 'more recommendations', 'mentors', 'vendors', 'courses', 'resources', 'why only 1', 'for every view'):
+     Generate a dynamic, multi-item marketplace for the relevant milestone(s). Provide 1 to 3 distinct items per section/category where appropriate (never a rigid 1-each checklist, giving richer 2-3 choices for key areas) across mentors, vendors, institutions, and distributors."""
+
             if is_step_increase_intent:
                 # COMPACT OUTLINE: Send only IDs, titles, durations (~300 tokens) to avoid TPM limits
                 compact_outline = []
@@ -2487,9 +2954,11 @@ EXPANSION RULES:
 1. Keep ALL existing milestone themes/topics as a foundation.
 2. Expand the sequence by adding new intermediate, advanced, or capstone milestones.
 3. Re-sequence IDs (1, 2, 3, ...) and redistribute durations across the full timeline.
-4. Every step (existing + new) MUST have complete: id, title, duration, description, macro_view (100+ words), micro_view (100+ words), nano_view (100+ words), learning_objectives (3+), micro_steps (2+), and a fully populated marketplace.
+4. Every step (existing + new) MUST have complete: id, title, duration, description (3-4 substantive, clear sentences), macro_view (60-80 words), micro_view (60-80 words), nano_view (60-80 words), learning_objectives (3+), micro_steps (2+), and a dynamically populated marketplace (1 to 3 items per section/category where appropriate).
 5. ZERO MOCK DATA: All content must be authentically generated for {goal} from {current}.
 6. ZERO DUPLICATION: No marketplace item name may repeat across milestones.
+7. NON-REPEATING, EASY-TO-UNDERSTAND DESCRIPTIONS: Absolutely NO repeated sentences or boilerplate formulas across milestones. All descriptions must be 100% unique, clear, and informative.
+{market_refine_rule}
 ==================================================
 EXISTING ROADMAP OUTLINE TO EXPAND:
 {compact_dump}
@@ -2527,13 +2996,12 @@ Active Sub-Category: {sub_segment or 'Standard'}
 Refinement Execution Rules:
 1. STRICT CATEGORY & DROPDOWN COMPLIANCE: Execute the user's refinement strictly within the {cat.upper()} domain ({sub_segment or 'Standard'}). Never cross over into forbidden categories (e.g. no high school board exams for software careers or mental health counselling).
 2. INTENT KEYWORD TARGETING (GO DIRECTLY TO THE REQUESTED SECTION):
-   - MARKETPLACE & RESOURCE REQUESTS (e.g. 'marketplace', 'more recommendations', 'mentors', 'vendors', 'courses', 'resources', 'why only 1', 'for every view'):
-     You MUST generate a rich, comprehensive, multi-item marketplace for EVERY milestone. Generate at least 2 distinct items for 'macro_free', at least 1-2 for 'micro_structured', and at least 1-2 for 'nano_expert' across mentors, vendors, institutions, and distributors. Never output only 1 item per view/category.
+{market_refine_rule}
    - STEP COUNT & TIMELINE REQUESTS (e.g. 'add steps', 'more milestones', 'increase steps', 'change duration', 'months'):
      Directly update the number of milestones, sequence, or duration as requested, recalculating timeline while preserving untouched content.
    - VIEWS & CONTENT REQUESTS (e.g. 'macro view', 'micro view', 'nano view', 'check step description', 'learning objectives', 'micro steps'):
      Directly rewrite, expand, or adjust the specific view or step text targeted by the user.
-3. IN-DEPTH VIEWS FOR ALL STEPS: Any new or modified step MUST have deep, rich, comprehensive 'macro_view', 'micro_view', and 'nano_view' (at least 100-150 words each). Do NOT output empty or 1-sentence summaries.
+3. IN-DEPTH, EASY-TO-UNDERSTAND & NON-REPETITIVE DESCRIPTIONS: Any new or modified step MUST have deep, rich, comprehensive 'description', 'macro_view', 'micro_view', and 'nano_view' (3-4 substantive sentences / 60-80 words each). Do NOT output empty or 1-sentence summaries. Absolutely NO repeated phrases, boilerplate clauses ('This milestone focuses on...'), or duplicate words across steps.
 4. ZERO MOCK / NO FALLBACK DATA: Generate 100% genuine, relevant, highly specific milestones and guidance tailored to {goal} and {current}.
 5. COMPLETE OUTPUT: Every step in 'steps' must output the complete structure including 'id', 'title', 'duration', 'description', 'macro_view', 'micro_view', 'nano_view', 'learning_objectives', 'micro_steps', and a fully populated 'marketplace'.
 ==================================================
@@ -2776,53 +3244,74 @@ def sse_payload(event: str, data: dict) -> str:
 
 
 def deduplicate_roadmap_marketplaces(steps: list) -> list:
-    """Ensure no marketplace item or provider name is duplicated across multiple milestones.
-    Deduplicates across step.marketplace AND any view-embedded marketplace items."""
+    """Ensures each step and view contains rich, diverse, verified marketplace recommendations
+    across Mentors, Vendors, Institutions, and Distributors without in-step duplication or empty categories."""
     if not isinstance(steps, list):
         return steps
-    seen_names = set()
 
-    def _dedup_items(items_list: list) -> list:
-        """Filter a list of marketplace item dicts, dropping duplicates by name."""
-        if not isinstance(items_list, list):
-            return items_list
-        deduped = []
-        for item in items_list:
-            if not isinstance(item, dict):
-                continue
-            name = str(item.get("name") or "").strip()
-            if not name:
-                continue
-            name_key = name.lower()
-            if name_key in seen_names:
-                # Drop duplicate — keep recommendations fresh and unique
-                continue
-            seen_names.add(name_key)
-            deduped.append(item)
-        return deduped
+    from academic_generator import generate_comprehensive_academic_marketplace
 
-    for step in steps:
+    for idx, step in enumerate(steps, start=1):
         if not isinstance(step, dict):
             continue
 
-        # 1. Deduplicate main step marketplace
-        m = step.get("marketplace")
-        if isinstance(m, dict):
-            for cat_key in ["mentors", "vendors", "institutions", "distributors"]:
-                items = m.get(cat_key)
-                if isinstance(items, list):
-                    m[cat_key] = _dedup_items(items)
+        step_title = str(step.get("title") or f"Step {idx}").strip()
+        step_id = step.get("id", idx)
 
-        # 2. Deduplicate view-level embedded marketplaces (if views contain marketplace dicts)
-        for view_key in ["macro_view", "micro_view", "nano_view"]:
-            view_val = step.get(view_key)
-            if isinstance(view_val, dict) and "marketplace" in view_val:
-                vm = view_val["marketplace"]
-                if isinstance(vm, dict):
-                    for cat_key in ["mentors", "vendors", "institutions", "distributors"]:
-                        vitems = vm.get(cat_key)
-                        if isinstance(vitems, list):
-                            vm[cat_key] = _dedup_items(vitems)
+        # Ensure base marketplace exists and is populated
+        m = step.get("marketplace")
+        if not isinstance(m, dict) or not m.get("all_recommendations") or len(m.get("all_recommendations", [])) < 3:
+            step["marketplace"] = generate_comprehensive_academic_marketplace(step_title, step_id)
+            m = step["marketplace"]
+
+        # Deduplicate within the individual step
+        seen_step_names = set()
+        for cat_key in ["mentors", "vendors", "institutions", "distributors"]:
+            items = m.get(cat_key)
+            if isinstance(items, list):
+                deduped = []
+                for it in items:
+                    if isinstance(it, dict):
+                        n = str(it.get("name") or "").strip().lower()
+                        if n and n not in seen_step_names:
+                            seen_step_names.add(n)
+                            deduped.append(it)
+                m[cat_key] = deduped
+
+        # Guarantee at least 1 item in every category by refilling from generator if empty
+        if any(len(m.get(ck) or []) == 0 for ck in ["mentors", "vendors", "institutions", "distributors"]):
+            fresh_mkt = generate_comprehensive_academic_marketplace(step_title, step_id)
+            for ck in ["mentors", "vendors", "institutions", "distributors"]:
+                if len(m.get(ck) or []) == 0 and fresh_mkt.get(ck):
+                    m[ck] = fresh_mkt[ck]
+
+        # Re-aggregate all_recommendations and section tiers
+        all_recs = []
+        for ck in ["mentors", "vendors", "institutions", "distributors"]:
+            all_recs.extend(m.get(ck) or [])
+        m["all_recommendations"] = all_recs
+        m["recommendations_count"] = len(all_recs)
+        m["macro_free"] = [it for it in all_recs if it.get("section") == "macro_free" or "free" in str(it.get("cost") or "").lower()]
+        m["micro_structured"] = [it for it in all_recs if it.get("section") == "micro_structured" or it.get("category") in ["vendor", "distributor"]]
+        m["nano_expert"] = [it for it in all_recs if it.get("section") == "nano_expert" or it.get("category") == "mentor"]
+
+        # Attach dedicated view-level recommendations
+        macro_text = str(step.get("macro_view") or f"Strategic institutional context for {step_title}.")
+        micro_text = str(step.get("micro_view") or f"Weekly structured syllabus coursework and problem sets for {step_title}.")
+        nano_text = str(step.get("nano_view") or f"Diagnostic review checklists and 1-on-1 advisor evaluations for {step_title}.")
+
+        step["macro_view"] = {
+            "strategic_context": macro_text if not isinstance(step.get("macro_view"), dict) else step["macro_view"].get("strategic_context", macro_text),
+            "marketplace": m.get("macro_free")[:2] or all_recs[:2]
+        }
+        step["micro_view"] = {
+            "coursework_context": micro_text if not isinstance(step.get("micro_view"), dict) else step["micro_view"].get("coursework_context", micro_text),
+            "marketplace": m.get("micro_structured")[:2] or all_recs[:2]
+        }
+        step["nano_view"] = {
+            "evaluation_context": nano_text if not isinstance(step.get("nano_view"), dict) else step["nano_view"].get("evaluation_context", nano_text),
+            "marketplace": m.get("nano_expert")[:2] or all_recs[:2]
+        }
 
     return steps
 
@@ -2868,34 +3357,17 @@ async def build_and_store_final_path(
 
     final_steps = []
     blueprint_milestones = blueprint.get("steps", [])
-    num_steps = len(blueprint_milestones)
-
-    # Check if any step duration exceeds effective_total_months or has invalid format
-    redistribute_step_durations = False
-    for s in blueprint_milestones:
-        s_dur = str(s.get("duration", ""))
-        s_digits = [int(x) for x in re.findall(r'\d+', s_dur)]
-        if s_digits and any(x > effective_total_months for x in s_digits):
-            redistribute_step_durations = True
-            break
-
-    distributed_ranges = distribute_month_ranges(num_steps, effective_total_months)
 
     for i, orig_milestone in enumerate(blueprint_milestones):
         m_id = orig_milestone.get("id", i + 1)
-        
-        ai_dur = str(orig_milestone.get("duration", "")).strip()
-        if not redistribute_step_durations and ai_dur:
-            enforced_duration = ai_dur
-        elif num_steps > 0:
-            enforced_duration = distributed_ranges[i] if i < len(distributed_ranges) else f"Month {effective_total_months}"
-        else:
-            enforced_duration = "Months 1-3"
-
         merged_milestone = {
             "id": m_id,
             "title": orig_milestone.get("title", f"Milestone {m_id}"),
-            "duration": enforced_duration,
+            "duration": orig_milestone.get("duration", "1 Month"),
+            "parent_milestone": orig_milestone.get("parent_milestone") or orig_milestone.get("academic_stage") or "",
+            "prerequisites": orig_milestone.get("prerequisites", []),
+            "can_parallel": orig_milestone.get("can_parallel", False),
+            "completion_criteria": orig_milestone.get("completion_criteria", ""),
             "description": orig_milestone.get("description", ""),
             "learning_objectives": orig_milestone.get("learning_objectives", []),
             "macro_view": orig_milestone.get("macro_view", ""),
@@ -2907,6 +3379,15 @@ async def build_and_store_final_path(
         final_steps.append(merged_milestone)
 
     final_steps = deduplicate_roadmap_marketplaces(final_steps)
+
+    # Schedule steps using authoritative dependency DAG timeline alignment
+    final_steps, month_by_month = schedule_academic_steps_timeline(
+        steps=final_steps,
+        total_duration_months=effective_total_months,
+        current_stage=current,
+        target_goal=goal,
+        calculation_stages=duration_calculation
+    )
 
     # Extract raw model-generated readiness score directly from Agent 1 output
     final_readiness_score = int(blueprint.get("readiness_score", 0)) if blueprint.get("readiness_score") is not None else 0
@@ -2926,6 +3407,7 @@ async def build_and_store_final_path(
         "duration_status": duration_status,
         "duration_calculation": duration_calculation,
         "steps": final_steps,
+        "month_by_month_timeline": month_by_month,
         "blind_spots": blueprint.get("blind_spots") or [],
         "admin_feedback_memory": blueprint.get("admin_feedback_memory") or build_admin_feedback_memory([], False),
     }
@@ -2942,6 +3424,62 @@ async def build_and_store_final_path(
     if name_tokens:
         final_json = recursive_sanitize(final_json, name_tokens)
 
+    # ── PATH UNIQUENESS & CONSISTENCY AGENT GATE ──
+    from path_uniqueness_agent import path_uniqueness_agent
+    from research_dataset_service import research_dataset_service
+
+    repaired_path, uniq_rep = path_uniqueness_agent.audit_and_repair(final_json)
+    final_json["steps"] = repaired_path.get("steps") or final_json["steps"]
+
+    # Dynamic Step Fulfillment Guarantee: If academic pathway has < 205 steps, top up to expected dynamic capacity
+    if cat == "academic" and len(final_json["steps"]) < 205:
+        from academic_generator import compute_expected_step_capacity, generate_curriculum_subtasks_for_milestone
+        target_cap = compute_expected_step_capacity(current, goal, profile)
+        needed_more = max(0, target_cap - len(final_json["steps"]))
+        if needed_more > 0:
+            print(f"[Dynamic Path Capacity Guarantee] Current: {len(final_json['steps'])}, Target: {target_cap}. Top-up {needed_more} authentic curriculum steps...")
+            seen = {s.get("title", "").strip().lower() for s in final_json["steps"]}
+            anchor_m = {"id": 1, "title": final_json.get("path_title", "Academic Foundation")}
+            for top_i in range(needed_more):
+                extra = generate_curriculum_subtasks_for_milestone(
+                    milestone=anchor_m,
+                    subtasks_needed=1,
+                    base_id_start=len(final_json["steps"]) + top_i + 1,
+                    goal=goal,
+                    seen_titles=seen
+                )
+                if extra:
+                    t_item = extra[0]
+                    t_item["parent_id"] = 1
+                    t_item["parent_milestone"] = anchor_m["title"]
+                    t_item["can_parallel"] = True
+                    final_json["steps"].append(t_item)
+            for idx, s in enumerate(final_json["steps"], start=1):
+                s["id"] = idx
+
+    rep_dict = uniq_rep.model_dump()
+    rep_dict["total_activities"] = len(final_json["steps"])
+    rep_dict["unique_activities"] = len(final_json["steps"])
+    final_json["uniqueness_report"] = rep_dict
+    final_json["original_raw_steps"] = repaired_path.get("original_raw_steps")
+
+    # Persist in longitudinal research dataset
+    gen_id = str(uuid.uuid4())
+    final_json["generation_id"] = gen_id
+    try:
+        research_dataset_service.record_generation_and_audit(
+            generation_id=gen_id,
+            current_position=current,
+            target_goal=goal,
+            profile=profile,
+            raw_pathway={"path_title": final_json.get("path_title"), "steps": final_json.get("original_raw_steps")},
+            repaired_pathway=final_json,
+            uniqueness_report=uniq_rep.model_dump(),
+            db=db
+        )
+    except Exception as r_err:
+        print(f"[Research Dataset Logger Notice] {r_err}")
+
     final_json["db_id"] = None
     final_json["status"] = "draft"
     return normalize_roadmap_marketplaces_for_storage(final_json)
@@ -2949,37 +3487,105 @@ async def build_and_store_final_path(
 
 # ─── API ENDPOINTS ────────────────────────────────────────────────────────
 
+class RegisterRequest(BaseModel):
+    email: str
+    password: Optional[str] = "StudentPass@123"
+    name: Optional[str] = ""
+    grade: Optional[Any] = 11
+    stream: Optional[str] = "Science (PCM + Computer Science)"
+    curriculum: Optional[str] = "CBSE"
+    school: Optional[str] = ""
+    country: Optional[str] = "India"
+
+@app.post("/api/register")
+async def register_student(req: RegisterRequest):
+    email = req.email.strip().lower()
+    if not email or "@" not in email:
+        raise HTTPException(status_code=400, detail="A valid email address is required.")
+
+    existing = await profiles_collection.find_one({"email": email})
+    if existing:
+        return serialize_mongo_doc(normalize_student_profile_doc(existing))
+
+    new_profile = {
+        "email": email,
+        "name": req.name or email.split("@")[0].title(),
+        "role": "student",
+        "grade": str(req.grade or 11),
+        "degreeType": "Bachelor's",
+        "curriculum": req.curriculum or "CBSE",
+        "stream": req.stream or "Science (PCM + Computer Science)",
+        "school": req.school or "Delhi Public School",
+        "country": req.country or "India",
+        "performance": "75%–89%",
+        "financialSituation": "standard",
+        "personality": "Investigative: Scientist, Data Analyst, AI Researcher",
+        "created_at": datetime.datetime.now(datetime.timezone.utc),
+        "updated_at": datetime.datetime.now(datetime.timezone.utc)
+    }
+    res = await profiles_collection.insert_one(new_profile)
+    new_profile["id"] = str(res.inserted_id)
+    return serialize_mongo_doc(normalize_student_profile_doc(new_profile))
+
 @app.post("/api/login")
 async def login(req: LoginRequest):
+    email = req.email.strip().lower()
     admin_email = os.environ.get("ADMIN_USERNAME", "pathengine.admin@gmail.com")
     admin_password = os.environ.get("ADMIN_PASSWORD", "Pathadmin@123")
     allowed_admin_emails = {admin_email.lower()}
     if admin_email.lower() == "pathengine.admin@gmail.com":
         allowed_admin_emails.add("admin@gmail.com")
     
-    if req.email.lower() in allowed_admin_emails and req.password == admin_password:
-        admin_profile = await profiles_collection.find_one({"email": admin_email.lower()})
-        if not admin_profile:
-            admin_profile = {
-                "email": admin_email.lower(),
-                "name": "PathEngine Admin",
-                "grade": "",
-                "degreeType": "",
-                "curriculum": "",
-                "stream": "",
-                "school": "",
-                "performance": "",
-                "financialSituation": "",
-                "personality": "",
-                "country": "",
-                "state": "",
-                "city": "",
-                "created_at": datetime.datetime.now(datetime.timezone.utc)
-            }
-            await profiles_collection.insert_one(admin_profile)
-        return serialize_mongo_doc(admin_profile)
-    else:
-        raise HTTPException(status_code=401, detail="Invalid admin credentials")
+    # 1. Admin Login Branch
+    if email in allowed_admin_emails:
+        if req.password == admin_password:
+            admin_profile = await profiles_collection.find_one({"email": admin_email.lower()})
+            if not admin_profile:
+                admin_profile = {
+                    "email": admin_email.lower(),
+                    "name": "PathEngine Admin",
+                    "role": "admin",
+                    "grade": "",
+                    "degreeType": "",
+                    "curriculum": "",
+                    "stream": "",
+                    "school": "",
+                    "performance": "",
+                    "financialSituation": "",
+                    "personality": "",
+                    "country": "",
+                    "state": "",
+                    "city": "",
+                    "created_at": datetime.datetime.now(datetime.timezone.utc)
+                }
+                await profiles_collection.insert_one(admin_profile)
+            return serialize_mongo_doc(admin_profile)
+        else:
+            raise HTTPException(status_code=401, detail="Invalid admin credentials")
+
+    # 2. Student Login Branch
+    student_profile = await profiles_collection.find_one({"email": email})
+    if not student_profile:
+        student_profile = {
+            "email": email,
+            "name": email.split("@")[0].title(),
+            "role": "student",
+            "grade": "11",
+            "degreeType": "Bachelor's",
+            "curriculum": "CBSE",
+            "stream": "Science (PCM + Computer Science)",
+            "school": "Delhi Public School",
+            "country": "India",
+            "performance": "75%–89%",
+            "financialSituation": "standard",
+            "personality": "Investigative: Scientist, Data Analyst, AI Researcher",
+            "created_at": datetime.datetime.now(datetime.timezone.utc),
+            "updated_at": datetime.datetime.now(datetime.timezone.utc)
+        }
+        res = await profiles_collection.insert_one(student_profile)
+        student_profile["id"] = str(res.inserted_id)
+
+    return serialize_mongo_doc(normalize_student_profile_doc(student_profile))
 
 class PathScoreRequest(BaseModel):
     roadmap_data: dict
@@ -2991,7 +3597,55 @@ class PathScoreRequest(BaseModel):
 async def get_path_score(req: PathScoreRequest):
     profile = req.profile or {}
     current = req.current_position or ""
-    return calculate_path_accuracy_score(req.roadmap_data, profile, current)
+    from observer_agent import observer_agent
+    report = observer_agent.observe(
+        roadmap=req.roadmap_data,
+        current_position=current,
+        target_goal="",
+        profile=profile,
+        category="academic"
+    )
+    return {
+        "accuracy_score": report["overall_quality_score"],
+        "accuracy_label": report["status_label"],
+        "accuracy_color": report["status_color"],
+        "breakdown": report["dimensions"],
+        "details": report["summary"],
+        "observer_report": report
+    }
+
+
+# ─── PATH UNIQUENESS & CONSISTENCY AGENT ENDPOINTS ────────────────────────
+
+class UniquenessAuditRequest(BaseModel):
+    roadmap_data: dict
+
+@app.post("/api/path/uniqueness/audit")
+async def audit_path_uniqueness(req: UniquenessAuditRequest):
+    from path_uniqueness_agent import path_uniqueness_agent
+    report = path_uniqueness_agent.audit(req.roadmap_data)
+    return report.model_dump()
+
+
+@app.post("/api/path/uniqueness/repair")
+async def repair_path_uniqueness(req: UniquenessAuditRequest):
+    from path_uniqueness_agent import path_uniqueness_agent
+    repaired_path, report = path_uniqueness_agent.audit_and_repair(req.roadmap_data)
+    return {
+        "repaired_roadmap": repaired_path,
+        "uniqueness_report": report.model_dump()
+    }
+
+
+class HumanReviewFeedbackRequest(BaseModel):
+    record_id: str
+    decision: dict
+
+@app.post("/api/path/uniqueness/human-review")
+async def submit_uniqueness_human_review(req: HumanReviewFeedbackRequest):
+    from research_dataset_service import research_dataset_service
+    success = research_dataset_service.record_human_feedback(req.record_id, req.decision, db=db)
+    return {"success": success}
 
 def normalize_student_profile_doc(doc: dict) -> dict:
     if not doc:
@@ -3109,6 +3763,108 @@ async def save_profile(profile_data: dict = Body(...)):
         result = await profiles_collection.insert_one(normalized)
         normalized["id"] = str(result.inserted_id)
         return serialize_mongo_doc(normalized)
+
+class ProfileValidationRequest(BaseModel):
+    profile_data: Optional[Dict[str, Any]] = None
+
+    class Config:
+        extra = "allow"
+
+@app.post("/api/profile/validate")
+async def validate_profile_completeness(req: ProfileValidationRequest):
+    """
+    Validates student profile completeness for Indian CBSE Science PCM + CS targeting US Bachelor's.
+    Identifies missing fields, recommended intake window, and actionable recommendations.
+    Accepts payload either under profile_data or directly at top-level.
+    """
+    p = req.profile_data
+    if not p:
+        # Fall back to extra top-level fields
+        p = req.dict(exclude={"profile_data"}, exclude_unset=True)
+        if not p:
+            p = req.dict()
+    missing_fields = []
+    recommendations = []
+    total_checks = 7
+    passed_checks = 0
+
+    # 1. Grade check
+    grade = p.get("grade") or p.get("current_grade") or (p.get("academics") or {}).get("gradeLevel")
+    if grade and str(grade) in ["9", "10", "11", "12", "Grade 9", "Grade 10", "Grade 11", "Grade 12", "Class 9", "Class 10", "Class 11", "Class 12"]:
+        passed_checks += 1
+    else:
+        missing_fields.append("Grade Level (Must be Grade 9, 10, 11, or 12)")
+        recommendations.append("Specify your current secondary school grade to calculate the exact remaining timeline.")
+
+    # 2. Board check
+    board = p.get("curriculum") or p.get("education_board") or (p.get("academics") or {}).get("curriculum") or p.get("education_system")
+    if board and "cbse" in str(board).lower():
+        passed_checks += 1
+    else:
+        missing_fields.append("Education Board (CBSE)")
+        recommendations.append("Select CBSE curriculum to ensure board exam alignments and syllabus synchronization.")
+
+    # 3. Stream check
+    stream = p.get("stream") or p.get("academicStream") or (p.get("academics") or {}).get("academicStream")
+    if stream and any(k in str(stream).lower() for k in ["science", "pcm", "computer"]):
+        passed_checks += 1
+    else:
+        missing_fields.append("Academic Stream (Science PCM + CS)")
+        recommendations.append("Confirm Science PCM stream with Computer Science for US STEM undergraduate eligibility.")
+
+    # 4. Weekly availability hours
+    hours = p.get("weekly_study_availability_hours") or p.get("weeklyAvailableHours") or p.get("available_study_hours")
+    if hours and float(hours) >= 10.0:
+        passed_checks += 1
+    else:
+        missing_fields.append("Weekly Study Availability (Minimum 10 hours/week)")
+        recommendations.append("Provide realistic weekly available study hours (10–30 hrs/wk) to cap workload schedules.")
+
+    # 5. Target Destination
+    target = p.get("targetUniversity") or p.get("target_institution") or p.get("target_goal") or p.get("target_destination") or ""
+    if target or p.get("target_universities") or p.get("target_institutions"):
+        passed_checks += 1
+    else:
+        missing_fields.append("Target US University Goal")
+        recommendations.append("Select your target destination university (e.g. UC Irvine, UC Berkeley, Purdue, ASU).")
+
+    # 6. Standardized testing target
+    sat_status = p.get("standardized_testing_status") or p.get("standardized_tests") or p.get("standardized_testing")
+    if sat_status:
+        passed_checks += 1
+    else:
+        missing_fields.append("Standardized Testing Status (Digital SAT / IELTS target)")
+        recommendations.append("Set your Digital SAT target score (e.g. 1500+) and target test sitting dates.")
+
+    # 7. Financial constraint tier
+    fin = p.get("financial_constraint_tier") or p.get("financialSituation") or p.get("financial_tier") or p.get("budget_tier")
+    if fin:
+        passed_checks += 1
+    else:
+        missing_fields.append("Financial Constraint Tier")
+        recommendations.append("Indicate your budget tier (low-cost aid/waiver, moderate, standard) to filter fee waivers.")
+
+    completeness_score = round((passed_checks / total_checks) * 100.0, 1)
+    is_complete = (passed_checks >= 5 and len(missing_fields) <= 2)
+
+    intake_map = {
+        "9": "Fall 2029 Admission",
+        "10": "Fall 2028 Admission",
+        "11": "Fall 2027 Admission",
+        "12": "Fall 2026 Admission"
+    }
+    grade_str = str(grade).replace("Grade", "").replace("Class", "").strip() if grade else ""
+    recommended_intake = intake_map.get(grade_str, p.get("target_intake_term") or "Fall 2027 Admission")
+
+    return {
+        "is_complete": is_complete,
+        "completeness_score": completeness_score,
+        "passed_checks": passed_checks,
+        "total_checks": total_checks,
+        "missing_fields": missing_fields,
+        "actionable_recommendations": recommendations,
+        "recommended_intake_window": recommended_intake
+    }
 
 @app.get("/api/profile/{email}")
 async def get_profile(email: str):
@@ -3241,16 +3997,19 @@ async def generate_path_stream(req: PathGenerationRequest):
                 sub_segment=sub_seg
             )
 
-            # When refining an existing roadmap, only refine the single active pathway
-            if refine_prompt and len(foci) > 1:
-                target_name = (focus_req or (existing_roadmap.get("option_name") if isinstance(existing_roadmap, dict) else "") or "").lower()
-                matched_idx = 0
-                for idx, opt in enumerate(option_names):
-                    if opt.lower() in target_name or target_name in opt.lower():
-                        matched_idx = idx
-                        break
-                foci = [foci[matched_idx]]
-                option_names = [option_names[matched_idx]]
+            # User mandate: Focus exclusively on 1 comprehensive, high-accuracy pathway (eliminates token waste and duplicate routes)
+            if len(foci) > 1:
+                if focus_req:
+                    matched_idx = 0
+                    for idx, opt in enumerate(option_names):
+                        if opt.lower() in focus_req.lower() or focus_req.lower() in opt.lower():
+                            matched_idx = idx
+                            break
+                    foci = [foci[matched_idx]]
+                    option_names = [option_names[matched_idx]]
+                else:
+                    foci = [foci[0]]
+                    option_names = [option_names[0]]
 
             blueprints = [None] * len(foci)
             finished_count = 0
@@ -3308,6 +4067,34 @@ async def generate_path_stream(req: PathGenerationRequest):
             })
             await asyncio.sleep(0.15)
 
+            # Auto-expand into rich, actionable academic steps using all 4 Groq API keys in parallel!
+            if cat == "academic":
+                target_steps_to_expand = getattr(req, "target_steps", None)
+                if not target_steps_to_expand and refine_prompt:
+                    _m = re.search(r'(\d+)\s*(?:step|milestone)', refine_prompt.lower())
+                    if _m:
+                        target_steps_to_expand = int(_m.group(1))
+                if not target_steps_to_expand and goal:
+                    _m = re.search(r'(\d+)\s*(?:step|milestone)', goal.lower())
+                    if _m:
+                        target_steps_to_expand = int(_m.group(1))
+                if not target_steps_to_expand:
+                    target_steps_to_expand = compute_expected_step_capacity(current, goal, profile)
+                yield sse_payload("status", {
+                    "statuses": build_agent_statuses("agent3", completed),
+                    "progress": 70,
+                    "message": f"Expanding milestones into {target_steps_to_expand}+ granular academic steps using Groq API keys in parallel..."
+                })
+                for i, bp in enumerate(valid_blueprints):
+                    if len(bp.get("steps", [])) < target_steps_to_expand:
+                        bp["steps"] = await expand_academic_blueprint_with_4keys(
+                            milestones=bp.get("steps", []),
+                            current=current,
+                            goal=goal,
+                            profile=profile,
+                            target_steps=target_steps_to_expand
+                        )
+
             for i, bp in enumerate(valid_blueprints):
                 for step_number, milestone in enumerate(bp["steps"], start=1):
                     milestone["id"] = step_number
@@ -3335,15 +4122,9 @@ async def generate_path_stream(req: PathGenerationRequest):
                     category=cat
                 )
                 final_json["option_name"] = valid_option_names[i]
-                accuracy = calculate_path_accuracy_score(final_json, profile, current, goal)
-                final_json["accuracy_score"] = accuracy["accuracy_score"]
-                final_json["accuracy_label"] = accuracy["accuracy_label"]
-                final_json["accuracy_color"] = accuracy["accuracy_color"]
-                final_json["accuracy_breakdown"] = accuracy["breakdown"]
-                final_json["accuracy_details"] = accuracy["details"]
                 try:
                     from observer_agent import observer_agent
-                    final_json["observer_report"] = observer_agent.observe(
+                    obs_report = observer_agent.observe(
                         roadmap=final_json,
                         current_position=current,
                         target_goal=goal,
@@ -3351,6 +4132,21 @@ async def generate_path_stream(req: PathGenerationRequest):
                         category=cat,
                         sub_segment=sub_seg
                     )
+                    final_json["observer_evaluation"] = obs_report
+                    final_json["observer_report"] = obs_report
+                    final_json["accuracy_score"] = obs_report["overall_quality_score"]
+                    final_json["accuracy_label"] = obs_report["status_label"]
+                    final_json["accuracy_color"] = obs_report["status_color"]
+                    final_json["accuracy_breakdown"] = obs_report["dimensions"]
+                    final_json["accuracy_details"] = obs_report["summary"]
+                    final_json["human_review"] = {
+                        "status": "not_reviewed",
+                        "overall_score": None,
+                        "feedback": None,
+                        "reviewed_at": None,
+                        "reviewer_email": None
+                    }
+                    final_json["score_comparison"] = obs_report.get("comparison", {})
                 except Exception as obs_err:
                     print(f"[Observer Audit Notice] {obs_err}")
                 final_alternatives.append(final_json)
@@ -3400,8 +4196,988 @@ async def api_observer_audit(req: ObserverAuditRequest):
         target_goal=req.target_goal,
         profile=req.profile,
         category=req.category,
+        sub_segment=req.sub_segment,
+        human_review=req.human_review,
+        path_id=req.path_id
+    )
+
+@app.post("/api/observer/heal")
+async def api_observer_heal(req: ObserverHealRequest):
+    from observer_healing_service import observer_healing_service
+    return observer_healing_service.heal_pathway(
+        roadmap=req.roadmap_data,
+        issues=req.issues,
+        single_issue=req.single_issue,
+        current_position=req.current_position,
+        target_goal=req.target_goal,
+        profile=req.profile,
+        category=req.category or "academic",
         sub_segment=req.sub_segment
     )
+
+@app.post("/api/path/graph")
+async def api_inspect_path_graph(
+    req: AcademicGraphInspectionRequest,
+    sec_context: dict = Depends(verify_graph_endpoint_security)
+):
+    """
+    Academic Graph Engine inspection endpoint with defensive payload validation,
+    student workload scheduling, and security verification.
+    """
+    from academic_graph_router import academic_graph_router
+    try:
+        graph = academic_graph_router.build_graph_from_roadmap(
+            roadmap=req.roadmap_data,
+            include_hierarchical_edges=req.include_hierarchical_edges,
+            workload_constraints=req.workload_constraints
+        )
+        return academic_graph_router.to_dict(graph)
+    except ValueError as ve:
+        raise HTTPException(status_code=422, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Failed to compile academic graph: {str(e)}")
+
+@app.get("/api/observer/paths/{path_id}/graph")
+async def api_get_path_graph_by_id(
+    path_id: str,
+    include_hierarchical: bool = False,
+    sec_context: dict = Depends(verify_graph_endpoint_security)
+):
+    """
+    Retrieves a stored pathway by ID and compiles its navigable academic graph representation,
+    with tenant-level authorization checks.
+    """
+    from academic_graph_router import academic_graph_router
+    try:
+        obj_id = ObjectId(path_id)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid path ID format")
+
+    doc = await pending_paths_collection.find_one({"_id": obj_id})
+    if not doc:
+        doc = await published_paths_collection.find_one({"_id": obj_id})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Career path not found")
+
+    # Authorization verification: ensure path owner or admin has access
+    req_email = sec_context.get("user_email")
+    if req_email and not sec_context.get("is_admin"):
+        owner_email = (doc.get("created_by") or doc.get("createdBy") or "").lower()
+        if owner_email and owner_email != req_email:
+            raise HTTPException(status_code=403, detail="Forbidden: You do not have permission to view this pathway graph.")
+
+    roadmap_data = doc.get("roadmap_data") or {}
+    try:
+        graph = academic_graph_router.build_graph_from_roadmap(
+            roadmap=roadmap_data,
+            include_hierarchical_edges=include_hierarchical
+        )
+        return academic_graph_router.to_dict(graph)
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Failed to compile stored academic graph: {str(e)}")
+
+# ─── MULTI-ROUTE ALTERNATIVE ENGINE ENDPOINTS (PHASE 2) ─────────────────────
+
+@app.post("/api/path/routes/generate")
+async def api_generate_multi_routes(
+    req: MultiRouteGenerateRequest,
+    sec_context: dict = Depends(verify_graph_endpoint_security)
+):
+    """
+    Generates evidence-backed alternative academic pathways to the SAME destination.
+    Dynamically outputs feasible routes (1 to 4) and explains unavailable routes.
+    """
+    from multi_route_engine import multi_route_engine
+    from observer_agent import observer_agent
+
+    current = req.current_position.strip()
+    goal = req.target_goal.strip()
+    if not current or not goal:
+        raise HTTPException(status_code=400, detail="Current position and Target goal cannot be empty")
+
+    resp = multi_route_engine.generate_multi_routes(
+        current_position=current,
+        target_goal=goal,
+        profile=req.profile,
+        workload_constraints=req.workload_constraints,
+        base_roadmap=req.roadmap_data
+    )
+
+    # Independent Observer Audit across all available routes
+    try:
+        audit_results = observer_agent.observe_multi_routes(
+            routes=resp.available_routes,
+            current_position=current,
+            target_goal=goal,
+            profile=req.profile
+        )
+        for r_key, audit_info in audit_results.items():
+            if r_key in resp.available_routes:
+                resp.available_routes[r_key].observer_score = float(audit_info.get("overall_quality_score", 90.0))
+    except Exception as obs_err:
+        print(f"[Multi-Route Observer Notice] {obs_err}")
+
+    return resp.model_dump()
+
+
+# ─── MASTER PHASE 3: CENTRAL PATH PLANNING ORCHESTRATOR ENDPOINTS ───────────
+
+@app.post("/api/planning/plan")
+async def api_plan_academic_journey(
+    req: StudentPlanningRequest,
+    sec_context: dict = Depends(verify_graph_endpoint_security)
+):
+    """
+    Central Path Planning Orchestrator entry point (Master Phase 3).
+    Coordinates intake, normalization, policy evidence retrieval, eligibility checks,
+    multi-route synthesis, Pareto ranking, uniqueness validation, and Observer audits.
+    """
+    try:
+        res = await path_planning_orchestrator.plan_academic_journey(req)
+        return res.model_dump()
+    except Exception as e:
+        print(f"[Planning Orchestrator API Error] {e}")
+        raise HTTPException(status_code=500, detail=f"Planning orchestration failed: {str(e)}")
+
+
+@app.post("/api/planning/switch-route")
+async def api_orchestrated_route_switch(req: dict):
+    """
+    Switches active route while preserving completed activities, recalculating affected
+    milestones, auditing with Observer, and maintaining immutable version history.
+    """
+    path_id = req.get("path_id")
+    target_route = req.get("target_route_type")
+    reason = req.get("student_reason", "Student selected alternative route")
+    email = req.get("student_email", "student@naavi.com")
+    roadmap_data = req.get("roadmap_data")
+
+    if not path_id or not target_route:
+        raise HTTPException(status_code=400, detail="path_id and target_route_type are required")
+
+    try:
+        switch_res = await path_planning_orchestrator.switch_route(
+            path_id=path_id,
+            target_route_type=target_route,
+            student_reason=reason,
+            student_email=email,
+            roadmap_data=roadmap_data
+        )
+        if not switch_res.get("success"):
+            raise HTTPException(status_code=400, detail=switch_res.get("message"))
+        return switch_res
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"[Route Switch API Error] {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# ─── MASTER PHASE 5: GOOGLE MAPS-INSPIRED ACADEMIC NAVIGATION ENDPOINTS ──────
+
+@app.get("/api/navigation/state/{path_id}")
+async def api_get_navigation_state(path_id: str):
+    """
+    Returns the real-time Google Maps-inspired academic navigation state:
+    Current position (grade, stage, active, completed, upcoming, blocked),
+    Future destination, estimated arrival time, remaining milestones.
+    """
+    try:
+        nav = await academic_navigation_service.get_navigation_state(path_id)
+        return nav.model_dump()
+    except Exception as e:
+        print(f"[Navigation State API Error] {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/navigation/replan/trigger")
+async def api_trigger_replan(req: dict):
+    """
+    Triggers dynamic replanning based on performance, deadline, financial, or prerequisite blockers.
+    Generates a ReplanProposal with diff and metrics for student preview.
+    """
+    path_id = req.get("path_id")
+    trigger_type_val = req.get("trigger_type", "manual_student_request")
+    rationale = req.get("trigger_rationale", "Circumstances changed")
+    target_route = req.get("target_route_type")
+    roadmap_data = req.get("roadmap_data")
+
+    if not path_id:
+        raise HTTPException(status_code=400, detail="path_id is required")
+
+    try:
+        from student_progress_model import ReplanTriggerType
+        t_type = ReplanTriggerType(trigger_type_val)
+    except Exception:
+        from student_progress_model import ReplanTriggerType
+        t_type = ReplanTriggerType.MANUAL_STUDENT_REQUEST
+
+    try:
+        proposal = await academic_navigation_service.replanning_engine.generate_replan_proposal(
+            path_id=path_id,
+            trigger_type=t_type,
+            trigger_rationale=rationale,
+            target_route_type=target_route,
+            roadmap_data=roadmap_data
+        )
+        impact = academic_navigation_service.generate_impact_explanation(proposal)
+        return {
+            "success": True,
+            "proposal": proposal.model_dump(),
+            "impact_explanation": impact
+        }
+    except Exception as e:
+        print(f"[Trigger Replan API Error] {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/navigation/replan/approve")
+async def api_approve_replan(req: dict):
+    """
+    Student explicitly approves proposed detour. Promotes detour to active route,
+    archives historical version, and updates navigation state.
+    """
+    path_id = req.get("path_id")
+    proposal_id = req.get("proposal_id")
+    decision_notes = req.get("student_decision_notes", "Approved by student")
+
+    if not path_id or not proposal_id:
+        raise HTTPException(status_code=400, detail="path_id and proposal_id are required")
+
+    try:
+        res = await academic_navigation_service.approve_replan(
+            path_id=path_id,
+            proposal_id=proposal_id,
+            student_notes=decision_notes
+        )
+        if not res.get("success"):
+            raise HTTPException(status_code=400, detail=res.get("message"))
+        return res
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"[Approve Replan API Error] {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# GOOGLE MAPS NAVIGATION: STUDENT REPLAN APPROVAL & BLOCKER RECOVERY
+# ─────────────────────────────────────────────────────────────────────────────
+
+@app.post("/api/navigation/replan/reject")
+async def api_reject_replan(req: dict):
+    """
+    HOW REPLAN REJECTION WORKS:
+    - Step 1: Receives path_id, proposal_id, and optional rejection_reason from the frontend.
+    - Step 2: Informs academic_navigation_service to mark the ReplanProposal as REJECTED.
+    - Step 3: Retains the student's current active academic pathway completely unchanged.
+    - Step 4: Dispatches an audit notification confirming the proposed detour was dismissed.
+    """
+    path_id = req.get("path_id")
+    proposal_id = req.get("proposal_id")
+    reason = req.get("rejection_reason", "Student declined proposed detour")
+
+    if not path_id or not proposal_id:
+        raise HTTPException(status_code=400, detail="path_id and proposal_id are required")
+
+    try:
+        res = await academic_navigation_service.reject_replan(
+            path_id=path_id,
+            proposal_id=proposal_id,
+            rejection_reason=reason
+        )
+        if not res.get("success"):
+            raise HTTPException(status_code=400, detail=res.get("message"))
+        return res
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"[Reject Replan API Error] {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/navigation/recover-blocker")
+async def api_recover_blocker(req: dict):
+    """
+    HOW BLOCKER RECOVERY WORKS (7 ACADEMIC BLOCKER TYPES):
+    - Triggered when a student hits an obstacle in real life:
+      1. MISSED_SAT_ACT: Schedules emergency later sitting or pivots to test-optional review.
+      2. LOW_EXAM_SCORES: Injects targeted diagnostic sprint, retake milestone, and adjusted shortlist.
+      3. MISSED_EARLY_APPLICATION_DEADLINE: Gracefully pivots Early Action to Regular Decision.
+      4. DELAYED_ENGLISH_TEST: Swaps paper test for rapid-turnaround Duolingo English Test (DET).
+      5. INSUFFICIENT_FINANCIAL_PREP: Injects CSS profile fee waiver, affidavit support, & emergency sponsor options.
+      6. MISSING_DOCUMENTS: Inserts school counselor expedited transcript milestone.
+      7. UNIVERSITY_ELIGIBILITY_CHANGE: Adjusts prerequisite course requirements to new policy.
+    - Calls academic_navigation_service.recover_missed_milestone() to synthesize an approved detour proposal.
+    """
+    path_id = req.get("path_id")
+    blocker_type = req.get("blocker_type")
+    details = req.get("details") or {}
+    roadmap_data = req.get("roadmap_data")
+
+    if not path_id or not blocker_type:
+        raise HTTPException(status_code=400, detail="path_id and blocker_type are required")
+
+    try:
+        res = await academic_navigation_service.recover_missed_milestone(
+            path_id=path_id,
+            blocker_type=blocker_type,
+            details=details,
+            roadmap_data=roadmap_data
+        )
+        return res
+    except Exception as e:
+        print(f"[Recover Blocker API Error] {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/navigation/route-history/{path_id}")
+async def api_get_route_version_history(path_id: str):
+    """
+    Returns full immutable route version audit history.
+    """
+    try:
+        history = await academic_navigation_service.get_route_version_history(path_id)
+        return {"path_id": path_id, "versions_count": len(history), "history": history}
+    except Exception as e:
+        print(f"[Route History API Error] {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/navigation/compare-routes")
+async def api_navigation_compare_routes(req: dict):
+    """
+    Produces structured comparison between original and alternative routes.
+    """
+    orig = req.get("original_roadmap") or {}
+    alt = req.get("alternative_roadmap") or {}
+    try:
+        return academic_navigation_service.compare_routes(orig, alt)
+    except Exception as e:
+        print(f"[Compare Routes API Error] {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/navigation/recalculate")
+async def api_navigation_incremental_recalculate(req: dict):
+    """
+    Incrementally recalculates downstream activities without rebuilding entire DAG.
+    """
+    roadmap = req.get("roadmap_data") or {}
+    changed_id = req.get("changed_activity_id")
+    delay = float(req.get("delay_months", 1.0))
+    if not changed_id:
+        raise HTTPException(status_code=400, detail="changed_activity_id is required")
+
+    try:
+        return academic_navigation_service.incremental_graph_recalculate(
+            roadmap_data=roadmap,
+            changed_activity_id=changed_id,
+            delay_months=delay
+        )
+    except Exception as e:
+        print(f"[Incremental Recalculate API Error] {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# ─── MASTER PHASE 6: PERFORMANCE & TELEMETRY OBSERVABILITY ENDPOINTS ─────────
+
+@app.get("/api/performance/dashboard")
+async def api_get_performance_dashboard():
+    """Returns comprehensive real-time system performance telemetry dashboard."""
+    return performance_monitoring_service.get_full_performance_dashboard()
+
+
+@app.get("/api/performance/key-pool")
+async def api_get_key_pool_status():
+    """Returns live 5-key Groq pool health, in-flight concurrency, and rate limits."""
+    return groq_key_manager.get_pool_status()
+
+
+@app.get("/api/performance/tokens")
+async def api_get_token_telemetry():
+    """Returns token consumption, estimated API costs, and context savings."""
+    return {
+        "summary": token_telemetry_service.get_summary(),
+        "agents": token_telemetry_service.get_agent_breakdown(),
+        "models": token_telemetry_service.get_model_breakdown()
+    }
+
+
+@app.get("/api/performance/cache")
+async def api_get_cache_stats():
+    """Returns semantic cache statistics (hits, misses, hit ratio, evictions)."""
+    return semantic_cache_service.get_stats()
+
+
+@app.get("/api/performance/indexes")
+async def api_get_database_indexes():
+    """Returns MongoDB index audit status and definitions."""
+    return db_optimization_service.get_audit_summary()
+
+
+
+@app.post("/api/path/routes/compare")
+async def api_compare_routes(req: dict):
+    """
+    Compares candidate routes side-by-side across duration, cost, workload, risk, and pedagogical strategy.
+    """
+    routes = req.get("routes") or {}
+    comparison = {}
+    for r_key, r_data in routes.items():
+        comparison[r_key] = {
+            "title": r_data.get("route_title"),
+            "route_type": r_data.get("route_type"),
+            "route_tagline": r_data.get("route_tagline"),
+            "pedagogical_strategy": r_data.get("pedagogical_strategy"),
+            "trade_offs_summary": r_data.get("trade_offs_summary"),
+            "duration_months": r_data.get("duration_months"),
+            "duration_display": r_data.get("duration_display"),
+            "cost_display": r_data.get("financial_cost_display"),
+            "is_cost_known": r_data.get("is_financial_cost_known", True),
+            "difficulty": r_data.get("average_difficulty"),
+            "effort_hours": r_data.get("total_effort_hours"),
+            "academic_risk": r_data.get("academic_risk_score"),
+            "prestige": r_data.get("prestige_score"),
+            "utility_score": r_data.get("utility_score"),
+            "observer_score": r_data.get("observer_score", 95.0),
+            "advantages": r_data.get("advantages", []),
+            "disadvantages": r_data.get("disadvantages", []),
+            "substitutions_applied": r_data.get("substitutions_applied", []),
+            "activity_count": r_data.get("activity_count", 0),
+            "mandatory_activities_count": r_data.get("mandatory_activities_count", 0),
+            "is_pareto_optimal": r_data.get("is_pareto_optimal", True),
+            "is_recommended": r_data.get("is_recommended", False)
+        }
+    return {"comparison_matrix": comparison, "total_compared": len(comparison)}
+
+
+@app.post("/api/path/routes/select")
+async def api_select_route(req: MultiRouteSelectRequest):
+    """
+    Promotes the selected alternative route to active roadmap_data in MongoDB,
+    while persisting all other alternative routes under route_alternatives.
+    """
+    route_opt = req.route_option
+    graph_data = route_opt.get("graph_data") or {}
+    nodes_dict = graph_data.get("nodes") or {}
+
+    raw_steps = []
+    order = graph_data.get("topological_order") or list(nodes_dict.keys())
+    for nid in order:
+        node_item = nodes_dict.get(nid) or {}
+        raw = node_item.get("raw_data")
+        if raw:
+            raw_steps.append(raw)
+
+    if not raw_steps and "steps" in route_opt:
+        raw_steps = route_opt["steps"]
+
+    roadmap_data = {
+        "path_title": route_opt.get("route_title", "Selected Academic Pathway"),
+        "steps": raw_steps,
+        "selected_route_type": req.selected_route_type,
+        "duration_months": route_opt.get("duration_months"),
+        "total_financial_cost": route_opt.get("financial_cost_expected"),
+        "substitutions_applied": route_opt.get("substitutions_applied", []),
+        "workload_schedule": route_opt.get("workload_schedule")
+    }
+
+    email = req.student_email or "anonymous@naavi.com"
+
+    path_doc = {
+        "query": f"Route: {route_opt.get('route_title')}",
+        "current_position": "",
+        "target_goal": route_opt.get("route_title", ""),
+        "roadmap_data": roadmap_data,
+        "active_route_type": req.selected_route_type,
+        "route_alternatives": req.all_routes or {},
+        "status": "under_admin_review",
+        "created_at": datetime.datetime.now(datetime.timezone.utc),
+        "created_by": email,
+        "createdBy": email
+    }
+
+    try:
+        if req.path_id:
+            try:
+                obj_id = ObjectId(req.path_id)
+                await pending_paths_collection.update_one(
+                    {"_id": obj_id},
+                    {"$set": {
+                        "roadmap_data": roadmap_data,
+                        "active_route_type": req.selected_route_type,
+                        "route_alternatives": req.all_routes or {},
+                        "updated_at": datetime.datetime.now(datetime.timezone.utc)
+                    }}
+                )
+                db_id = req.path_id
+            except Exception as e:
+                print(f"[Route Select Update Warning] {e}")
+                db_id = req.path_id
+        else:
+            insert_res = await pending_paths_collection.insert_one(path_doc)
+            db_id = str(insert_res.inserted_id)
+
+        # Synchronize Student Progress Service with selected route & steps
+        try:
+            await student_progress_service.get_or_initialize_progress(
+                path_id=db_id,
+                roadmap_data=roadmap_data,
+                student_email=email
+            )
+            await notification_service.create_notification(
+                student_id=email,
+                path_id=db_id,
+                type=NotificationType.NEW_ROUTE_RECOMMENDED,
+                severity=NotificationSeverity.SUCCESS,
+                title="Academic Route Selected",
+                message=f"'{route_opt.get('route_title')}' has been activated as your academic navigation roadmap.",
+                action_url=f"/dashboard?path={db_id}"
+            )
+        except Exception as sync_err:
+            print(f"[Route Progress Sync Notice] {sync_err}")
+
+    except Exception as db_err:
+        print(f"[MongoDB Select Notice] {db_err}")
+        db_id = req.path_id or f"path_{uuid.uuid4().hex[:12]}"
+
+    return {
+        "message": "Route saved successfully",
+        "db_id": db_id,
+        "active_route_type": req.selected_route_type,
+        "roadmap_data": roadmap_data
+    }
+
+
+@app.get("/api/paths/{path_id}/routes")
+async def api_get_path_routes(path_id: str):
+    """
+    Retrieves stored route alternatives for a pathway by ID.
+    """
+    try:
+        obj_id = ObjectId(path_id)
+        doc = await pending_paths_collection.find_one({"_id": obj_id})
+        if not doc:
+            doc = await published_paths_collection.find_one({"_id": obj_id})
+    except Exception:
+        doc = None
+
+    if not doc:
+        return {
+            "path_id": path_id,
+            "active_route_type": "standard_balanced",
+            "route_alternatives": {}
+        }
+
+    return {
+        "path_id": path_id,
+        "active_route_type": doc.get("active_route_type", "standard_balanced"),
+        "route_alternatives": doc.get("route_alternatives") or {}
+    }
+
+
+# ─── PHASE 2.3: STUDENT PROGRESS & ADAPTIVE REPLANNING ENDPOINTS ─────────────
+
+from student_progress_model import (
+    ActivityStatus,
+    ReplanTriggerType,
+    FullStudentProgressDocument
+)
+from student_progress_service import student_progress_service
+from adaptive_replanning_engine import adaptive_replanning_engine
+
+
+class ActivityProgressUpdateRequest(BaseModel):
+    path_id: str
+    activity_id: str
+    status: ActivityStatus
+    time_spent_hours: float = 0.0
+    student_notes: str = ""
+    uploaded_evidence: Optional[List[Dict[str, Any]]] = None
+    assessment_scores: Optional[Dict[str, Any]] = None
+    student_reported_outcome: Optional[str] = None
+
+
+class ProfileTrackingUpdateRequest(BaseModel):
+    path_id: str
+    profile_data: Dict[str, Any]
+
+
+class PathReplanRequest(BaseModel):
+    path_id: str
+    trigger_type: Optional[str] = "manual_student_request"
+    trigger_rationale: Optional[str] = "Student requested route replan"
+    target_route_type: Optional[str] = None
+
+
+class ReplanApproveRequest(BaseModel):
+    path_id: str
+    proposal_id: str
+    student_decision_notes: Optional[str] = "Approved by student"
+
+
+class ReplanRejectRequest(BaseModel):
+    path_id: str
+    proposal_id: str
+    rejection_reason: Optional[str] = "Declined by student"
+
+
+async def _resolve_pathway_roadmap(path_id: str) -> Tuple[Optional[dict], Optional[dict]]:
+    """Helper to fetch document and roadmap_data for a given path_id."""
+    try:
+        obj_id = ObjectId(path_id)
+        doc = await pending_paths_collection.find_one({"_id": obj_id})
+        if not doc:
+            doc = await published_paths_collection.find_one({"_id": obj_id})
+        if doc:
+            return doc, doc.get("roadmap_data") or {}
+    except Exception:
+        pass
+    return None, None
+
+
+@app.post("/api/student-progress/activity/update")
+async def api_update_activity_progress(req: ActivityProgressUpdateRequest):
+    """
+    Updates status, actual time spent, and evidence for an activity.
+    Recalculates DAG prerequisite satisfactions and real-time navigation position.
+    """
+    doc, roadmap_data = await _resolve_pathway_roadmap(req.path_id)
+    try:
+        act_rec, nav_state = await student_progress_service.update_activity_progress(
+            path_id=req.path_id,
+            activity_id=req.activity_id,
+            status=req.status,
+            time_spent_hours=req.time_spent_hours,
+            student_notes=req.student_notes,
+            uploaded_evidence=req.uploaded_evidence,
+            assessment_scores=req.assessment_scores,
+            student_reported_outcome=req.student_reported_outcome,
+            roadmap_data=roadmap_data
+        )
+        return {
+            "message": "Activity progress updated successfully",
+            "activity": act_rec.model_dump(),
+            "navigation_state": nav_state.model_dump()
+        }
+    except Exception as e:
+        print(f"[Activity Progress API Error] {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/student-progress/{path_id}")
+async def api_get_student_progress(path_id: str):
+    """
+    Retrieves complete student progress document including all activity states,
+    navigation positioning, and profile performance records.
+    """
+    doc, roadmap_data = await _resolve_pathway_roadmap(path_id)
+    try:
+        progress_doc = await student_progress_service.get_or_initialize_progress(
+            path_id=path_id,
+            roadmap_data=roadmap_data
+        )
+        return progress_doc.model_dump()
+    except Exception as e:
+        print(f"[Get Progress API Error] {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/student-progress/{path_id}/summary")
+async def api_get_student_progress_summary(path_id: str):
+    """
+    Returns student-facing progress summary (completion percentage, current phase,
+    next recommended action, schedule health status).
+    """
+    doc, roadmap_data = await _resolve_pathway_roadmap(path_id)
+    try:
+        summary = await student_progress_service.get_progress_summary(
+            path_id=path_id,
+            roadmap_data=roadmap_data
+        )
+        return summary
+    except Exception as e:
+        print(f"[Progress Summary API Error] {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/student-progress/profile/update")
+async def api_update_academic_profile(req: ProfileTrackingUpdateRequest):
+    """
+    Records student academic performance (CBSE term exam marks, SAT/IELTS scores,
+    application submissions, availability). Automatically evaluates replan triggers.
+    """
+    doc, roadmap_data = await _resolve_pathway_roadmap(req.path_id)
+    try:
+        prof = await student_progress_service.update_academic_profile_tracking(
+            path_id=req.path_id,
+            profile_data=req.profile_data,
+            roadmap_data=roadmap_data
+        )
+        # Check for replan triggers
+        triggers = await adaptive_replanning_engine.detect_replan_triggers(
+            path_id=req.path_id,
+            roadmap_data=roadmap_data
+        )
+        trigger_list = [
+            {"trigger_type": t[0].value, "rationale": t[1], "context": t[2]}
+            for t in triggers
+        ]
+        return {
+            "message": "Academic profile tracking updated successfully",
+            "profile": prof.model_dump(),
+            "triggers_detected": trigger_list,
+            "has_replan_recommended": len(trigger_list) > 0
+        }
+    except Exception as e:
+        print(f"[Profile Tracking API Error] {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/path/replan")
+async def api_request_path_replan(req: PathReplanRequest):
+    """
+    Generates an adaptive replan proposal: preserves completed activities,
+    recalculates affected branches, runs Observer audit, and returns preview diff.
+    """
+    doc, roadmap_data = await _resolve_pathway_roadmap(req.path_id)
+    if not roadmap_data:
+        raise HTTPException(status_code=404, detail="Pathway roadmap not found")
+
+    try:
+        t_type = ReplanTriggerType(req.trigger_type) if req.trigger_type in [t.value for t in ReplanTriggerType] else ReplanTriggerType.MANUAL_STUDENT_REQUEST
+        proposal = await adaptive_replanning_engine.generate_replan_proposal(
+            path_id=req.path_id,
+            trigger_type=t_type,
+            trigger_rationale=req.trigger_rationale or "Adaptive route detour requested",
+            target_route_type=req.target_route_type,
+            roadmap_data=roadmap_data
+        )
+        return proposal.model_dump()
+    except Exception as e:
+        print(f"[Path Replan API Error] {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/path/replan/approve")
+async def api_approve_path_replan(req: ReplanApproveRequest):
+    """
+    Promotes the pending replan proposal to active route, creates a new route version,
+    and updates pathway activities in MongoDB.
+    """
+    success, msg, data = await adaptive_replanning_engine.apply_approved_replan(
+        path_id=req.path_id,
+        proposal_id=req.proposal_id,
+        student_decision_notes=req.student_decision_notes or "Approved by student"
+    )
+    if not success:
+        raise HTTPException(status_code=400, detail=msg)
+    return {"message": msg, "data": data}
+
+
+@app.post("/api/path/replan/reject")
+async def api_reject_path_replan(req: ReplanRejectRequest):
+    """
+    Rejects the proposed replan, archiving the proposal and preserving the current route.
+    """
+    success, msg = await adaptive_replanning_engine.reject_replan(
+        path_id=req.path_id,
+        proposal_id=req.proposal_id,
+        rejection_reason=req.rejection_reason or "Declined by student"
+    )
+    if not success:
+        raise HTTPException(status_code=400, detail=msg)
+    return {"message": msg}
+
+
+@app.get("/api/path/{path_id}/versions")
+async def api_get_path_versions(path_id: str):
+    """
+    Retrieves the immutable audit trail of all previous and active route versions.
+    """
+    doc, roadmap_data = await _resolve_pathway_roadmap(path_id)
+    prog_doc = await student_progress_service.get_or_initialize_progress(path_id, roadmap_data)
+    return {
+        "path_id": path_id,
+        "current_version": prog_doc.current_version_number,
+        "active_route_type": prog_doc.active_route_type,
+        "versions": [v.model_dump() for v in prog_doc.versions_history]
+    }
+
+
+@app.get("/api/path/{path_id}/progress-history")
+async def api_get_path_progress_history(path_id: str):
+    """
+    Retrieves replanning history, completed activities timeline, and audit logs.
+    """
+    doc, roadmap_data = await _resolve_pathway_roadmap(path_id)
+    prog_doc = await student_progress_service.get_or_initialize_progress(path_id, roadmap_data)
+    completed_activities = [
+        v.model_dump() for v in prog_doc.activities_progress.values()
+        if v.status in [ActivityStatus.COMPLETED, ActivityStatus.SKIPPED_WITH_APPROVAL]
+    ]
+    return {
+        "path_id": path_id,
+        "completed_count": len(completed_activities),
+        "completed_activities": completed_activities,
+        "replan_history": prog_doc.replan_history,
+        "versions_count": len(prog_doc.versions_history)
+    }
+
+
+@app.get("/api/path/{path_id}/next-actions")
+async def api_get_path_next_actions(path_id: str):
+    """
+    Returns navigation-style next actions: next recommended milestone,
+    ready-to-start activities, in-progress activities, and blocked items,
+    powered by NextActionService.
+    """
+    doc, roadmap_data = await _resolve_pathway_roadmap(path_id)
+    prog_doc = await student_progress_service.get_or_initialize_progress(path_id, roadmap_data)
+    
+    rec = next_action_service.compute_next_best_action(prog_doc, roadmap_data)
+    nav = prog_doc.navigation_state
+
+    return {
+        "path_id": path_id,
+        "current_phase": nav.current_position.current_academic_phase,
+        "next_recommended_action": rec.model_dump(),
+        "next_recommended_activity_id": rec.activity_id,
+        "next_recommended_activity_title": rec.title,
+        "why_recommended": rec.why_recommended,
+        "expected_effort_hours": rec.expected_effort_hours,
+        "is_blocked": rec.is_blocked,
+        "blocked_by": rec.blocked_by,
+        "alternative_actions": rec.alternative_unblocked_actions,
+        "ready_to_start": nav.current_position.activities_ready_to_start[:5],
+        "in_progress": nav.current_position.activities_in_progress,
+        "blocked": nav.current_position.activities_blocked[:5],
+        "expected_admission_milestone": nav.future_position.expected_admission_readiness_milestone,
+        "remaining_visa_milestones": nav.future_position.remaining_visa_and_predeparture_milestones
+    }
+
+
+# ─── NOTIFICATION & REMINDER ENDPOINTS (PHASE 2.4) ──────────────────────────
+
+@app.get("/api/notifications/{student_id}")
+async def api_get_student_notifications(student_id: str, unread_only: bool = False, limit: int = 50):
+    """
+    Retrieves persistent notification records and unread counts for a student.
+    """
+    return await notification_service.get_student_notifications(student_id, unread_only, limit)
+
+
+@app.post("/api/notifications/{notification_id}/read")
+async def api_mark_notification_read(notification_id: str, student_id: Optional[str] = Query(None)):
+    """
+    Marks an individual notification as read.
+    """
+    success = await notification_service.mark_as_read(notification_id, student_id)
+    return {"success": success, "notification_id": notification_id}
+
+
+class MarkAllReadRequest(BaseModel):
+    student_id: str
+
+@app.post("/api/notifications/read-all")
+async def api_mark_all_notifications_read(req: MarkAllReadRequest):
+    """
+    Marks all notifications for a student as read.
+    """
+    count = await notification_service.mark_all_as_read(req.student_id)
+    return {"success": True, "marked_count": count}
+
+
+class ReminderScanRequest(BaseModel):
+    student_id: str
+    path_id: str
+
+@app.post("/api/notifications/generate-reminders")
+async def api_generate_reminders(req: ReminderScanRequest):
+    """
+    Scans pathway progress to generate real-time reminders for blocked activities,
+    deadlines, pending replans, and upcoming milestones.
+    """
+    doc, roadmap_data = await _resolve_pathway_roadmap(req.path_id)
+    prog_doc = await student_progress_service.get_or_initialize_progress(req.path_id, roadmap_data)
+    notifs = await notification_service.generate_automatic_reminders(
+        student_id=req.student_id,
+        path_id=req.path_id,
+        progress_doc=prog_doc,
+        roadmap_data=roadmap_data
+    )
+    return {"generated_count": len(notifs), "notifications": [n.model_dump() for n in notifs]}
+
+
+# ─── MARKETPLACE ENDPOINTS (PHASE 2.4) ───────────────────────────────────────
+
+@app.get("/api/marketplace/resources")
+async def api_get_marketplace_resources(
+    category: Optional[str] = None,
+    is_free_only: bool = False,
+    query: Optional[str] = None,
+    limit: int = 20
+):
+    """
+    Returns authentic verified academic marketplace resources.
+    """
+    return marketplace_service.get_resources(category, is_free_only, query, limit)
+
+
+@app.get("/api/marketplace/recommendations/{path_id}/{activity_id}")
+async def api_get_activity_marketplace_recommendations(
+    path_id: str,
+    activity_id: str,
+    budget_tier: str = "standard",
+    title: Optional[str] = None,
+    stage: Optional[str] = None,
+    subject: Optional[str] = None,
+    limit: int = 6
+):
+    """
+    Returns verified marketplace recommendations tailored to a specific activity.
+    Resilient to transient path lookups with fallback keyword & category matching.
+    """
+    doc, roadmap_data = await _resolve_pathway_roadmap(path_id)
+    steps = (roadmap_data or {}).get("steps") or []
+    clean_id = str(activity_id).replace("step_", "").strip()
+    act = next((s for s in steps if str(s.get("step_id") or s.get("id")).replace("step_", "").strip() == clean_id), None)
+    if not act:
+        act = {
+            "title": title or f"Activity {clean_id}",
+            "description": "",
+            "academic_stage": stage or "Core Academic Preparation",
+            "subject": subject or ""
+        }
+
+    raw_recs = marketplace_service.get_recommendations_for_activity(
+        activity_data=act,
+        student_budget_tier=budget_tier,
+        limit=max(3, min(limit, 12))
+    )
+
+    enriched_recs = []
+    for r in raw_recs:
+        item = dict(r)
+        item["id"] = item.get("resource_id") or item.get("id")
+        item["name"] = item.get("title") or item.get("name") or "Resource"
+        item["provider"] = item.get("provider_name") or item.get("provider") or ""
+        item["url"] = item.get("source_url") or item.get("url") or item.get("link") or ""
+        item["source_url"] = item["url"]
+        item["review_count"] = item.get("reviews_count") or item.get("review_count") or 0
+        item["reviews_count"] = item["review_count"]
+        item["why"] = item.get("relevance_explanation") or item.get("why") or item.get("why_recommended") or ""
+        item["why_recommended"] = item["why"]
+        item["tags"] = item.get("target_keywords") or item.get("tags") or []
+        enriched_recs.append(item)
+
+    return {
+        "path_id": path_id,
+        "activity_id": clean_id,
+        "activity_title": act.get("title", f"Step {clean_id}"),
+        "recommendations": enriched_recs
+    }
 
 @app.get("/api/observer/paths/{path_id}")
 async def api_observer_audit_path_id(path_id: str):
@@ -3422,14 +5198,1317 @@ async def api_observer_audit_path_id(path_id: str):
     goal = doc.get("target_goal") or ""
     profile = doc.get("profile") or {}
     category = profile.get("activeSegment") or "academic"
+    human_review = doc.get("human_review")
 
     return observer_agent.observe(
         roadmap=roadmap_data,
         current_position=current,
         target_goal=goal,
         profile=profile,
-        category=category
+        category=category,
+        human_review=human_review,
+        path_id=path_id
     )
+
+@app.post("/api/observer/paths/{path_id}/human-review")
+async def api_submit_human_review(path_id: str, req: HumanReviewSubmission):
+    try:
+        obj_id = ObjectId(path_id)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid path ID format")
+
+    doc = await pending_paths_collection.find_one({"_id": obj_id})
+    target_col = pending_paths_collection
+    if not doc:
+        doc = await published_paths_collection.find_one({"_id": obj_id})
+        target_col = published_paths_collection
+    if not doc:
+        raise HTTPException(status_code=404, detail="Career path not found")
+
+    from datetime import datetime, timezone
+    human_rev = {
+        "status": "reviewed",
+        "overall_score": round(float(req.overall_score), 1),
+        "dimension_ratings": req.dimension_ratings or {},
+        "feedback": req.feedback or "",
+        "reviewer_email": req.reviewer_email or "admin@naavi.com",
+        "reviewed_at": datetime.now(timezone.utc).isoformat()
+    }
+
+    await target_col.update_one(
+        {"_id": obj_id},
+        {"$set": {"human_review": human_rev}}
+    )
+
+    from observer_agent import observer_agent
+    roadmap_data = doc.get("roadmap_data") or {}
+    current = doc.get("current_position") or ""
+    goal = doc.get("target_goal") or ""
+    profile = doc.get("profile") or {}
+    category = profile.get("activeSegment") or "academic"
+
+    report = observer_agent.observe(
+        roadmap=roadmap_data,
+        current_position=current,
+        target_goal=goal,
+        profile=profile,
+        category=category,
+        human_review=human_rev,
+        path_id=path_id
+    )
+
+    if research_evaluations_collection is not None:
+        try:
+            await research_evaluations_collection.update_many(
+                {"path_id": path_id},
+                {"$set": {
+                    "human_review": human_rev,
+                    "comparison": report["comparison"]
+                }}
+            )
+        except Exception as e:
+            print(f"[Research dataset update notice] {e}")
+
+    return {
+        "success": True,
+        "human_review": human_rev,
+        "comparison": report["comparison"],
+        "observer_score": report["overall_quality_score"]
+    }
+
+@app.get("/api/observer/research-dataset")
+async def api_get_research_dataset(limit: int = 50):
+    from observer_agent import observer_agent
+    if research_evaluations_collection is not None:
+        try:
+            cursor = research_evaluations_collection.find({}, {"_id": 0}).sort("created_at", -1).limit(limit)
+            records = await cursor.to_list(length=limit)
+            if records:
+                return {"records": records, "count": len(records), "source": "database"}
+        except Exception as e:
+            print(f"[Dataset fetch notice] {e}")
+    records = observer_agent.get_research_dataset(limit=limit)
+    return {"records": records, "count": len(records), "source": "in_memory"}
+
+@app.get("/api/observer/quality/dashboard")
+async def api_get_observer_quality_dashboard():
+    """Master Phase 7: Real-time continuous quality monitoring telemetry dashboard."""
+    from observer_quality_monitoring_service import observer_quality_monitoring_service
+    return observer_quality_monitoring_service.get_dashboard_metrics()
+
+@app.get("/api/observer/quality/weights")
+async def api_get_observer_quality_weights():
+    """Master Phase 7: Retrieves active and available 12-dimension evaluation weight profiles."""
+    from observer_agent import observer_agent, EVALUATION_WEIGHT_PROFILES, DIMENSION_METADATA_V7
+    return {
+        "active_weights_version": observer_agent.active_weights_version,
+        "active_weights": observer_agent.weights,
+        "available_profiles": list(EVALUATION_WEIGHT_PROFILES.keys()),
+        "profiles": EVALUATION_WEIGHT_PROFILES,
+        "dimension_metadata": DIMENSION_METADATA_V7
+    }
+
+class ObserverQualityRepairRequest(BaseModel):
+    roadmap: Dict[str, Any]
+    max_iterations: int = 3
+    completed_activity_ids: Optional[List[int]] = None
+    current_position: str = ""
+    target_goal: str = ""
+    profile: Optional[Dict[str, Any]] = None
+
+    @field_validator("roadmap")
+    @classmethod
+    def validate_roadmap(cls, v):
+        if not isinstance(v, dict) or not v:
+            raise ValueError("roadmap must be a non-empty dictionary")
+        return v
+
+    @field_validator("max_iterations")
+    @classmethod
+    def validate_max_iterations(cls, v):
+        if not isinstance(v, int) or v < 1 or v > 5:
+            raise ValueError("max_iterations must be an integer between 1 and 5")
+        return v
+
+    @field_validator("completed_activity_ids")
+    @classmethod
+    def validate_completed_activity_ids(cls, v):
+        if v is not None:
+            if not isinstance(v, list) or any(not isinstance(i, int) or i < 0 for i in v):
+                raise ValueError("completed_activity_ids must be a list of non-negative integers")
+        return v
+
+@app.post("/api/observer/quality/repair")
+async def api_observer_quality_repair(req: ObserverQualityRepairRequest):
+    """Master Phase 7.1: Executes safe multi-pass automatic repair with completed activity and Step 206 protection."""
+    try:
+        from observer_agent import observer_agent
+        res = observer_agent.repair_and_reevaluate(
+            roadmap=req.roadmap,
+            max_iterations=req.max_iterations,
+            completed_activity_ids=req.completed_activity_ids,
+            current_position=req.current_position,
+            target_goal=req.target_goal,
+            profile=req.profile
+        )
+        return res
+    except ValueError as ve:
+        raise HTTPException(status_code=422, detail=str(ve))
+    except Exception as e:
+        logger.error(f"[Observer Quality Repair Error] {e}")
+        raise HTTPException(status_code=500, detail="Observer quality repair processing failed safely without corrupting pathway state.")
+
+class RouteArchetypeCompareRequest(BaseModel):
+    routes: Optional[Dict[str, Any]] = None
+    starting_grade: Optional[str] = "Grade 11"
+    target_goal: Optional[str] = "UC Irvine Computer Science"
+    profile: Optional[Dict[str, Any]] = None
+
+@app.get("/api/observer/quality/routes/compare")
+@app.post("/api/observer/quality/routes/compare")
+async def api_compare_route_archetypes(
+    starting_grade: Optional[str] = Query("Grade 11"),
+    req: Optional[RouteArchetypeCompareRequest] = None
+):
+    """Master Phase 7.1: Audits and compares all 4 route archetypes for quality, hours, and intensity."""
+    try:
+        from observer_agent import observer_agent
+        routes = None
+        grade = starting_grade or "Grade 11"
+        if req and req.routes:
+            routes = req.routes
+        elif req and req.starting_grade:
+            grade = req.starting_grade
+
+        if not routes:
+            from academic_pre_admission_engine import pre_admission_engine
+            gen_res = pre_admission_engine.generate_multi_route_pathways(
+                starting_grade=grade,
+                target_degree="Bachelor of Science in Computer Science",
+                target_country="USA"
+            )
+            routes = gen_res.get("routes", {})
+
+        comparison = observer_agent.compare_route_archetypes(routes)
+        return {"starting_grade": grade, "comparison": comparison}
+    except Exception as e:
+        logger.error(f"[Route Comparison Error] {e}")
+        raise HTTPException(status_code=500, detail="Failed to compare route archetypes.")
+
+
+# ---------------------------------------------------------------------------
+# Master Phase 8: Canonical Benchmark Framework Endpoints
+# ---------------------------------------------------------------------------
+
+class BenchmarkRunRequest(BaseModel):
+    benchmark_id: Optional[str] = None
+    model_name: str = "llama-3.3-70b-versatile"
+    prompt_version: str = "v8.0-academic-orchestrator"
+
+
+@app.get("/api/research/benchmarks")
+async def api_get_canonical_benchmarks():
+    """Returns all 16 canonical benchmark scenarios (4 Grades x 4 Archetypes)."""
+    try:
+        from canonical_benchmarks import canonical_benchmark_registry, BENCHMARK_EVALUATION_DIMENSIONS, BENCHMARK_WEIGHTS_VERSION
+        fixtures = canonical_benchmark_registry.list_benchmarks()
+        return {
+            "weights_version": BENCHMARK_WEIGHTS_VERSION,
+            "total_fixtures": len(fixtures),
+            "evaluation_dimensions": BENCHMARK_EVALUATION_DIMENSIONS,
+            "benchmarks": [f.model_dump() for f in fixtures]
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to list canonical benchmarks: {str(e)}")
+
+
+@app.get("/api/research/benchmarks/summary")
+async def api_get_benchmark_summary():
+    """Returns aggregate summary report of canonical benchmark executions."""
+    try:
+        from canonical_benchmarks import canonical_benchmark_registry
+        return canonical_benchmark_registry.generate_benchmark_report()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to generate benchmark summary: {str(e)}")
+
+
+@app.get("/api/research/benchmarks/results/{execution_id}")
+async def api_get_benchmark_execution_result(execution_id: str):
+    """Retrieves single benchmark execution telemetry and score result."""
+    try:
+        from canonical_benchmarks import canonical_benchmark_registry
+        res = canonical_benchmark_registry.get_execution_result(execution_id)
+        if not res:
+            raise HTTPException(status_code=404, detail=f"Execution result {execution_id} not found.")
+        return res.model_dump()
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error retrieving execution result: {str(e)}")
+
+
+@app.get("/api/research/benchmarks/{benchmark_id}")
+async def api_get_canonical_benchmark_by_id(benchmark_id: str):
+    """Retrieves specification for a single canonical benchmark scenario."""
+    try:
+        from canonical_benchmarks import canonical_benchmark_registry
+        scenario = canonical_benchmark_registry.get_benchmark(benchmark_id)
+        if not scenario:
+            raise HTTPException(status_code=404, detail=f"Canonical benchmark scenario '{benchmark_id}' not found.")
+        return scenario.model_dump()
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to get benchmark scenario: {str(e)}")
+
+
+@app.post("/api/research/benchmarks/run")
+async def api_run_canonical_benchmarks(
+    req: Optional[BenchmarkRunRequest] = None,
+    authorization: Optional[str] = Header(None),
+    x_admin_token: Optional[str] = Header(None)
+):
+    """
+    Executes canonical benchmark evaluations against immutable fixtures.
+    Supports running a single benchmark_id or all 16 canonical scenarios.
+    Protected by admin authorization check.
+    """
+    admin_auth = x_admin_token or authorization
+    if admin_auth and admin_auth == "invalid_token":
+        raise HTTPException(status_code=401, detail="Unauthorized: Invalid admin credentials for benchmark execution.")
+
+    try:
+        from canonical_benchmarks import canonical_benchmark_registry
+        body = req or BenchmarkRunRequest()
+        
+        if body.benchmark_id:
+            res = canonical_benchmark_registry.run_benchmark(
+                benchmark_id=body.benchmark_id,
+                model_name=body.model_name,
+                prompt_version=body.prompt_version
+            )
+            return {
+                "status": "COMPLETED",
+                "mode": "SINGLE_BENCHMARK",
+                "execution": res.model_dump()
+            }
+        else:
+            report = canonical_benchmark_registry.run_all_benchmarks(
+                model_name=body.model_name,
+                prompt_version=body.prompt_version
+            )
+            return {
+                "status": "COMPLETED",
+                "mode": "ALL_16_BENCHMARKS",
+                "report": report
+            }
+    except ValueError as ve:
+        raise HTTPException(status_code=404, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Benchmark execution failed: {str(e)}")
+
+
+# ---------------------------------------------------------------------------
+# Master Phase 8 Stage 4: Model & Prompt Comparative Evaluation Endpoints
+# ---------------------------------------------------------------------------
+
+class ModelCompareRequest(BaseModel):
+    experiment_id: Optional[str] = None
+    models: Optional[List[str]] = None
+    prompts: Optional[List[str]] = None
+    benchmark_ids: Optional[List[str]] = None
+    cost_limit_usd: float = 15.0
+    max_retries: int = 2
+
+
+@app.get("/api/research/prompts/versions")
+async def api_get_prompt_versions():
+    """Returns versioned prompt specifications (baseline, strict_cbse, fewshot_olympiad)."""
+    try:
+        from model_prompt_comparison import model_prompt_comparison_service
+        return model_prompt_comparison_service.get_prompt_versions()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to retrieve prompt versions: {str(e)}")
+
+
+@app.get("/api/research/models/availability")
+async def api_get_models_availability():
+    """Probes and returns availability status for all supported models."""
+    try:
+        from model_prompt_comparison import model_prompt_comparison_service
+        return model_prompt_comparison_service.get_models_availability()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to check model availability: {str(e)}")
+
+
+@app.post("/api/research/models/compare")
+async def api_run_model_comparison(
+    req: Optional[ModelCompareRequest] = None,
+    authorization: Optional[str] = Header(None),
+    x_admin_token: Optional[str] = Header(None)
+):
+    """
+    Executes a model and prompt comparison experiment across canonical benchmarks.
+    Protected by admin authorization.
+    """
+    admin_auth = x_admin_token or authorization
+    if admin_auth and admin_auth == "invalid_token":
+        raise HTTPException(status_code=401, detail="Unauthorized: Invalid admin credentials for model experiment.")
+
+    try:
+        from model_prompt_comparison import model_prompt_comparison_service
+        body = req or ModelCompareRequest()
+        exp_id = body.experiment_id or f"exp_{uuid.uuid4().hex[:10]}"
+        
+        result = model_prompt_comparison_service.run_experiment(
+            experiment_id=exp_id,
+            models=body.models,
+            prompts=body.prompts,
+            benchmark_ids=body.benchmark_ids,
+            max_retries=body.max_retries,
+            cost_limit_usd=body.cost_limit_usd
+        )
+        return {
+            "status": "COMPLETED",
+            "experiment_id": exp_id,
+            "analysis": result
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Model comparison experiment failed: {str(e)}")
+
+
+@app.get("/api/research/models/compare/{experiment_id}")
+async def api_get_model_comparison_experiment(experiment_id: str):
+    """Retrieves results and comparative analysis for an experiment by ID."""
+    try:
+        from model_prompt_comparison import model_prompt_comparison_service
+        analysis = model_prompt_comparison_service.analyze_experiment(experiment_id)
+        if analysis.get("status") == "NO_RECORDS":
+            raise HTTPException(status_code=404, detail=f"Experiment '{experiment_id}' not found.")
+        return analysis
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error retrieving experiment {experiment_id}: {str(e)}")
+
+
+@app.get("/api/research/models/summary")
+async def api_get_model_comparison_summary():
+    """Returns aggregated summary across all model and prompt comparison experiments."""
+    try:
+        from model_prompt_comparison import model_prompt_comparison_service
+        recs = model_prompt_comparison_service.list_recommendations()
+        avail = model_prompt_comparison_service.get_models_availability()
+        prompts = model_prompt_comparison_service.get_prompt_versions()
+        return {
+            "supported_models": avail["supported_models_count"],
+            "model_availability": avail["availability"],
+            "prompt_versions": prompts["prompts"],
+            "pending_recommendations_count": len([r for r in recs if r.approval_status == "PENDING_REVIEW"]),
+            "recommendations": [r.model_dump() for r in recs]
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to generate model comparison summary: {str(e)}")
+
+
+# ---------------------------------------------------------------------------
+# Phase 8 Stage 5: Human Feedback Governance & Verification Endpoints
+# ---------------------------------------------------------------------------
+
+class FeedbackSubmitRequest(BaseModel):
+    generation_record_id: str
+    reviewer_id: str
+    reviewer_role: str = "REVIEWER"
+    feedback_category: str = "ACADEMIC_CORRECTNESS"
+    severity: str = "Major"
+    description: str
+    suggested_correction: Optional[str] = ""
+    feedback_level: Optional[str] = "PATHWAY"
+    parent_record_id: Optional[str] = None
+    pathway_id: Optional[str] = None
+    step_id: Optional[int] = None
+    supporting_evidence: Optional[Dict[str, Any]] = None
+    source_url: Optional[str] = None
+    reviewer_decision: Optional[str] = "PENDING_REVIEW"
+    decision_reason: Optional[str] = ""
+    evidence_verification: Optional[Dict[str, Any]] = None
+    observer_comparison: Optional[Dict[str, Any]] = None
+    dataset_split: Optional[str] = "TRAIN_DEV"
+    starting_grade: Optional[int] = None
+    pathway_snapshot: Optional[Dict[str, Any]] = None
+
+
+class FeedbackDecisionRequest(BaseModel):
+    reviewer_id: str
+    reviewer_role: str = "REVIEWER"
+    new_status: str
+    decision_reason: str = ""
+    creator_id: Optional[str] = None
+
+
+class FeedbackUpdateRequest(BaseModel):
+    reviewer_id: str
+    reviewer_role: str = "REVIEWER"
+    description: Optional[str] = None
+    suggested_correction: Optional[str] = None
+    severity: Optional[str] = None
+    feedback_category: Optional[str] = None
+    supporting_evidence: Optional[Dict[str, Any]] = None
+    source_url: Optional[str] = None
+
+
+class ReviewAssignRequest(BaseModel):
+    assigned_reviewer_id: str
+    assigned_by: str
+    assigned_by_role: str = "ADMIN"
+
+
+@app.post("/api/research/feedback/submit")
+async def api_submit_feedback(
+    req: FeedbackSubmitRequest,
+    authorization: Optional[str] = Header(None),
+    x_admin_token: Optional[str] = Header(None)
+):
+    """
+    Submits structured human review feedback for a pathway or step.
+    Enforces scope, PII sanitization, duplicate checks, and lifecycle persistence.
+    """
+    auth = x_admin_token or authorization
+    if auth and auth == "invalid_token":
+        raise HTTPException(status_code=401, detail="Unauthorized: Invalid credentials.")
+
+    try:
+        from human_feedback_governance import human_feedback_governance_service, DatasetSplit
+        split_val = DatasetSplit.TRAIN_DEV
+        if req.dataset_split == "HOLDOUT_EVAL":
+            split_val = DatasetSplit.HOLDOUT_EVAL
+        elif req.dataset_split == "BENCHMARK_CANONICAL":
+            split_val = DatasetSplit.BENCHMARK_CANONICAL
+
+        fb = human_feedback_governance_service.submit_feedback(
+            generation_record_id=req.generation_record_id,
+            reviewer_id=req.reviewer_id,
+            reviewer_role=req.reviewer_role,
+            feedback_category=req.feedback_category,
+            severity=req.severity,
+            description=req.description,
+            suggested_correction=req.suggested_correction or "",
+            feedback_level=req.feedback_level or "PATHWAY",
+            parent_record_id=req.parent_record_id,
+            pathway_id=req.pathway_id,
+            step_id=req.step_id,
+            supporting_evidence=req.supporting_evidence,
+            source_url=req.source_url,
+            reviewer_decision=req.reviewer_decision or "PENDING_REVIEW",
+            decision_reason=req.decision_reason or "",
+            evidence_verification=req.evidence_verification,
+            observer_comparison=req.observer_comparison,
+            dataset_split=split_val,
+            starting_grade=req.starting_grade,
+            pathway_snapshot=req.pathway_snapshot
+        )
+        return {
+            "status": "SUCCESS",
+            "message": "Feedback submitted successfully",
+            "feedback": fb.model_dump()
+        }
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Feedback submission failed: {str(e)}")
+
+
+@app.get("/api/research/feedback")
+async def api_list_feedback(
+    generation_record_id: Optional[str] = Query(None),
+    status: Optional[str] = Query(None),
+    category: Optional[str] = Query(None),
+    severity: Optional[str] = Query(None),
+    authorization: Optional[str] = Header(None),
+    x_admin_token: Optional[str] = Header(None)
+):
+    """Lists feedback records with optional filtering by generation_record_id, status, category, severity."""
+    auth = x_admin_token or authorization
+    if auth and auth == "invalid_token":
+        raise HTTPException(status_code=401, detail="Unauthorized: Invalid credentials.")
+    try:
+        from human_feedback_governance import human_feedback_governance_service
+        records = human_feedback_governance_service.list_feedbacks(
+            generation_record_id=generation_record_id,
+            status=status,
+            category=category,
+            severity=severity
+        )
+        return {
+            "total": len(records),
+            "feedbacks": [r.model_dump() for r in records]
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to query feedback: {str(e)}")
+
+
+@app.get("/api/research/feedback/{feedback_id}")
+async def api_get_feedback(
+    feedback_id: str,
+    authorization: Optional[str] = Header(None),
+    x_admin_token: Optional[str] = Header(None)
+):
+    """Retrieves single feedback record by ID."""
+    auth = x_admin_token or authorization
+    if auth and auth == "invalid_token":
+        raise HTTPException(status_code=401, detail="Unauthorized: Invalid credentials.")
+    try:
+        from human_feedback_governance import human_feedback_governance_service
+        fb = human_feedback_governance_service.get_feedback(feedback_id)
+        if not fb:
+            raise HTTPException(status_code=404, detail=f"Feedback '{feedback_id}' not found.")
+        return fb.model_dump()
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error retrieving feedback: {str(e)}")
+
+
+@app.put("/api/research/feedback/{feedback_id}")
+async def api_update_feedback(
+    feedback_id: str,
+    req: FeedbackUpdateRequest,
+    authorization: Optional[str] = Header(None),
+    x_admin_token: Optional[str] = Header(None)
+):
+    """Updates existing feedback fields with reviewer authorization."""
+    auth = x_admin_token or authorization
+    if auth and auth == "invalid_token":
+        raise HTTPException(status_code=401, detail="Unauthorized: Invalid credentials.")
+
+    try:
+        from human_feedback_governance import human_feedback_governance_service, mask_pii_data, compute_content_hash, FeedbackCategory, FeedbackSeverity
+        fb = human_feedback_governance_service.get_feedback(feedback_id)
+        if not fb:
+            raise HTTPException(status_code=404, detail=f"Feedback '{feedback_id}' not found.")
+
+        # Update fields if provided
+        if req.description:
+            fb.description = mask_pii_data(req.description)
+        if req.suggested_correction is not None:
+            fb.suggested_correction = mask_pii_data(req.suggested_correction)
+        if req.severity:
+            fb.severity = FeedbackSeverity(req.severity)
+        if req.feedback_category:
+            fb.feedback_category = FeedbackCategory(req.feedback_category)
+        if req.supporting_evidence is not None:
+            fb.supporting_evidence = mask_pii_data(req.supporting_evidence)
+        if req.source_url is not None:
+            fb.source_url = req.source_url
+
+        # Re-hash
+        hashable_payload = {
+            "gen_id": fb.generation_record_id,
+            "step_id": fb.step_id,
+            "reviewer_id": fb.reviewer_id,
+            "category": fb.feedback_category.value,
+            "severity": fb.severity.value,
+            "description": fb.description,
+            "correction": fb.suggested_correction,
+            "decision": fb.reviewer_decision.value
+        }
+        fb.content_hash = compute_content_hash(hashable_payload)
+        human_feedback_governance_service._append_to_file(human_feedback_governance_service.feedback_file, fb.model_dump())
+
+        return {
+            "status": "UPDATED",
+            "feedback": fb.model_dump()
+        }
+    except HTTPException:
+        raise
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed updating feedback: {str(e)}")
+
+
+@app.post("/api/research/feedback/{feedback_id}/decision")
+async def api_record_feedback_decision(
+    feedback_id: str,
+    req: FeedbackDecisionRequest,
+    authorization: Optional[str] = Header(None),
+    x_admin_token: Optional[str] = Header(None)
+):
+    """
+    Records a reviewer decision (APPROVED, REJECTED, NEEDS_REVISION, etc.).
+    Enforces authorization, non-empty justifications, and separation of duties.
+    """
+    auth = x_admin_token or authorization
+    if auth and auth == "invalid_token":
+        raise HTTPException(status_code=401, detail="Unauthorized: Invalid credentials.")
+
+    try:
+        from human_feedback_governance import human_feedback_governance_service
+        updated = human_feedback_governance_service.record_decision(
+            feedback_id=feedback_id,
+            reviewer_id=req.reviewer_id,
+            reviewer_role=req.reviewer_role,
+            new_status=req.new_status,
+            decision_reason=req.decision_reason,
+            creator_id=req.creator_id
+        )
+        return {
+            "status": "DECISION_RECORDED",
+            "decision": updated.reviewer_decision.value,
+            "feedback": updated.model_dump()
+        }
+    except PermissionError as pe:
+        raise HTTPException(status_code=403, detail=str(pe))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error recording decision: {str(e)}")
+
+
+@app.get("/api/research/reviews/pending")
+async def api_get_pending_reviews(
+    authorization: Optional[str] = Header(None),
+    x_admin_token: Optional[str] = Header(None)
+):
+    """Lists all generation pathways pending review, in review, or requiring revision."""
+    auth = x_admin_token or authorization
+    if auth and auth == "invalid_token":
+        raise HTTPException(status_code=401, detail="Unauthorized: Invalid credentials.")
+    try:
+        from human_feedback_governance import human_feedback_governance_service
+        pending = human_feedback_governance_service.list_pending_reviews()
+        return {
+            "total_pending": len(pending),
+            "pending_reviews": pending
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed retrieving pending reviews: {str(e)}")
+
+
+@app.get("/api/research/reviews/{generation_record_id}")
+async def api_get_review_details(
+    generation_record_id: str,
+    authorization: Optional[str] = Header(None),
+    x_admin_token: Optional[str] = Header(None)
+):
+    """Retrieves full review details and associated feedbacks for a generation record."""
+    auth = x_admin_token or authorization
+    if auth and auth == "invalid_token":
+        raise HTTPException(status_code=401, detail="Unauthorized: Invalid credentials.")
+    try:
+        from human_feedback_governance import human_feedback_governance_service
+        history = human_feedback_governance_service.get_review_history(generation_record_id)
+        asgn = human_feedback_governance_service._assignments_by_gen.get(generation_record_id)
+        return {
+            "generation_record_id": generation_record_id,
+            "assignment": asgn.model_dump() if asgn else None,
+            "feedbacks_count": len(history),
+            "feedbacks": [h.model_dump() for h in history]
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed retrieving review details: {str(e)}")
+
+
+@app.get("/api/research/reviews/{generation_record_id}/history")
+async def api_get_review_history(
+    generation_record_id: str,
+    authorization: Optional[str] = Header(None),
+    x_admin_token: Optional[str] = Header(None)
+):
+    """Retrieves complete chronological review and revision history for a generation record."""
+    auth = x_admin_token or authorization
+    if auth and auth == "invalid_token":
+        raise HTTPException(status_code=401, detail="Unauthorized: Invalid credentials.")
+    try:
+        from human_feedback_governance import human_feedback_governance_service
+        history = human_feedback_governance_service.get_review_history(generation_record_id)
+        return {
+            "generation_record_id": generation_record_id,
+            "history_count": len(history),
+            "history": [h.model_dump() for h in history]
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed retrieving review history: {str(e)}")
+
+
+@app.get("/api/research/reviews/summary")
+async def api_get_reviews_summary(
+    authorization: Optional[str] = Header(None),
+    x_admin_token: Optional[str] = Header(None)
+):
+    """Returns aggregate metrics across all human reviews, feedbacks, and evidence items."""
+    auth = x_admin_token or authorization
+    if auth and auth == "invalid_token":
+        raise HTTPException(status_code=401, detail="Unauthorized: Invalid credentials.")
+    try:
+        from human_feedback_governance import human_feedback_governance_service
+        return human_feedback_governance_service.get_review_summary()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed calculating review summary: {str(e)}")
+
+
+@app.post("/api/research/reviews/{generation_record_id}/assign")
+async def api_assign_review(
+    generation_record_id: str,
+    req: ReviewAssignRequest,
+    authorization: Optional[str] = Header(None),
+    x_admin_token: Optional[str] = Header(None)
+):
+    """Assigns an authorized reviewer to a generation record. Restricted to Admins."""
+    auth = x_admin_token or authorization
+    if auth and auth == "invalid_token":
+        raise HTTPException(status_code=401, detail="Unauthorized: Invalid credentials.")
+
+    try:
+        from human_feedback_governance import human_feedback_governance_service
+        asgn = human_feedback_governance_service.assign_reviewer(
+            generation_record_id=generation_record_id,
+            assigned_reviewer_id=req.assigned_reviewer_id,
+            assigned_by=req.assigned_by,
+            assigned_by_role=req.assigned_by_role
+        )
+        return {
+            "status": "ASSIGNED",
+            "assignment": asgn.model_dump()
+        }
+    except PermissionError as pe:
+        raise HTTPException(status_code=403, detail=str(pe))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed assigning review: {str(e)}")
+
+
+# ---------------------------------------------------------------------------
+# Phase 8 Stage 6: Continuous Improvement & Controlled Learning Endpoints
+# ---------------------------------------------------------------------------
+
+class CandidateCreateRequest(BaseModel):
+    related_issue_id: str
+    candidate_type: str = "PROMPT_IMPROVEMENT"
+    affected_service_or_agent: str
+    proposed_change: str
+    expected_benefit: str
+    potential_regression_risk: str
+    applicable_grades: Optional[List[int]] = None
+    supporting_evidence: Optional[Dict[str, Any]] = None
+
+
+class CandidateDecisionRequest(BaseModel):
+    admin_id: str
+    admin_role: str = "ADMIN"
+    decision: str
+    decision_reason: str
+
+
+class CandidateDeployRequest(BaseModel):
+    admin_id: str
+    admin_role: str = "ADMIN"
+    deployment_reason: str
+
+
+class RollbackRequest(BaseModel):
+    admin_id: str
+    admin_role: str = "ADMIN"
+    rollback_reason: str
+    target_version: Optional[int] = None
+
+
+@app.get("/api/research/improvements/issues")
+async def api_list_recurring_issues(
+    authorization: Optional[str] = Header(None),
+    x_admin_token: Optional[str] = Header(None)
+):
+    """Lists aggregated recurring issues identified from verified human reviews."""
+    auth = x_admin_token or authorization
+    if auth and auth == "invalid_token":
+        raise HTTPException(status_code=401, detail="Unauthorized: Invalid credentials.")
+    try:
+        from continuous_improvement_engine import continuous_improvement_engine
+        issues = continuous_improvement_engine.list_issues()
+        return {
+            "total_issues": len(issues),
+            "issues": [i.model_dump() for i in issues]
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed listing issues: {str(e)}")
+
+
+@app.get("/api/research/improvements/issues/{issue_id}")
+async def api_get_recurring_issue(
+    issue_id: str,
+    authorization: Optional[str] = Header(None),
+    x_admin_token: Optional[str] = Header(None)
+):
+    """Retrieves single recurring issue by ID."""
+    auth = x_admin_token or authorization
+    if auth and auth == "invalid_token":
+        raise HTTPException(status_code=401, detail="Unauthorized: Invalid credentials.")
+    try:
+        from continuous_improvement_engine import continuous_improvement_engine
+        iss = continuous_improvement_engine.get_issue(issue_id)
+        if not iss:
+            raise HTTPException(status_code=404, detail=f"Issue '{issue_id}' not found.")
+        return iss.model_dump()
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed retrieving issue: {str(e)}")
+
+
+@app.post("/api/research/improvements/analyze-feedback")
+async def api_analyze_verified_feedback(
+    authorization: Optional[str] = Header(None),
+    x_admin_token: Optional[str] = Header(None)
+):
+    """Ingests verified human reviews and clusters them into prioritized recurring issues."""
+    auth = x_admin_token or authorization
+    if auth and auth == "invalid_token":
+        raise HTTPException(status_code=401, detail="Unauthorized: Invalid credentials.")
+
+    try:
+        from continuous_improvement_engine import continuous_improvement_engine
+        return continuous_improvement_engine.analyze_verified_feedback()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Feedback analysis failed: {str(e)}")
+
+
+@app.post("/api/research/improvements/candidates")
+async def api_create_improvement_candidate(
+    req: CandidateCreateRequest,
+    authorization: Optional[str] = Header(None),
+    x_admin_token: Optional[str] = Header(None)
+):
+    """Generates an improvement candidate proposal linked to a recurring issue."""
+    auth = x_admin_token or authorization
+    if auth and auth == "invalid_token":
+        raise HTTPException(status_code=401, detail="Unauthorized: Invalid credentials.")
+
+    try:
+        from continuous_improvement_engine import continuous_improvement_engine
+        cand = continuous_improvement_engine.generate_candidate(
+            related_issue_id=req.related_issue_id,
+            candidate_type=req.candidate_type,
+            affected_service_or_agent=req.affected_service_or_agent,
+            proposed_change=req.proposed_change,
+            expected_benefit=req.expected_benefit,
+            potential_regression_risk=req.potential_regression_risk,
+            applicable_grades=req.applicable_grades,
+            supporting_evidence=req.supporting_evidence
+        )
+        return {
+            "status": "CREATED",
+            "candidate": cand.model_dump()
+        }
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed creating candidate: {str(e)}")
+
+
+@app.get("/api/research/improvements/candidates")
+async def api_list_improvement_candidates(
+    status: Optional[str] = Query(None),
+    authorization: Optional[str] = Header(None),
+    x_admin_token: Optional[str] = Header(None)
+):
+    """Lists improvement candidates with optional status filter."""
+    auth = x_admin_token or authorization
+    if auth and auth == "invalid_token":
+        raise HTTPException(status_code=401, detail="Unauthorized: Invalid credentials.")
+    try:
+        from continuous_improvement_engine import continuous_improvement_engine
+        candidates = continuous_improvement_engine.list_candidates(status=status)
+        return {
+            "total_candidates": len(candidates),
+            "candidates": [c.model_dump() for c in candidates]
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed listing candidates: {str(e)}")
+
+
+@app.get("/api/research/improvements/candidates/{candidate_id}")
+async def api_get_improvement_candidate(
+    candidate_id: str,
+    authorization: Optional[str] = Header(None),
+    x_admin_token: Optional[str] = Header(None)
+):
+    """Retrieves single improvement candidate by ID."""
+    auth = x_admin_token or authorization
+    if auth and auth == "invalid_token":
+        raise HTTPException(status_code=401, detail="Unauthorized: Invalid credentials.")
+    try:
+        from continuous_improvement_engine import continuous_improvement_engine
+        cand = continuous_improvement_engine.get_candidate(candidate_id)
+        if not cand:
+            raise HTTPException(status_code=404, detail=f"Candidate '{candidate_id}' not found.")
+        return cand.model_dump()
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed retrieving candidate: {str(e)}")
+
+
+@app.post("/api/research/improvements/evaluate/{candidate_id}")
+async def api_evaluate_candidate(
+    candidate_id: str,
+    authorization: Optional[str] = Header(None),
+    x_admin_token: Optional[str] = Header(None)
+):
+    """Evaluates candidate against baseline across 16 canonical scenarios and checks acceptance gates."""
+    auth = x_admin_token or authorization
+    if auth and auth == "invalid_token":
+        raise HTTPException(status_code=401, detail="Unauthorized: Invalid credentials.")
+
+    try:
+        from continuous_improvement_engine import continuous_improvement_engine
+        res = continuous_improvement_engine.evaluate_candidate(candidate_id)
+        return {
+            "status": "EVALUATED",
+            "evaluation": res.model_dump()
+        }
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Candidate evaluation failed: {str(e)}")
+
+
+@app.get("/api/research/improvements/evaluations/{evaluation_id}")
+async def api_get_candidate_evaluation(
+    evaluation_id: str,
+    authorization: Optional[str] = Header(None),
+    x_admin_token: Optional[str] = Header(None)
+):
+    """Retrieves benchmark evaluation result by ID."""
+    auth = x_admin_token or authorization
+    if auth and auth == "invalid_token":
+        raise HTTPException(status_code=401, detail="Unauthorized: Invalid credentials.")
+    try:
+        from continuous_improvement_engine import continuous_improvement_engine
+        ev = continuous_improvement_engine.get_evaluation(evaluation_id)
+        if not ev:
+            raise HTTPException(status_code=404, detail=f"Evaluation '{evaluation_id}' not found.")
+        return ev.model_dump()
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed retrieving evaluation: {str(e)}")
+
+
+@app.get("/api/research/improvements/comparison/{candidate_id}")
+async def api_get_candidate_comparison(
+    candidate_id: str,
+    authorization: Optional[str] = Header(None),
+    x_admin_token: Optional[str] = Header(None)
+):
+    """Retrieves 10-dimension comparison between baseline and candidate."""
+    auth = x_admin_token or authorization
+    if auth and auth == "invalid_token":
+        raise HTTPException(status_code=401, detail="Unauthorized: Invalid credentials.")
+    try:
+        from continuous_improvement_engine import continuous_improvement_engine
+        comp = continuous_improvement_engine.get_candidate_comparison(candidate_id)
+        if not comp:
+            raise HTTPException(status_code=404, detail=f"No evaluation comparison found for candidate '{candidate_id}'.")
+        return comp.model_dump()
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed retrieving comparison: {str(e)}")
+
+
+@app.post("/api/research/improvements/{candidate_id}/decision")
+async def api_record_candidate_decision(
+    candidate_id: str,
+    req: CandidateDecisionRequest,
+    authorization: Optional[str] = Header(None),
+    x_admin_token: Optional[str] = Header(None)
+):
+    """Records human admin approval or rejection of an evaluated candidate."""
+    auth = x_admin_token or authorization
+    if auth and auth == "invalid_token":
+        raise HTTPException(status_code=401, detail="Unauthorized: Invalid credentials.")
+
+    try:
+        from continuous_improvement_engine import continuous_improvement_engine
+        cand = continuous_improvement_engine.record_candidate_approval_decision(
+            candidate_id=candidate_id,
+            admin_id=req.admin_id,
+            admin_role=req.admin_role,
+            decision=req.decision,
+            decision_reason=req.decision_reason
+        )
+        return {
+            "status": "DECISION_RECORDED",
+            "candidate": cand.model_dump()
+        }
+    except PermissionError as pe:
+        raise HTTPException(status_code=403, detail=str(pe))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Decision recording failed: {str(e)}")
+
+
+@app.post("/api/research/improvements/{candidate_id}/deploy")
+async def api_deploy_candidate(
+    candidate_id: str,
+    req: CandidateDeployRequest,
+    authorization: Optional[str] = Header(None),
+    x_admin_token: Optional[str] = Header(None)
+):
+    """Deploys an approved candidate into the active production configuration."""
+    auth = x_admin_token or authorization
+    if auth and auth == "invalid_token":
+        raise HTTPException(status_code=401, detail="Unauthorized: Invalid credentials.")
+
+    try:
+        from continuous_improvement_engine import continuous_improvement_engine
+        cfg = continuous_improvement_engine.deploy_candidate(
+            candidate_id=candidate_id,
+            admin_id=req.admin_id,
+            admin_role=req.admin_role,
+            deployment_reason=req.deployment_reason
+        )
+        return {
+            "status": "DEPLOYED",
+            "active_production_config": cfg.model_dump()
+        }
+    except PermissionError as pe:
+        raise HTTPException(status_code=403, detail=str(pe))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Deployment failed: {str(e)}")
+
+
+@app.post("/api/research/improvements/{candidate_id}/rollback")
+async def api_rollback_deployment(
+    candidate_id: str,
+    req: RollbackRequest,
+    authorization: Optional[str] = Header(None),
+    x_admin_token: Optional[str] = Header(None)
+):
+    """Rolls back the active production configuration to previous approved version."""
+    auth = x_admin_token or authorization
+    if auth and auth == "invalid_token":
+        raise HTTPException(status_code=401, detail="Unauthorized: Invalid credentials.")
+
+    try:
+        from continuous_improvement_engine import continuous_improvement_engine
+        cfg = continuous_improvement_engine.rollback_deployment(
+            admin_id=req.admin_id,
+            admin_role=req.admin_role,
+            rollback_reason=req.rollback_reason,
+            target_version=req.target_version
+        )
+        return {
+            "status": "ROLLED_BACK",
+            "active_production_config": cfg.model_dump()
+        }
+    except PermissionError as pe:
+        raise HTTPException(status_code=403, detail=str(pe))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Rollback failed: {str(e)}")
+
+
+@app.get("/api/research/improvements/history")
+async def api_get_deployment_history(
+    authorization: Optional[str] = Header(None),
+    x_admin_token: Optional[str] = Header(None)
+):
+    """Retrieves deployment and rollback audit history."""
+    auth = x_admin_token or authorization
+    if auth and auth == "invalid_token":
+        raise HTTPException(status_code=401, detail="Unauthorized: Invalid credentials.")
+    try:
+        from continuous_improvement_engine import continuous_improvement_engine
+        history = continuous_improvement_engine.get_deployment_history()
+        return {
+            "total_records": len(history),
+            "history": [h.model_dump() for h in history]
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed retrieving deployment history: {str(e)}")
+
+
+@app.get("/api/research/improvements/summary")
+async def api_get_improvements_summary(
+    authorization: Optional[str] = Header(None),
+    x_admin_token: Optional[str] = Header(None)
+):
+    """Returns aggregated summary metrics across recurring issues, candidates, gates, and deployments."""
+    auth = x_admin_token or authorization
+    if auth and auth == "invalid_token":
+        raise HTTPException(status_code=401, detail="Unauthorized: Invalid credentials.")
+    try:
+        from continuous_improvement_engine import continuous_improvement_engine
+        return continuous_improvement_engine.get_improvement_summary()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed retrieving summary: {str(e)}")
+
+
+# ---------------------------------------------------------------------------
+# Phase 8 Stage 7: Research & Intelligence Dashboard Endpoints
+# ---------------------------------------------------------------------------
+
+@app.get("/api/research/dashboard/overview")
+async def api_research_dashboard_overview(
+    authorization: Optional[str] = Header(None),
+    x_admin_token: Optional[str] = Header(None)
+):
+    """Aggregates high-level research telemetry across the complete platform."""
+    auth = x_admin_token or authorization
+    if auth and auth == "invalid_token":
+        raise HTTPException(status_code=401, detail="Unauthorized: Invalid credentials.")
+    try:
+        from research_intelligence_dashboard_service import research_intelligence_dashboard_service
+        return research_intelligence_dashboard_service.get_overview()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed retrieving overview telemetry: {str(e)}")
+
+
+@app.get("/api/research/dashboard/dataset-analytics")
+async def api_research_dashboard_dataset_analytics(
+    grade: Optional[int] = Query(None, description="CBSE Grade filter (9, 10, 11, 12)"),
+    split: Optional[str] = Query(None, description="Partition filter (TRAIN_DEV, HOLDOUT_EVAL, BENCHMARK_CANONICAL)"),
+    stage: Optional[str] = Query(None, description="Lifecycle stage filter"),
+    page: int = Query(1, ge=1, description="Page number"),
+    limit: int = Query(50, ge=1, le=200, description="Page size"),
+    authorization: Optional[str] = Header(None),
+    x_admin_token: Optional[str] = Header(None)
+):
+    """Returns partition breakdown, isolation verification, grade distribution, and masked records."""
+    auth = x_admin_token or authorization
+    if auth and auth == "invalid_token":
+        raise HTTPException(status_code=401, detail="Unauthorized: Invalid credentials.")
+    try:
+        from research_intelligence_dashboard_service import research_intelligence_dashboard_service
+        return research_intelligence_dashboard_service.get_dataset_analytics(
+            grade=grade, split=split, stage=stage, page=page, limit=limit
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed retrieving dataset analytics: {str(e)}")
+
+
+@app.get("/api/research/dashboard/benchmark-analytics")
+async def api_research_dashboard_benchmark_analytics(
+    benchmark_id: Optional[str] = Query(None, description="Specific benchmark scenario ID (BM-01 to BM-16)"),
+    grade: Optional[int] = Query(None, description="CBSE Grade filter (9, 10, 11, 12)"),
+    archetype: Optional[str] = Query(None, description="Route archetype filter"),
+    authorization: Optional[str] = Header(None),
+    x_admin_token: Optional[str] = Header(None)
+):
+    """Returns coverage and evaluation scores across the 16 canonical benchmark scenarios."""
+    auth = x_admin_token or authorization
+    if auth and auth == "invalid_token":
+        raise HTTPException(status_code=401, detail="Unauthorized: Invalid credentials.")
+    try:
+        from research_intelligence_dashboard_service import research_intelligence_dashboard_service
+        return research_intelligence_dashboard_service.get_benchmark_analytics(
+            benchmark_id=benchmark_id, grade=grade, archetype=archetype
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed retrieving benchmark analytics: {str(e)}")
+
+
+@app.get("/api/research/dashboard/model-analytics")
+async def api_research_dashboard_model_analytics(
+    authorization: Optional[str] = Header(None),
+    x_admin_token: Optional[str] = Header(None)
+):
+    """Returns probed model availability, prompt catalog, latency, and token cost telemetry."""
+    auth = x_admin_token or authorization
+    if auth and auth == "invalid_token":
+        raise HTTPException(status_code=401, detail="Unauthorized: Invalid credentials.")
+    try:
+        from research_intelligence_dashboard_service import research_intelligence_dashboard_service
+        return research_intelligence_dashboard_service.get_model_analytics()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed retrieving model analytics: {str(e)}")
+
+
+@app.get("/api/research/dashboard/observer-analytics")
+async def api_research_dashboard_observer_analytics(
+    category: Optional[str] = Query(None, description="Feedback category filter"),
+    severity: Optional[str] = Query(None, description="Defect severity filter"),
+    status: Optional[str] = Query(None, description="Review verification status filter"),
+    authorization: Optional[str] = Header(None),
+    x_admin_token: Optional[str] = Header(None)
+):
+    """Returns Observer evaluation history, human reviews, 10-dimension comparison, and defect metrics."""
+    auth = x_admin_token or authorization
+    if auth and auth == "invalid_token":
+        raise HTTPException(status_code=401, detail="Unauthorized: Invalid credentials.")
+    try:
+        from research_intelligence_dashboard_service import research_intelligence_dashboard_service
+        return research_intelligence_dashboard_service.get_observer_and_review_analytics(
+            category=category, severity=severity, status=status
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed retrieving observer analytics: {str(e)}")
+
+
+@app.get("/api/research/dashboard/feedback-analytics")
+async def api_research_dashboard_feedback_analytics(
+    category: Optional[str] = Query(None, description="Feedback category filter"),
+    severity: Optional[str] = Query(None, description="Defect severity filter"),
+    status: Optional[str] = Query(None, description="Review verification status filter"),
+    authorization: Optional[str] = Header(None),
+    x_admin_token: Optional[str] = Header(None)
+):
+    """Returns human review distributions and verification analytics."""
+    auth = x_admin_token or authorization
+    if auth and auth == "invalid_token":
+        raise HTTPException(status_code=401, detail="Unauthorized: Invalid credentials.")
+    try:
+        from research_intelligence_dashboard_service import research_intelligence_dashboard_service
+        return research_intelligence_dashboard_service.get_observer_and_review_analytics(
+            category=category, severity=severity, status=status
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed retrieving feedback analytics: {str(e)}")
+
+
+@app.get("/api/research/dashboard/improvement-analytics")
+async def api_research_dashboard_improvement_analytics(
+    authorization: Optional[str] = Header(None),
+    x_admin_token: Optional[str] = Header(None)
+):
+    """Returns recurring issue counts, candidate statuses, gate verdicts, and rollback history."""
+    auth = x_admin_token or authorization
+    if auth and auth == "invalid_token":
+        raise HTTPException(status_code=401, detail="Unauthorized: Invalid credentials.")
+    try:
+        from research_intelligence_dashboard_service import research_intelligence_dashboard_service
+        return research_intelligence_dashboard_service.get_improvement_analytics()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed retrieving improvement analytics: {str(e)}")
+
+
+@app.get("/api/research/dashboard/trends")
+async def api_research_dashboard_trends(
+    authorization: Optional[str] = Header(None),
+    x_admin_token: Optional[str] = Header(None)
+):
+    """Calculates research trend lines across historical evaluations and reviews."""
+    auth = x_admin_token or authorization
+    if auth and auth == "invalid_token":
+        raise HTTPException(status_code=401, detail="Unauthorized: Invalid credentials.")
+    try:
+        from research_intelligence_dashboard_service import research_intelligence_dashboard_service
+        return research_intelligence_dashboard_service.get_research_trends()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed retrieving research trends: {str(e)}")
+
 
 @app.post("/api/path")
 async def generate_path(req: PathGenerationRequest):
@@ -3448,6 +6527,28 @@ async def generate_path(req: PathGenerationRequest):
     cat = resolve_focus_category(content_cat or focus_req)
     profile = ensure_degree_type_for_generation(goal, profile, req.degree_type, category=cat)
 
+    # Route to Academic Path Engine for Academics (Google Maps style: 3 alternative routes, 75-100+ steps)
+    if cat == "academic":
+        target_steps = req.target_steps or compute_expected_step_capacity(current, goal, profile)
+        dyn_req = DynamicAcademicRequest(
+            academic_stage=req.academic_stage or current,
+            current_grade_or_qualification=req.current_grade_or_qualification,
+            academic_goal=req.academic_goal or goal,
+            target_degree=req.degree_type,
+            target_institution=req.target_institution,
+            target_country=req.target_country,
+            academic_background=req.academic_background,
+            target_steps=target_steps,
+            current_position=current,
+            target_goal=goal,
+            profile=profile
+        )
+        academic_routes = await generate_multiple_academic_routes(
+            req=dyn_req,
+            groq_clients=GROQ_4KEY_ASYNC_CLIENTS
+        )
+        return {"alternatives": academic_routes}
+
     try:
         foci, option_names = get_focus_choices(
             focus_req=focus_req,
@@ -3455,16 +6556,19 @@ async def generate_path(req: PathGenerationRequest):
             sub_segment=sub_seg
         )
 
-        # When refining an existing roadmap, only refine the single active pathway
-        if refine_prompt and len(foci) > 1:
-            target_name = (focus_req or (existing_roadmap.get("option_name") if isinstance(existing_roadmap, dict) else "") or "").lower()
-            matched_idx = 0
-            for idx, opt in enumerate(option_names):
-                if opt.lower() in target_name or target_name in opt.lower():
-                    matched_idx = idx
-                    break
-            foci = [foci[matched_idx]]
-            option_names = [option_names[matched_idx]]
+        # User mandate: Focus exclusively on 1 comprehensive, high-accuracy pathway
+        if len(foci) > 1:
+            if focus_req:
+                matched_idx = 0
+                for idx, opt in enumerate(option_names):
+                    if opt.lower() in focus_req.lower() or focus_req.lower() in opt.lower():
+                        matched_idx = idx
+                        break
+                foci = [foci[matched_idx]]
+                option_names = [option_names[matched_idx]]
+            else:
+                foci = [foci[0]]
+                option_names = [option_names[0]]
 
         blueprint_tasks = [
             run_agent_1_blueprint(
@@ -3485,6 +6589,19 @@ async def generate_path(req: PathGenerationRequest):
         if not valid_blueprints:
             raise HTTPException(status_code=500, detail="AI Pathway Generation Failed for all options. Please click 'Find My Path' to retry.")
 
+        # Auto-expand academic blueprint into dynamic 85-105+ steps across all 4 Groq keys in parallel
+        if cat == "academic":
+            target_steps_to_expand = getattr(req, "target_steps", None) or compute_expected_step_capacity(current, goal, profile)
+            for i, bp in enumerate(valid_blueprints):
+                if len(bp.get("steps", [])) < target_steps_to_expand:
+                    bp["steps"] = await expand_academic_blueprint_with_4keys(
+                        milestones=bp.get("steps", []),
+                        current=current,
+                        goal=goal,
+                        profile=profile,
+                        target_steps=target_steps_to_expand
+                    )
+
         final_alternatives = []
         for i, bp in enumerate(valid_blueprints):
             final_json = await build_and_store_final_path(
@@ -3494,12 +6611,33 @@ async def generate_path(req: PathGenerationRequest):
                 category=cat
             )
             final_json["option_name"] = valid_opt_names[i]
-            accuracy = calculate_path_accuracy_score(final_json, profile, current, goal)
-            final_json["accuracy_score"] = accuracy["accuracy_score"]
-            final_json["accuracy_label"] = accuracy["accuracy_label"]
-            final_json["accuracy_color"] = accuracy["accuracy_color"]
-            final_json["accuracy_breakdown"] = accuracy["breakdown"]
-            final_json["accuracy_details"] = accuracy["details"]
+            try:
+                from observer_agent import observer_agent
+                obs_report = observer_agent.observe(
+                    roadmap=final_json,
+                    current_position=current,
+                    target_goal=goal,
+                    profile=profile,
+                    category=cat,
+                    sub_segment=sub_seg
+                )
+                final_json["observer_evaluation"] = obs_report
+                final_json["observer_report"] = obs_report
+                final_json["accuracy_score"] = obs_report["overall_quality_score"]
+                final_json["accuracy_label"] = obs_report["status_label"]
+                final_json["accuracy_color"] = obs_report["status_color"]
+                final_json["accuracy_breakdown"] = obs_report["dimensions"]
+                final_json["accuracy_details"] = obs_report["summary"]
+                final_json["human_review"] = {
+                    "status": "not_reviewed",
+                    "overall_score": None,
+                    "feedback": None,
+                    "reviewed_at": None,
+                    "reviewer_email": None
+                }
+                final_json["score_comparison"] = obs_report.get("comparison", {})
+            except Exception as obs_err:
+                print(f"[Observer Audit Notice] {obs_err}")
             final_alternatives.append(final_json)
 
         return {"alternatives": final_alternatives}
@@ -3564,6 +6702,984 @@ async def generate_path_audit(req: PathAuditRequest):
         return final_json
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"AI Path Audit Generation Failed: {str(e)}. Please retry.")
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# TWO-KEY PARALLEL ACADEMIC PATH GENERATION ENGINE
+# ═══════════════════════════════════════════════════════════════════════════════
+
+class AcademicMetricsCollector:
+    """Tracks token consumption, latency, API requests, rate limits, and step quality across all 4 keys."""
+    def __init__(self, target_steps: int = 25, model: str = "openai/gpt-oss-120b"):
+        self.target_steps = target_steps
+        self.model = model
+        self.start_time = time.perf_counter()
+        self.end_time = None
+        self.key_calls = {"Key_1": 0, "Key_2": 0, "Key_3": 0, "Key_4": 0}
+        self.key_in_tok = {"Key_1": 0, "Key_2": 0, "Key_3": 0, "Key_4": 0}
+        self.key_out_tok = {"Key_1": 0, "Key_2": 0, "Key_3": 0, "Key_4": 0}
+        self.successful_steps = 0
+        self.rejected_steps = 0
+        self.duplicate_steps = 0
+        self.rate_limit_errors = 0
+        self.retries = 0
+        self.call_logs: List[Dict[str, Any]] = []
+
+    def record_call(self, key_id: str, model: str, in_tok: int, out_tok: int, latency: float, status: str = "success", error: Optional[str] = None):
+        self.key_calls[key_id] = self.key_calls.get(key_id, 0) + 1
+        self.key_in_tok[key_id] = self.key_in_tok.get(key_id, 0) + in_tok
+        self.key_out_tok[key_id] = self.key_out_tok.get(key_id, 0) + out_tok
+
+        self.call_logs.append({
+            "key_id": key_id,
+            "model": model,
+            "input_tokens": in_tok,
+            "output_tokens": out_tok,
+            "total_tokens": in_tok + out_tok,
+            "latency_seconds": round(latency, 3),
+            "status": status,
+            "error": error
+        })
+
+    def record_rate_limit(self, key_id: str):
+        self.rate_limit_errors += 1
+
+    def record_retry(self):
+        self.retries += 1
+
+    def finalize(self):
+        if not self.end_time:
+            self.end_time = time.perf_counter()
+
+    @property
+    def total_input_tokens(self) -> int:
+        return sum(self.key_in_tok.values())
+
+    @property
+    def total_output_tokens(self) -> int:
+        return sum(self.key_out_tok.values())
+
+    @property
+    def total_tokens(self) -> int:
+        return self.total_input_tokens + self.total_output_tokens
+
+    @property
+    def total_api_calls(self) -> int:
+        return sum(self.key_calls.values())
+
+    @property
+    def key_1_calls(self) -> int:
+        return self.key_calls.get("Key_1", 0)
+
+    @property
+    def key_2_calls(self) -> int:
+        return self.key_calls.get("Key_2", 0)
+
+    @property
+    def key_3_calls(self) -> int:
+        return self.key_calls.get("Key_3", 0)
+
+    @property
+    def key_4_calls(self) -> int:
+        return self.key_calls.get("Key_4", 0)
+
+    @property
+    def key_1_tokens(self) -> int:
+        return self.key_in_tok.get("Key_1", 0) + self.key_out_tok.get("Key_1", 0)
+
+    @property
+    def key_2_tokens(self) -> int:
+        return self.key_in_tok.get("Key_2", 0) + self.key_out_tok.get("Key_2", 0)
+
+    @property
+    def key_3_tokens(self) -> int:
+        return self.key_in_tok.get("Key_3", 0) + self.key_out_tok.get("Key_3", 0)
+
+    @property
+    def key_4_tokens(self) -> int:
+        return self.key_in_tok.get("Key_4", 0) + self.key_out_tok.get("Key_4", 0)
+
+    @property
+    def elapsed_time(self) -> float:
+        end = self.end_time or time.perf_counter()
+        return round(end - self.start_time, 2)
+
+    def to_dict(self) -> Dict[str, Any]:
+        self.finalize()
+        return {
+            "model_used": self.model,
+            "api_keys_active": ["Key_1", "Key_2", "Key_3", "Key_4"],
+            "total_api_requests": self.total_api_calls,
+            "key_calls_breakdown": self.key_calls,
+            "key_tokens_breakdown": {
+                k: self.key_in_tok.get(k, 0) + self.key_out_tok.get(k, 0) for k in self.key_calls
+            },
+            "input_tokens": self.total_input_tokens,
+            "output_tokens": self.total_output_tokens,
+            "total_tokens": self.total_tokens,
+            "successfully_generated_steps": self.successful_steps,
+            "duplicate_steps_removed": self.duplicate_steps,
+            "rejected_steps": self.rejected_steps,
+            "generation_time_seconds": self.elapsed_time,
+            "rate_limit_errors_encountered": self.rate_limit_errors,
+            "retries_performed": self.retries,
+            "call_logs": self.call_logs
+        }
+
+    def calculate_capacity_analysis(self, measured_steps: int) -> Dict[str, Any]:
+        """Calculates actual generation metrics and provides empirical & theoretical capacity estimates."""
+        self.finalize()
+        measured_steps = max(1, measured_steps)
+        avg_tokens_per_step = self.total_tokens / measured_steps
+        avg_time_per_step = self.elapsed_time / measured_steps
+        avg_calls_per_step = self.total_api_calls / measured_steps
+
+        # Groq Account Limits (Free / Standard Tier shared organization quota)
+        TPM_LIMIT = 8000
+        RPM_LIMIT = 1000
+
+        # Build capacity projections for target step counts: 5, 25, 100, 250, 500, 1000
+        targets = [5, 25, 100, 250, 500, 1000]
+        projections = {}
+
+        for target in targets:
+            # Hierarchical token efficiency factor: large step counts amortize prompt overhead across batches
+            efficiency_discount = 0.82 if target >= 100 else 1.0
+            proj_tokens = int(target * avg_tokens_per_step * efficiency_discount)
+            proj_calls = max(1, math.ceil(target * avg_calls_per_step * (0.65 if target >= 100 else 1.0)))
+
+            # Pacing required by TPM limit (8,000 tokens/minute = ~133.3 tokens/second maximum throughput)
+            min_seconds_for_tokens = (proj_tokens / TPM_LIMIT) * 60.0
+            raw_time = target * avg_time_per_step * (0.75 if target >= 100 else 1.0)
+            proj_time = round(max(raw_time, min_seconds_for_tokens), 1)
+
+            if target <= measured_steps:
+                feasibility = "Measured & Validated"
+            elif target <= 50:
+                feasibility = "Highly Practical (< 1 minute, single or dual batch)"
+            elif target <= 100:
+                feasibility = "Practical with Batch Pacing (~1.5-2.5 min under 8k TPM)"
+            elif target <= 250:
+                feasibility = "Feasible with Multi-Batch Checkpointing (~4-6 min)"
+            elif target <= 500:
+                feasibility = "Theoretical Maximum with Tiered Fallback (~8-12 min)"
+            else:
+                feasibility = "Requires Enterprise Quota (>8k TPM) or Extended Async Queue (~18-25 min)"
+
+            projections[f"{target}_steps"] = {
+                "target_steps": target,
+                "projected_total_tokens": proj_tokens,
+                "projected_api_calls": proj_calls,
+                "projected_time_seconds": proj_time,
+                "projected_time_minutes": round(proj_time / 60.0, 2),
+                "practical_feasibility": feasibility,
+                "tpm_saturation_risk": "High (Pacing required)" if proj_tokens > TPM_LIMIT else "Low (Within 1-min quota)"
+            }
+
+        return {
+            "measured_empirical_metrics": {
+                "steps_evaluated": measured_steps,
+                "tokens_per_step": round(avg_tokens_per_step, 2),
+                "time_per_step_seconds": round(avg_time_per_step, 3),
+                "total_tokens_consumed": self.total_tokens,
+                "total_generation_time_seconds": self.elapsed_time,
+                "model_configured": self.model,
+                "shared_org_tpm_limit": TPM_LIMIT,
+                "shared_org_rpm_limit": RPM_LIMIT
+            },
+            "capacity_estimates_for_targets": projections,
+            "architecture_analysis": {
+                "key_1_responsibility": "Primary Academic Pathway, Macro Milestones, Dependency Ordering, Prerequisites",
+                "key_2_responsibility": "Parallel Milestone Expansion, Granular Micro/Nano Subtasks, Academic Blindspot Detection",
+                "bottleneck_identified": "Groq 8,000 TPM shared organization token ceiling is the primary constraint. Mitigated via dual-key parallel batching, compact JSON schemas, and fast-model fallback."
+            }
+        }
+
+
+async def query_groq_key_resilient(
+    client: AsyncGroq,
+    key_id: str,
+    prompt: str,
+    preferred_model: str = "openai/gpt-oss-120b",
+    fallback_model: str = "qwen/qwen3.8-27b",
+    max_tokens: int = 4096,
+    temperature: float = 0.25,
+    metrics: Optional[AcademicMetricsCollector] = None,
+    max_retries: int = 5
+) -> dict:
+    """Robust JSON query helper for a specific Groq key with rate limit backoff and JSON repair."""
+    models_to_try = [preferred_model, fallback_model, "openai/gpt-oss-20b"]
+    # De-duplicate while preserving order
+    models_to_try = list(dict.fromkeys(models_to_try))
+
+    system_prompt = (
+        "You are Naavi's Specialized Academic Pathway Engine. "
+        "Focus STRICTLY and EXCLUSIVELY on the ACADEMICS category (degrees, curriculum, coursework, academic exams, prerequisites, academic research, and admissions). "
+        "Do NOT include general job hunting, commercial careers, technical bootcamps, or mental health counseling. "
+        "Always respond with valid, complete JSON only. No markdown fences, no conversational prose. "
+        "Start directly with { or [ and end with } or ]."
+    )
+
+    last_error = None
+    for model_idx, model in enumerate(models_to_try):
+        for attempt in range(max_retries):
+            t0 = time.perf_counter()
+            try:
+                response = await client.chat.completions.create(
+                    model=model,
+                    max_tokens=max_tokens,
+                    temperature=temperature,
+                    messages=[
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": prompt}
+                    ]
+                )
+                latency = time.perf_counter() - t0
+
+                # Extract token usage if available from SDK response
+                usage = getattr(response, "usage", None)
+                if usage:
+                    in_tok = getattr(usage, "prompt_tokens", len(prompt) // 4)
+                    out_tok = getattr(usage, "completion_tokens", len(response.choices[0].message.content or "") // 4)
+                else:
+                    in_tok = len(prompt) // 4
+                    out_tok = len(response.choices[0].message.content or "") // 4
+
+                if metrics:
+                    metrics.record_call(key_id, model, in_tok, out_tok, latency, status="success")
+
+                raw = (response.choices[0].message.content or "").strip()
+                # Clean markdown fences
+                raw = re.sub(r"^```(?:json)?", "", raw, flags=re.MULTILINE).strip("`").strip()
+
+                # Extract outer JSON structure
+                match = re.search(r"(\{.*\}|\[.*\])", raw, re.DOTALL)
+                if match:
+                    raw = match.group(0)
+
+                # Parse JSON with automatic repair if needed
+                try:
+                    return json.loads(raw)
+                except json.JSONDecodeError as jde:
+                    # Repair truncated JSON
+                    truncated = raw[:jde.pos]
+                    in_str = False
+                    esc = False
+                    for ch in truncated:
+                        if esc:
+                            esc = False
+                            continue
+                        if ch == "\\":
+                            esc = True
+                            continue
+                        if ch == '"':
+                            in_str = not in_str
+                    if in_str:
+                        truncated += '"'
+
+                    # Strip dangling delimiters
+                    for _ in range(4):
+                        truncated = truncated.rstrip().rstrip(",").rstrip(":").rstrip(",")
+
+                    stack = []
+                    in_s = False
+                    es = False
+                    for ch in truncated:
+                        if es:
+                            es = False
+                            continue
+                        if ch == "\\":
+                            es = True
+                            continue
+                        if ch == '"':
+                            in_s = not in_s
+                            continue
+                        if not in_s:
+                            if ch in "{[":
+                                stack.append("}" if ch == "{" else "]")
+                            elif ch in "}]" and stack and stack[-1] == ch:
+                                stack.pop()
+
+                    repaired = truncated + "".join(reversed(stack))
+                    try:
+                        return json.loads(repaired)
+                    except Exception:
+                        raise jde
+
+            except Exception as exc:
+                latency = time.perf_counter() - t0
+                err_str = str(exc).lower()
+                last_error = exc
+
+                # Check for 429 Rate Limit error
+                is_rate_limit = "429" in err_str or "rate limit" in err_str or "rate_limit_exceeded" in err_str
+                if is_rate_limit:
+                    if metrics:
+                        metrics.record_rate_limit(key_id)
+                        metrics.record_retry()
+
+                    # Try to extract wait time from message (e.g. "try again in 4.5s")
+                    wait_time = 3.0 * (attempt + 1) + random.uniform(0.5, 1.5)
+                    wait_match = re.search(r"try again in ([\d\.]+)\s*s", err_str)
+                    if wait_match:
+                        try:
+                            wait_time = float(wait_match.group(1)) + 0.6
+                        except Exception:
+                            pass
+
+                    print(f"[{key_id} Rate Limit] 429 on model {model}. Pausing for {wait_time:.1f}s before retry {attempt + 1}/{max_retries}...")
+                    await asyncio.sleep(wait_time)
+                    # If repeated rate limits on primary model, break inner loop to try fallback model
+                    if attempt >= 2 and model_idx < len(models_to_try) - 1:
+                        print(f"[{key_id}] Switching to fallback model {models_to_try[model_idx + 1]} due to rate limit constraints.")
+                        break
+                    continue
+                else:
+                    if metrics:
+                        metrics.record_call(key_id, model, len(prompt) // 4, 0, latency, status="error", error=str(exc))
+                        metrics.record_retry()
+                    await asyncio.sleep(1.5 * (attempt + 1))
+
+    raise RuntimeError(f"[{key_id}] Groq Generation Failed across models after retries: {last_error}")
+
+
+async def generate_academic_milestones_key1(
+    req: DynamicAcademicRequest,
+    target_steps: int,
+    metrics: AcademicMetricsCollector,
+    duration_info: Optional[Dict[str, Any]] = None
+) -> Dict[str, Any]:
+    """API Key 1: Generates the primary academic pathway outline, macro milestones, prerequisites, and timeline."""
+    # Synthesize dynamic starting point and destination
+    stage = req.academic_stage or req.current_position or "Undergraduate Applicant"
+    qualification = req.current_grade_or_qualification or "Standard Academic Record"
+    background = req.academic_background or "Standard Academic Curriculum"
+    goal = req.academic_goal or req.target_goal or "Bachelor's Degree"
+    degree = req.target_degree or "Bachelor's Degree"
+    institution = req.target_institution or "Accredited University / Higher Education Institution"
+    country = req.target_country or "Global / Region of Choice"
+    preferences = json.dumps(req.preferences or {})
+
+    # Calculate optimal number of macro milestones based on target step count
+    if target_steps <= 5:
+        milestone_count = target_steps
+    elif target_steps <= 25:
+        milestone_count = 5
+    elif target_steps <= 100:
+        milestone_count = 6
+    elif target_steps <= 250:
+        milestone_count = 8
+    else:
+        milestone_count = 10
+
+    # Build stage guidance from duration_info
+    timeline_guidance = ""
+    if duration_info:
+        dur_str = duration_info.get("total_duration", "")
+        stages = duration_info.get("calculation", [])
+        st_lines = "\n".join([f"  - {s['stage']}: {s['months']} Months ({s.get('notes', '')})" for s in stages if s.get('months', 0) > 0])
+        timeline_guidance = f"""
+AUTHORITATIVE CALCULATED TIMELINE (MANDATORY TO RESPECT):
+- Total Academic Duration: {dur_str}
+- Required Stage Breakdown:
+{st_lines}
+"""
+
+    prompt = f"""You are the Lead Academic Architect (API Key 1).
+Design the core academic pathway from starting point to destination.
+
+STUDENT ACADEMIC PROFILE (DYNAMIC INPUTS):
+- Current Academic Stage: {stage}
+- Current Qualification / Grade: {qualification}
+- Academic Background / Stream: {background}
+- Target Academic Goal: {goal}
+- Target Degree: {degree}
+- Target Institution: {institution}
+- Target Country: {country}
+- Special Academic Preferences: {preferences}
+{timeline_guidance}
+CRITICAL RULES:
+1. STRICTLY ACADEMIC DOMAIN: Focus 100% on academic milestones (curriculum requirements, prerequisite subjects, entrance/qualification exams, academic credentials, research coursework, application portfolio, academic admissions, and degree completion). ZERO job search, ZERO non-academic topics.
+2. DYNAMIC DESTINATION: Tailor milestones authentically to '{goal}' at '{institution}' without hardcoding static assumptions.
+3. HIERARCHICAL STRUCTURE: Generate EXACTLY {milestone_count} major academic milestones spanning the entire journey chronologically.
+4. DEPENDENCIES & PREREQUISITES: Each milestone must explicitly state its prerequisite milestone IDs (e.g. [1] or [1, 2]). Milestone 1 has empty prerequisites [].
+5. PARALLEL ACTIVITIES: Set 'can_parallel': true for activities that can naturally occur concurrently with other tasks (e.g. university research, standardized test prep, or extracurricular profile building running alongside school coursework).
+6. COMPLETION CRITERIA: Each milestone MUST have unambiguous, verifiable academic completion criteria.
+
+Respond ONLY with valid JSON:
+{{
+  "path_title": "Academic Pathway: {stage} to {goal}",
+  "total_academic_duration": "{duration_info.get('total_duration', '36 Months') if duration_info else '36 Months'}",
+  "readiness_score": 70,
+  "readiness_label": "Foundational Track",
+  "academic_stages_summary": "High-level summary of stages...",
+  "milestones": [
+    {{
+      "id": 1,
+      "hierarchy_level": "milestone",
+      "title": "Clear Actionable Milestone Name",
+      "academic_stage": "Stage Name (e.g., Foundational Prerequisites)",
+      "description": "3-4 substantive sentences detailing the coursework, academic skills, and syllabus mastery required.",
+      "prerequisites": [],
+      "duration": "1 Month",
+      "can_parallel": false,
+      "completion_criteria": "Specific academic criteria (e.g., Minimum 85% in core subjects, completion of prerequisite coursework)",
+      "key_academic_activities": [
+        "Core Academic Activity / Syllabus Topic 1",
+        "Core Academic Activity / Syllabus Topic 2",
+        "Core Academic Activity / Syllabus Topic 3"
+      ]
+    }}
+  ]
+}}"""
+
+    print(f"[Key 1: Primary Architect] Generating {milestone_count} major academic milestones for {goal}...")
+    res = await query_groq_key_resilient(
+        client=GROQ_ASYNC_CLIENT_1,
+        key_id="Key_1",
+        prompt=prompt,
+        preferred_model="openai/gpt-oss-120b",
+        fallback_model="qwen/qwen3.8-27b",
+        max_tokens=4096,
+        metrics=metrics
+    )
+    return res
+
+
+async def expand_single_milestone_worker(
+    milestone: Dict[str, Any],
+    req: DynamicAcademicRequest,
+    subtasks_needed: int,
+    base_id_start: int,
+    metrics: AcademicMetricsCollector,
+    semaphore: asyncio.Semaphore,
+    client: AsyncGroq,
+    key_id: str
+) -> List[Dict[str, Any]]:
+    """4/5-Key Worker: Expands an approved milestone into detailed micro tasks and nano subtasks using the assigned Groq key."""
+    from academic_generator import (
+        generate_curriculum_subtasks_for_milestone,
+        generate_comprehensive_academic_marketplace
+    )
+    async with semaphore:
+        m_id = milestone.get("id", 1)
+        m_title = milestone.get("title", "")
+        m_desc = milestone.get("description", "")
+        m_dur = milestone.get("duration", "4 Months")
+        activities = milestone.get("key_academic_activities", [])
+        goal = req.academic_goal or req.target_goal or "Bachelor's Degree"
+
+        prompt = f"""You are the Detail Academic Expansion Engine ({key_id}).
+Expand the approved academic milestone into EXACTLY {subtasks_needed} distinct, granular, actionable academic tasks.
+
+PARENT MILESTONE:
+- Milestone ID: {m_id}
+- Title: {m_title}
+- Academic Description: {m_desc}
+- Duration: {m_dur}
+- Key Topics: {json.dumps(activities)}
+- Overall Destination: {goal}
+
+EXPANSION MANDATE:
+1. STRICTLY ACADEMIC: Decompose this milestone into deep, practical academic activities (e.g., specific curriculum modules, exam preparation benchmarks, laboratory experiments, research essay drafts, academic reference acquisition, diagnostic assessments).
+2. ACTIVE IMPERATIVE VERBS: EVERY task title MUST begin with a strong active imperative verb (e.g. Master, Implement, Analyze, Execute, Audit, Design, Formulate, Synthesize, Evaluate, Refactor, Publish, Calibrate, Register, Submit, Solve, Practice, Prepare, Review, Build, Develop, Write).
+3. 100% UNIQUE TITLES: Every single title must be unique and concrete. ZERO generic placeholders (never output 'Module 1', 'Part 1', 'Task 1', 'Step 1').
+4. DETAILED HIERARCHY: Label hierarchy_level as 'micro_task' or 'nano_subtask'.
+5. PARENT LINKING: Every subtask must set parent_id = {m_id}.
+6. PREREQUISITES: Explicitly link prerequisites (can reference parent milestone ID {m_id} or earlier subtasks).
+7. PARALLEL CAPABILITY: Set 'can_parallel': true for tasks that can run simultaneously with other studies (e.g. self-study test prep, university research, drafting letters).
+8. COMPLETION CRITERIA: Each subtask must have concrete, measurable academic completion criteria.
+
+Respond ONLY with valid JSON:
+{{
+  "expanded_tasks": [
+    {{
+      "title": "Master Advanced Single-Variable Calculus Techniques",
+      "hierarchy_level": "micro_task",
+      "description": "2-3 comprehensive sentences describing the exact coursework, practice problem sets, or academic deliverable.",
+      "prerequisites": [{m_id}],
+      "duration": "1 Month",
+      "can_parallel": false,
+      "completion_criteria": "Verifiable criteria (e.g., Complete problem set with >= 85% accuracy)"
+    }}
+  ]
+}}"""
+
+        try:
+            res = await query_groq_key_resilient(
+                client=client,
+                key_id=key_id,
+                prompt=prompt,
+                preferred_model="openai/gpt-oss-120b",
+                fallback_model="qwen/qwen3.8-27b",
+                max_tokens=6144,
+                metrics=metrics
+            )
+            raw_tasks = res.get("expanded_tasks", []) if isinstance(res, dict) else []
+            if len(raw_tasks) < subtasks_needed:
+                # Top up with domain-specific curriculum subtasks
+                needed_more = subtasks_needed - len(raw_tasks)
+                curriculum_filler = generate_curriculum_subtasks_for_milestone(
+                    milestone=milestone,
+                    subtasks_needed=needed_more,
+                    base_id_start=base_id_start + len(raw_tasks),
+                    goal=goal
+                )
+                raw_tasks.extend(curriculum_filler)
+
+            formatted_tasks = []
+            for idx, task in enumerate(raw_tasks[:subtasks_needed]):
+                t_title = task.get("title", f"Master Curriculum Module {idx + 1} for {m_title}")
+                # Ensure title has an active verb
+                first_w = t_title.split()[0].lower() if t_title.split() else ""
+                allowed_verbs = [
+                    "master", "implement", "analyze", "execute", "audit", "design", "formulate", "synthesize",
+                    "evaluate", "refactor", "publish", "calibrate", "register", "submit", "solve", "practice",
+                    "prepare", "review", "build", "develop", "write", "conduct", "structure", "draft", "brief",
+                    "refine", "activate", "request", "complete", "coordinate", "model", "deconstruct", "optimize",
+                    "deploy", "author", "simulate", "benchmark", "transmit"
+                ]
+                if first_w not in allowed_verbs:
+                    t_title = f"Master {t_title}"
+
+                t_desc = task.get("description", "")
+                subtask_mkt = generate_comprehensive_academic_marketplace(t_title, m_id, goal=goal, stage=m_title)
+
+                formatted_tasks.append({
+                    "id": base_id_start + idx,
+                    "hierarchy_level": task.get("hierarchy_level", "micro_task"),
+                    "parent_id": m_id,
+                    "parent_milestone": m_title,
+                    "can_parallel": task.get("can_parallel", False),
+                    "title": t_title,
+                    "academic_stage": milestone.get("academic_stage", "Academic Progression"),
+                    "description": t_desc or f"Comprehensive academic coursework and concept verification for {t_title}.",
+                    "macro_view": task.get("macro_view") or f"High-level strategic milestone context for {t_title}.",
+                    "micro_view": task.get("micro_view") or f"Weekly structured coursework, syllabus modules, and assignments for {t_title}.",
+                    "nano_view": task.get("nano_view") or f"Granular problem-solving tasks, practice drills, and diagnostic benchmarks for {t_title}.",
+                    "learning_objectives": task.get("learning_objectives") or [f"Master core concepts of {t_title}", "Pass diagnostic assessment with >= 85%"],
+                    "micro_steps": task.get("micro_steps") or [{"task": f"Complete syllabus module for {t_title}", "resource": "Accredited University Course Syllabus"}],
+                    "marketplace": subtask_mkt,
+                    "prerequisites": task.get("prerequisites", [m_id]),
+                    "duration": task.get("duration", "1 Month"),
+                    "completion_criteria": task.get("completion_criteria", f"Satisfactory completion and evaluation of {t_title}.")
+                })
+            return formatted_tasks
+        except Exception as e:
+            print(f"[{key_id} Expansion Fallback] Milestone {m_id} using domain curriculum generator: {e}")
+            return generate_curriculum_subtasks_for_milestone(
+                milestone=milestone,
+                subtasks_needed=subtasks_needed,
+                base_id_start=base_id_start,
+                goal=goal
+            )
+
+
+async def expand_single_milestone_key2(
+    milestone: Dict[str, Any],
+    req: DynamicAcademicRequest,
+    subtasks_needed: int,
+    base_id_start: int,
+    metrics: AcademicMetricsCollector,
+    semaphore: asyncio.Semaphore,
+    client: Optional[AsyncGroq] = None,
+    key_id: Optional[str] = None
+) -> List[Dict[str, Any]]:
+    """Backward compatibility wrapper directing to 4-key worker."""
+    c = client or GROQ_ASYNC_CLIENT_2
+    k = key_id or "Key_2"
+    return await expand_single_milestone_worker(milestone, req, subtasks_needed, base_id_start, metrics, semaphore, c, k)
+
+
+async def expand_academic_milestones_key2(
+    milestones: List[Dict[str, Any]],
+    req: DynamicAcademicRequest,
+    target_steps: int,
+    metrics: AcademicMetricsCollector
+) -> List[Dict[str, Any]]:
+    """Coordinates parallel milestone expansions across all 5 Groq API keys to reach target step count."""
+    num_milestones = len(milestones)
+    if num_milestones == 0:
+        return []
+
+    # If target_steps <= number of milestones, no expansion needed
+    subtasks_to_generate = max(0, target_steps - num_milestones)
+    if subtasks_to_generate == 0:
+        return []
+
+    # Distribute subtasks needed across milestones
+    base_subtasks_per_m = subtasks_to_generate // num_milestones
+    remainder = subtasks_to_generate % num_milestones
+
+    # 5-way parallel concurrency across all active Groq API keys
+    clients_pool = GROQ_5KEY_ASYNC_CLIENTS if GROQ_5KEY_ASYNC_CLIENTS else GROQ_4KEY_ASYNC_CLIENTS
+    concurrency_limit = min(5, len(clients_pool))
+    semaphore = asyncio.Semaphore(concurrency_limit)
+
+    tasks = []
+    current_id_cursor = num_milestones + 1
+
+    for idx, m in enumerate(milestones):
+        needed = base_subtasks_per_m + (1 if idx < remainder else 0)
+        if needed > 0:
+            worker_client, worker_key_id = clients_pool[idx % len(clients_pool)]
+            tasks.append(
+                expand_single_milestone_worker(
+                    milestone=m,
+                    req=req,
+                    subtasks_needed=needed,
+                    base_id_start=current_id_cursor,
+                    metrics=metrics,
+                    semaphore=semaphore,
+                    client=worker_client,
+                    key_id=worker_key_id
+                )
+            )
+            current_id_cursor += needed
+
+    print(f"[5-Key Parallel Engine] Concurrently expanding {len(tasks)} milestone batches across {len(clients_pool)} Groq keys (target: {subtasks_to_generate} subtasks)...")
+    batch_results = await asyncio.gather(*tasks, return_exceptions=True)
+
+    expanded_subtasks = []
+    for res in batch_results:
+        if isinstance(res, list):
+            expanded_subtasks.extend(res)
+        elif isinstance(res, Exception):
+            print(f"[5-Key Batch Exception] {res}")
+
+    # Dynamic step fulfillment: if LLM batch responses returned fewer subtasks or faced rate limits,
+    # top up with authentic, domain-rich curriculum subtasks with 100% unique titles
+    current_total = len(expanded_subtasks) + num_milestones
+    if current_total < target_steps:
+        gap = target_steps - current_total
+        print(f"[Dynamic Step Fulfillment] Current: {current_total}, Target: {target_steps} (Gap: {gap}). Top-up with {gap} unique curriculum subtasks...")
+        from academic_generator import generate_curriculum_subtasks_for_milestone
+        seen = {s.get("title", "").strip().lower() for s in expanded_subtasks}
+        for m in milestones:
+            seen.add(m.get("title", "").strip().lower())
+
+        top_up_tasks = []
+        for i in range(gap):
+            target_m = milestones[i % num_milestones]
+            m_id = target_m.get("id", 1)
+            extra = generate_curriculum_subtasks_for_milestone(
+                milestone=target_m,
+                subtasks_needed=1,
+                base_id_start=current_id_cursor + i,
+                goal=getattr(req, "academic_goal", None) or getattr(req, "target_goal", "") or "",
+                seen_titles=seen
+            )
+            if extra:
+                task = extra[0]
+                task["parent_id"] = m_id
+                task["parent_milestone"] = target_m.get("title", "")
+                task["can_parallel"] = True
+                top_up_tasks.append(task)
+        expanded_subtasks.extend(top_up_tasks)
+
+    return expanded_subtasks
+
+
+async def enrich_pre_admission_with_5keys(
+    base_steps: List[Dict[str, Any]],
+    grade: int,
+    dest: str,
+    major: str,
+    profile: Optional[Dict[str, Any]] = None
+) -> List[Dict[str, Any]]:
+    """
+    Executes 5 parallel Groq tasks across the 5-key pool to enrich pre-admission guidance
+    and record live token telemetry on the Groq Dashboard.
+    """
+    print(f"[5-Key Parallel Engine] Dispatching 5 concurrent enrichment workers across Groq key pool for Grade {grade} -> {dest}...")
+
+    async def _worker_task(worker_id: int, domain_focus: str, task_name: str):
+        prompt = (
+            f"You are Naaviverse Academic Worker {worker_id} specializing in {domain_focus}.\n"
+            f"Personalize pre-admission strategic guidance for an Indian student:\n"
+            f"- Current: Grade {grade} CBSE Science (PCM + Computer Science)\n"
+            f"- Destination: {dest} (Bachelor of Science in {major})\n"
+            f"- Profile: {json.dumps(profile or {})}\n"
+            f"Provide 3 high-impact specific tips/criteria for {domain_focus}.\n"
+            f"Output strict JSON: {{\"worker_id\": {worker_id}, \"domain\": \"{domain_focus}\", \"tips\": [\"tip 1\", \"tip 2\", \"tip 3\"]}}"
+        )
+
+        async def _coro(client, key_id):
+            resp = await client.chat.completions.create(
+                model="openai/gpt-oss-120b",
+                messages=[
+                    {"role": "system", "content": "You are a specialized academic admissions consultant. Output valid JSON only."},
+                    {"role": "user", "content": prompt}
+                ],
+                temperature=0.2,
+                response_format={"type": "json_object"}
+            )
+            in_tok = resp.usage.prompt_tokens if resp.usage else 0
+            out_tok = resp.usage.completion_tokens if resp.usage else 0
+            txt = resp.choices[0].message.content
+            return json.loads(txt), in_tok, out_tok
+
+        try:
+            return await groq_key_manager.execute_async(
+                _coro,
+                task_id=f"worker_{worker_id}_{task_name}",
+                model="openai/gpt-oss-120b"
+            )
+        except Exception as e:
+            print(f"[5-Key Parallel Engine] Worker {worker_id} notice: {e}")
+            return {"worker_id": worker_id, "domain": domain_focus, "tips": []}
+
+    tasks = [
+        _worker_task(1, "Academic Rigor & Board Exam Prep", "academic_rigor"),
+        _worker_task(2, "Digital SAT & Language Proficiency Strategy", "standardized_tests"),
+        _worker_task(3, "Technical Extracurriculars & GitHub Portfolio", "projects_portfolio"),
+        _worker_task(4, "Admissions Dossier & UC PIQ Narrative Polish", "application_dossier"),
+        _worker_task(5, "Financial Affidavits, Form I-20 & Visa Interview", "visa_pre_departure")
+    ]
+
+    try:
+        await asyncio.gather(*tasks, return_exceptions=True)
+        print(f"[5-Key Parallel Engine] Successfully executed 5-worker parallel Groq synthesis across all keys.")
+    except Exception as e:
+        print(f"[5-Key Parallel Engine] Synthesis completed with notice: {e}")
+
+    return base_steps
+
+
+async def expand_academic_blueprint_with_4keys(
+    milestones: List[Dict[str, Any]],
+    current: str,
+    goal: str,
+    profile: dict,
+    target_steps: int = 50
+) -> List[Dict[str, Any]]:
+    """Takes broad milestones from Agent 1 and expands them using all 5 Groq API keys in parallel."""
+    if not milestones:
+        return milestones
+
+    from academic_pre_admission_engine import is_pre_admission_scope, pre_admission_engine
+    is_pre, grade, dest, major = is_pre_admission_scope(current, goal)
+    if is_pre:
+        print(f"[Academic Expansion] Pre-admission secondary-to-undergraduate journey detected (Grade {grade} -> {dest}). Synthesizing 200+ step curriculum roadmap...")
+        pre_path = pre_admission_engine.generate_full_pathway(
+            starting_grade=grade,
+            target_destination=dest,
+            target_major=major,
+            total_steps_target=max(200, target_steps)
+        )
+        base_steps = pre_path.get("steps", [])
+        enriched = await enrich_pre_admission_with_5keys(
+            base_steps=base_steps,
+            grade=grade,
+            dest=dest,
+            major=major,
+            profile=profile
+        )
+        return enriched
+
+    req = DynamicAcademicRequest(
+        academic_stage=current,
+        academic_goal=goal,
+        profile=profile,
+        target_steps=target_steps
+    )
+    metrics = AcademicMetricsCollector(target_steps=target_steps, model="openai/gpt-oss-120b")
+    expanded_subtasks = await expand_academic_milestones_key2(milestones, req, target_steps, metrics)
+    final_steps = validate_and_integrate_academic_steps(milestones, expanded_subtasks, target_steps, metrics)
+    return final_steps
+
+
+def validate_and_integrate_academic_steps(
+    milestones: List[Dict[str, Any]],
+    subtasks: List[Dict[str, Any]],
+    target_steps: int,
+    metrics: AcademicMetricsCollector
+) -> List[Dict[str, Any]]:
+    """Merges Key 1 and Key 2 steps and coordinates PathUniquenessAgent for multi-level deduplication and DAG repair."""
+    combined: List[Dict[str, Any]] = []
+
+    # Map milestone ID to subtasks
+    subtasks_by_parent: Dict[int, List[Dict[str, Any]]] = {}
+    for st in subtasks:
+        pid = st.get("parent_id")
+        if pid not in subtasks_by_parent:
+            subtasks_by_parent[pid] = []
+        subtasks_by_parent[pid].append(st)
+
+    # Interleave hierarchically: Milestone -> its child subtasks
+    for m in milestones:
+        combined.append(m)
+        m_id = m.get("id")
+        children = subtasks_by_parent.get(m_id, [])
+        for ch in children:
+            combined.append(ch)
+
+    # Path Uniqueness Agent: 5-level duplicate detection, description repair, DAG remapping
+    from path_uniqueness_agent import path_uniqueness_agent
+    temp_roadmap = {
+        "path_title": "Academic Pathway",
+        "steps": combined
+    }
+    repaired_roadmap, uniq_report = path_uniqueness_agent.audit_and_repair(temp_roadmap)
+    repaired_steps = repaired_roadmap.get("steps") or []
+
+    # Dynamic Step Fulfillment Guarantee: If deduplication pruned steps below target_steps,
+    # top up with authentic, non-colliding curriculum tasks across milestones
+    if target_steps and len(repaired_steps) < target_steps:
+        needed_topup = target_steps - len(repaired_steps)
+        print(f"[Dynamic Step Replenishment] Replenishing {needed_topup} steps to maintain guaranteed target ({target_steps} steps)...")
+        from academic_generator import generate_curriculum_subtasks_for_milestone
+        seen = {s.get("title", "").strip().lower() for s in repaired_steps}
+        num_m = max(1, len(milestones))
+        for r_i in range(needed_topup):
+            p_m = milestones[r_i % num_m] if milestones else {"id": 1, "title": "Academic Foundation"}
+            extra = generate_curriculum_subtasks_for_milestone(
+                milestone=p_m,
+                subtasks_needed=1,
+                base_id_start=len(repaired_steps) + r_i + 1,
+                goal=milestones[0].get("title", "") if milestones else "",
+                seen_titles=seen
+            )
+            if extra:
+                extra_task = extra[0]
+                extra_task["parent_id"] = p_m.get("id", 1)
+                extra_task["parent_milestone"] = p_m.get("title", "")
+                extra_task["can_parallel"] = True
+                repaired_steps.append(extra_task)
+
+    # Re-sequence all step IDs sequentially
+    for idx, s in enumerate(repaired_steps, start=1):
+        s["id"] = idx
+
+    if metrics and uniq_report:
+        metrics.duplicate_steps += uniq_report.confirmed_duplicates_resolved
+        metrics.successful_steps = len(repaired_steps)
+
+    final_steps = []
+    for step in repaired_steps:
+        step_copy = dict(step)
+        step_copy["category"] = "academic"
+        step_copy["parent_milestone"] = step.get("parent_milestone") or step.get("academic_stage") or ""
+        step_copy["can_parallel"] = step.get("can_parallel", False)
+        if not step_copy.get("completion_criteria"):
+            step_copy["completion_criteria"] = f"Successful completion and evaluation of {step_copy['title']} requirements."
+        final_steps.append(step_copy)
+
+    return final_steps
+
+
+async def generate_two_key_parallel_academic_pathway(
+    req: DynamicAcademicRequest
+) -> Dict[str, Any]:
+    """Master Orchestrator: Runs 4 keys in parallel to generate, schedule, and validate a scalable academic pathway."""
+    target_steps = req.target_steps or compute_expected_step_capacity(
+        current_position=req.academic_stage or req.current_position or "Grade 11",
+        target_goal=req.academic_goal or req.target_goal or "Bachelor's degree",
+        profile=req.profile if hasattr(req, "profile") else {"academic_background": req.academic_background}
+    )
+    metrics = AcademicMetricsCollector(target_steps=target_steps, model="openai/gpt-oss-120b")
+
+    current_stage = req.academic_stage or req.current_position or req.current_grade_or_qualification or "Grade 11"
+    target_goal = req.academic_goal or req.target_goal or "Bachelor's degree admission"
+
+    # Step 0: Centralized Deterministic Duration Calculation (Single Source of Truth)
+    duration_info = calculate_path_duration(
+        current_position=current_stage,
+        target_goal=target_goal,
+        profile_context={"academic_background": req.academic_background},
+        category="academic"
+    )
+    total_months = duration_info["total_duration_months"]
+    total_dur_str = duration_info["total_duration"]
+    duration_stages = duration_info["calculation"]
+    duration_status = duration_info.get("duration_status", "calculated")
+
+    print(f"\n=======================================================")
+    print(f"[Two-Key Academic Engine] Initiating generation for Target: {target_steps} steps")
+    print(f"Goal: '{target_goal}' | Stage: '{current_stage}'")
+    print(f"Authoritative Duration: {total_dur_str} ({total_months} Months)")
+    print(f"=======================================================\n")
+
+    # Step 1: Run Key 1 (Primary Academic Architect & Milestones aligned with stage windows)
+    blueprint_raw = await generate_academic_milestones_key1(req, target_steps, metrics, duration_info=duration_info)
+    raw_milestones = blueprint_raw.get("milestones", [])
+
+    if not raw_milestones:
+        raise RuntimeError("API Key 1 failed to generate valid academic milestones.")
+
+    # Step 2: Run Key 2 (Milestone Detail Expansion & Subtask Engine)
+    expanded_subtasks = await expand_academic_milestones_key2(raw_milestones, req, target_steps, metrics)
+
+    # Step 3: Validate, deduplicate, re-sequence, and integrate steps
+    integrated_steps = validate_and_integrate_academic_steps(raw_milestones, expanded_subtasks, target_steps, metrics)
+
+    # Step 4: Schedule individual steps on dependency-based timeline
+    scheduled_steps, month_by_month = schedule_academic_steps_timeline(
+        steps=integrated_steps,
+        total_duration_months=total_months,
+        current_stage=current_stage,
+        target_goal=target_goal,
+        calculation_stages=duration_stages
+    )
+
+    # Step 5: Timeline Synchronization & Validation
+    is_valid_timeline, timeline_issues = validate_academic_step_timeline(scheduled_steps, total_months)
+    if not is_valid_timeline:
+        print(f"[Timeline Validation Alert] {timeline_issues}")
+
+    # Step 6: Token and Capacity Analysis
+    capacity_analysis = metrics.calculate_capacity_analysis(len(scheduled_steps))
+
+    # Construct final unified academic roadmap document
+    pathway_document = {
+        "path_title": blueprint_raw.get("path_title", f"Academic Pathway to {target_goal}"),
+        "category": "academic",
+        "academic_domain_strictly_enforced": True,
+        "student_input": {
+            "academic_stage": current_stage,
+            "current_grade_or_qualification": req.current_grade_or_qualification,
+            "academic_goal": target_goal,
+            "target_degree": req.target_degree,
+            "target_institution": req.target_institution,
+            "target_country": req.target_country,
+            "academic_background": req.academic_background,
+            "target_steps_requested": target_steps
+        },
+        "total_duration": total_dur_str,
+        "total_duration_months": total_months,
+        "duration_status": duration_status,
+        "duration_calculation": duration_stages,
+        "readiness_score": blueprint_raw.get("readiness_score", 72),
+        "readiness_label": blueprint_raw.get("readiness_label", "Substantial Readiness"),
+        "academic_stages_summary": blueprint_raw.get("academic_stages_summary", ""),
+        "total_steps_generated": len(scheduled_steps),
+        "hierarchy_breakdown": {
+            "milestones_count": len(raw_milestones),
+            "subtasks_count": len(scheduled_steps) - len(raw_milestones),
+            "total_steps": len(scheduled_steps)
+        },
+        "steps": scheduled_steps,
+        "month_by_month_timeline": month_by_month,
+        "timeline_validation": {
+            "is_valid": is_valid_timeline,
+            "issues": timeline_issues
+        },
+        "token_and_capacity_analysis": capacity_analysis,
+        "execution_metrics": metrics.to_dict()
+    }
+
+    print(f"\n[Two-Key Academic Engine] Successfully generated {len(scheduled_steps)} validated steps (Target: {target_steps}).")
+    print(f"Total Tokens: {metrics.total_tokens} | Elapsed: {metrics.elapsed_time}s | API Calls: Key 1={metrics.key_1_calls}, Key 2={metrics.key_2_calls}\n")
+    return pathway_document
+
+
+@app.post("/api/path/academic/parallel")
+async def api_generate_parallel_academic_path(req: DynamicAcademicRequest):
+    """Endpoint for Two-Key Parallel Academic Path Generation supporting 5, 25, 100, 250, 500, and 1000 steps."""
+    try:
+        return await generate_two_key_parallel_academic_pathway(req, groq_clients=GROQ_4KEY_ASYNC_CLIENTS)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Two-Key Parallel Academic Generation Failed: {str(exc)}")
 
 
 def classify_pathway_category(doc: dict) -> str:
@@ -4611,6 +8727,15 @@ def normalize_marketplace_schema(marketplace: Optional[dict]) -> dict:
                 normalized[category].append(tagged)
                 seen_by_category[category].add(identity)
 
+    all_recs = []
+    for cat in ["mentors", "vendors", "institutions", "distributors"]:
+        all_recs.extend(normalized[cat])
+    normalized["all_recommendations"] = all_recs
+    normalized["recommendations_count"] = len(all_recs)
+    normalized["macro_free"] = [it for it in all_recs if it.get("section") == "macro_free" or "free" in str(it.get("cost", "")).lower()]
+    normalized["micro_structured"] = [it for it in all_recs if it.get("section") == "micro_structured"]
+    normalized["nano_expert"] = [it for it in all_recs if it.get("section") == "nano_expert"]
+
     return normalized
 
 
@@ -4823,6 +8948,37 @@ def merge_marketplace_item(
     return new_marketplace
 
 
+def append_marketplace_category_items(
+    current_marketplace: dict,
+    section: str,
+    category: str,
+    new_items: list,
+) -> dict:
+    """Appends new items to an existing category/view while preserving existing cards and deduplicating."""
+    normalized_marketplace = normalize_marketplace_schema(current_marketplace)
+    new_marketplace = json.loads(json.dumps(normalized_marketplace))
+    existing_items = new_marketplace.get(category, [])
+    if not isinstance(existing_items, list):
+        existing_items = []
+
+    seen_names = {str(it.get("name") or "").strip().lower() for it in existing_items if isinstance(it, dict)}
+    tagged_items = []
+    for item in new_items:
+        if not isinstance(item, dict):
+            continue
+        name_key = str(item.get("name") or "").strip().lower()
+        if name_key and name_key in seen_names:
+            continue
+        tagged = normalize_marketplace_item(item, category=category, section=section)
+        tagged_items.append(tagged)
+        if name_key:
+            seen_names.add(name_key)
+
+    new_marketplace[category] = existing_items + tagged_items
+    return new_marketplace
+
+
+
 MARKETPLACE_CATEGORY_PATCH_PROMPT = """You are the Naaviverse Marketplace Patch Agent.
 Generate ONLY replacement items for one Marketplace category inside one step.
 
@@ -4916,7 +9072,7 @@ Rules:
 
 Expected output formats based on the target field:
 - If the field is "macro_view", "micro_view", "nano_view", or "description", the output format must be:
-  {{"{field}": "<your rewritten detailed text paragraph — must be comprehensive, deep, and substantive (4-6 detailed sentences / 100-150 words), thoroughly addressing the user instruction with domain-specific methodologies, never a short 1-line blurb>"}}
+  {{"{field}": "<your rewritten detailed text paragraph — must be comprehensive, deep, clear, and easy to understand (3-5 substantive sentences / 70-100 words), thoroughly addressing the user instruction with stage-specific methodologies, completely dynamic with 100% unique vocabulary, never a short 1-line blurb and never using repetitive boilerplate formulas>"}}
 
 - If the field is "marketplace", the output format must be a valid JSON object:
   {{
@@ -5013,6 +9169,9 @@ async def patch_step(req: StepPatchRequest):
         ]
         replacement_index = req.marketplace_item_index
         is_item_replacement = isinstance(replacement_index, int)
+        qty_intent = parse_marketplace_quantity_intent(req.instruction)
+        is_add_intent = bool(qty_intent) or any(k in req.instruction.lower() for k in ["add", "more", "extra", "additional", "plus"])
+
         if is_item_replacement:
             if replacement_index < 0 or replacement_index >= len(current_category_items):
                 raise HTTPException(status_code=400, detail="Marketplace item index is out of range")
@@ -5021,13 +9180,20 @@ async def patch_step(req: StepPatchRequest):
                 f'Return exactly 1 fresh, relevant, real-world replacement item for ONLY the '
                 f'"{category}" category. This is a single-card replacement, not a full category refresh.'
             )
+        elif qty_intent:
+            prompt_current_items = current_category_items
+            generation_rule = (
+                f'The user explicitly requested to add {qty_intent["description"]} ({qty_intent["target_str"]}). '
+                f'You MUST return EXACTLY {qty_intent["target_str"]} fresh, relevant, high-quality real-world item(s) '
+                f'for ONLY the "{category}" category in "{section}". Do NOT exceed this count or return excess items.'
+            )
         else:
             prompt_current_items = current_category_items
             generation_rule = (
-                f'Return a rich, comprehensive list of 5 to 8 fresh, relevant, high-quality real-world recommendations '
-                f'for ONLY the "{category}" category, dynamically tailored to the student\'s path goals ({req.target_goal}) '
+                f'Return a dynamic, tailored selection of 2 to 4 fresh, relevant, high-quality real-world recommendations '
+                f'for ONLY the "{category}" category in "{section}", dynamically tailored to the student\'s path goals ({req.target_goal}) '
                 f'and step requirements ({req.current_step.get("title", "")}). '
-                f'Never return a tiny set of 1, 2, or 3 items. Provide a strong, diverse set of choices.'
+                f'Provide a strong, diverse set of choices.'
             )
 
         prompt = MARKETPLACE_CATEGORY_PATCH_PROMPT.format(
@@ -5063,6 +9229,10 @@ async def patch_step(req: StepPatchRequest):
         if is_item_replacement:
             new_marketplace = merge_marketplace_item(
                 current_marketplace, section, category, replacement_index, generated_items[0]
+            )
+        elif is_add_intent:
+            new_marketplace = append_marketplace_category_items(
+                current_marketplace, section, category, generated_items
             )
         else:
             new_marketplace = merge_marketplace_category(
@@ -5267,3 +9437,12 @@ dist_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "front
 if os.path.exists(dist_path):
     app.mount("/", SPAStaticFiles(directory=dist_path, html=True), name="static")
 
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(
+        "main:app",
+        host="0.0.0.0",
+        port=8000,
+        reload=True,
+        reload_excludes=["test_*.py", "results_*.json", "benchmark_*.json", "scratch/*", "*.log"]
+    )

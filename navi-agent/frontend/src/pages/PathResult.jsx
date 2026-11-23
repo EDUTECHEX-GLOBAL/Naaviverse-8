@@ -68,12 +68,14 @@ export default function PathResult({ pathData, userInput, onStepClick, onBack })
       <div className="steps-grid">
         {steps.map((step, i) => {
           const c = STEP_COLORS[i % STEP_COLORS.length];
+          const stepDesc = step.description || step.desc || step.details || (step.macro_view && (step.macro_view.strategic_context || step.macro_view.description)) || "";
+          const fullStep = step.description ? step : { ...step, description: stepDesc };
           return (
             <div
               key={step.id}
               className="step-card card card-clickable"
               style={{ borderLeft: `4px solid ${c.border}` }}
-              onClick={() => onStepClick(step)}
+              onClick={() => onStepClick(fullStep)}
             >
               <div className="step-card-top">
                 <div className="step-num" style={{ background: c.bg, color: c.num }}>
@@ -82,7 +84,7 @@ export default function PathResult({ pathData, userInput, onStepClick, onBack })
                 <span className={`pill ${c.pill}`}>{step.duration}</span>
               </div>
               <div className="step-title">{step.title}</div>
-              <div className="step-desc">{step.description}</div>
+              <div className="step-desc">{stepDesc}</div>
               <div className="step-cta">Tap to explore <IconArrowRight size={14} /></div>
             </div>
           );

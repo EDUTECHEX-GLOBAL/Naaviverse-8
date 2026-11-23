@@ -1,12 +1,20 @@
 """
-Category Consistency Validation Layer (Backend Module)
-
-Analyzes whether Current Position and Destination Goal semantically and logically
-belong to the selected Category across all 4 system categories:
-- Academics (`academic`)
-- Practical Skills (`practical`)
-- Jobs & Careers (`jobs`)
-- Non-Academic Counselling (`non_academic`)
+=============================================================================
+NAAVI CATEGORY CONSISTENCY VALIDATION LAYER
+=============================================================================
+HOW THIS VALIDATOR IS IMPLEMENTED:
+-----------------------------------------------------------------------------
+- Goal: Prevent category contamination (e.g. accidentally mixing a corporate job
+  search into an academic high school pathway).
+- 4 Isolated System Taxonomy Tracks:
+  1. 'academic': K-12, CBSE, Board Exams, SAT/ACT, US Bachelor's Admissions, University Degrees.
+  2. 'practical': Coding tools (Python, React, Docker, Git), proof-of-work project builds.
+  3. 'jobs': Corporate employment, resumes, referrals, behavioral interview rounds.
+  4. 'non_academic': Mental health, mindfulness, exam stress relief, counseling.
+- Lexical & Semantic Scanning:
+  Uses weighted lexicons (strong vs medium keywords) and regex patterns to score
+  and categorize student intent deterministically before generation begins.
+=============================================================================
 """
 
 import re

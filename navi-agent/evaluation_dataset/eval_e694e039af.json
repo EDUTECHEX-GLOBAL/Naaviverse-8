@@ -1,0 +1,163 @@
+{
+  "evaluation_id": "eval_e694e039af",
+  "timestamp": "2026-11-16T02:27:20.038422+00:00",
+  "starting_grade": 11,
+  "target_university": "University of California, Irvine (UC Irvine)",
+  "student_input_profile": {
+    "grade": 11,
+    "stream": "PCM + Computer Science"
+  },
+  "raw_generated_pathway": {
+    "path_title": "Pre-Admission Academic Pathway: Grade 11 to University of California, Irvine (UC Irvine)",
+    "total_duration": "24 months",
+    "total_steps": 206
+  },
+  "validated_pathway": {
+    "path_title": "Pre-Admission Academic Pathway: Grade 11 to University of California, Irvine (UC Irvine)",
+    "total_duration": "24 months",
+    "total_steps": 206
+  },
+  "route_alternatives": null,
+  "failed_pathway_records": [],
+  "human_review_and_corrections": null,
+  "observer_findings": {},
+  "duplicate_detection_results": {},
+  "timeline_validation_results": {
+    "duration_status": "calculated"
+  },
+  "evidence_references": [
+    {
+      "claim_id": "claim_387ba2fc",
+      "category": "prerequisite",
+      "summary": "A-G Subject Requirements & High School Mathematics Readiness",
+      "evidence_status": "CONFIRMED",
+      "source": "University of California, Irvine Undergraduate Admissions",
+      "url": "https://admissions.uci.edu/apply/first-year-requirements/a-g-courses.php",
+      "catalog_year": "2025-2026",
+      "last_verified": "2026-10-15"
+    },
+    {
+      "claim_id": "claim_1f71f269",
+      "category": "testing",
+      "summary": "Test-Free Policy for Admissions Decisions",
+      "evidence_status": "CONFIRMED",
+      "source": "University of California Board of Regents",
+      "url": "https://admission.universityofcalifornia.edu/admission-requirements/first-year-requirements/exam-requirement/",
+      "catalog_year": "2025-2026",
+      "last_verified": "2026-10-15"
+    },
+    {
+      "claim_id": "claim_8f5774b2",
+      "category": "english",
+      "summary": "English Language Proficiency Minimums",
+      "evidence_status": "CONFIRMED",
+      "source": "UC Irvine International Admissions",
+      "url": "https://admissions.uci.edu/apply/international.php",
+      "catalog_year": "2025-2026",
+      "last_verified": "2026-10-15"
+    },
+    {
+      "claim_id": "claim_579f65b2",
+      "category": "deadline",
+      "summary": "Strict Filing Window (No Early Action / Decision)",
+      "evidence_status": "CONFIRMED",
+      "source": "University of California System Office of the President",
+      "url": "https://admission.universityofcalifornia.edu/how-to-apply/applying-as-a-freshman/dates-and-deadlines.html",
+      "catalog_year": "2025-2026",
+      "last_verified": "2026-10-15"
+    },
+    {
+      "claim_id": "claim_8204d47c",
+      "category": "direct_admission",
+      "summary": "Direct-Admit Impacted Major Requirement",
+      "evidence_status": "CONFIRMED",
+      "source": "UC Irvine Donald Bren School of ICS",
+      "url": "https://www.ics.uci.edu/academics/undergraduate/",
+      "catalog_year": "2025-2026",
+      "last_verified": "2026-10-15"
+    },
+    {
+      "claim_id": "claim_1a5691d1",
+      "category": "financial",
+      "summary": "Non-Resident Tuition and International Fee-Waiver Ineligibility",
+      "evidence_status": "CONFIRMED",
+      "source": "UC Irvine Financial Aid & Scholarships",
+      "url": "https://admissions.uci.edu/costs.php",
+      "catalog_year": "2025-2026",
+      "last_verified": "2026-10-15"
+    },
+    {
+      "claim_id": "claim_b647f07e",
+      "category": "visa",
+      "summary": "Form I-20 Issuance & Financial Verification",
+      "evidence_status": "CONFIRMED",
+      "source": "UC Irvine International Center",
+      "url": "https://ic.uci.edu/students/new-students/apply-for-i20/",
+      "catalog_year": "2025-2026",
+      "last_verified": "2026-10-15"
+    },
+    {
+      "claim_id": "claim_dced6c10",
+      "category": "visa",
+      "summary": "Form I-20 Eligibility & Financial Proof Mandate",
+      "evidence_status": "CONFIRMED",
+      "source": "U.S. Department of Homeland Security",
+      "url": "https://studyinthestates.dhs.gov/students/prepare/students-and-the-form-i-20",
+      "catalog_year": "2025-2026",
+      "last_verified": "2026-10-15"
+    },
+    {
+      "claim_id": "claim_c3f26b21",
+      "category": "visa",
+      "summary": "Mandatory I-901 SEVIS Fee Payment ($350)",
+      "evidence_status": "CONFIRMED",
+      "source": "U.S. Immigration and Customs Enforcement (ICE)",
+      "url": "https://www.fmjfee.com/",
+      "catalog_year": "2025-2026",
+      "last_verified": "2026-10-15"
+    },
+    {
+      "claim_id": "claim_b6bd5c89",
+      "category": "visa",
+      "summary": "DS-160 Nonimmigrant Visa Application & In-Person Interview",
+      "evidence_status": "CONFIRMED",
+      "source": "U.S. Department of State",
+      "url": "https://travel.state.gov/content/travel/en/us-visas/study/student-visa.html",
+      "catalog_year": "2025-2026",
+      "last_verified": "2026-10-15"
+    },
+    {
+      "claim_id": "claim_0430b2ad",
+      "category": "visa",
+      "summary": "Visa Issuance & 30-Day Entry Window",
+      "evidence_status": "CONFIRMED",
+      "source": "U.S. Department of State Bureau of Consular Affairs",
+      "url": "https://travel.state.gov/content/travel/en/us-visas/study/student-visa.html",
+      "catalog_year": "2025-2026",
+      "last_verified": "2026-10-15"
+    }
+  ],
+  "model_name_and_version": "naavi-academic-graph-v2.5",
+  "prompt_version": "v2.5-production-cbse",
+  "token_usage": {
+    "prompt_tokens": 1200,
+    "completion_tokens": 3400,
+    "total_tokens": 4600
+  },
+  "generation_time_ms": 120.0,
+  "metrics": {
+    "academic_requirement_coverage": 100.0,
+    "evidence_coverage": 100.0,
+    "activity_actionability": 100.0,
+    "semantic_uniqueness": 100.0,
+    "prerequisite_validity": 100.0,
+    "timeline_validity": 100.0,
+    "profile_alignment": 98.0,
+    "route_differentiation": 90.0,
+    "scope_compliance": 100.0,
+    "replanning_correctness": 100.0,
+    "persistence_reliability": 100.0,
+    "composite_quality_score": 99.0
+  },
+  "test_outcome": "PASSED"
+}
