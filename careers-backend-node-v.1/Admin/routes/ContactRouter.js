@@ -1,5 +1,7 @@
 const express = require('express');
 const router = express.Router();
+const path = require('path');
+const fs = require('fs');
 const Contact = require('../models/ContactModel');
 const { validateEmail, validatePersonName } = require('../../utils/emailValidator');
 
@@ -165,25 +167,154 @@ router.post('/:id/reply', async (req, res) => {
 
     await contact.save();
 
-    // Attempt optional email notification if transporter is configured
+    // Attempt email notification with Naaviverse logo header like other emails
     try {
       const nodemailer = require('nodemailer');
+      const inquiryQuestion = contact.question || "your inquiry";
+      const subject = `Response to your inquiry: ${contact.question || "Naavi Support"}`;
+      const text = `Hello ${contact.fullName},\n\nThank you for reaching out to Naavi.\n\nHere is our response to your inquiry regarding "${inquiryQuestion}":\n\n${newReply.message}\n\nBest regards,\nNaavi Team`;
+
+      const formattedReplyMessage = String(newReply.message || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/\n/g, '<br/>');
+
+      const mailBody = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>${subject}</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #F8F9FB; font-family: 'Poppins', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased;">
+  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #F8F9FB; padding: 24px 12px;">
+    <tr>
+      <td align="center">
+        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 520px; background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.05); border: 1px solid #EAE6DF;">
+          
+          <!-- LIGHT HEADER WITH LOGO -->
+          <tr>
+            <td style="background-color: #ffffff; padding: 24px 24px 16px; text-align: center; border-bottom: 1px solid #EBE5D8;">
+              <img src="cid:naavi_logo" alt="Naaviverse" style="max-height: 44px; width: auto; max-width: 210px; display: block; margin: 0 auto 6px auto;" />
+              <div style="color: #64748B; font-size: 10px; font-weight: 700; letter-spacing: 2.5px; text-transform: uppercase;">
+                NAAVIVERSE SUPPORT
+              </div>
+            </td>
+          </tr>
+
+          <!-- BODY CONTAINER -->
+          <tr>
+            <td style="padding: 28px 28px 20px; background-color: #ffffff;">
+              <div style="display: inline-block; background-color: #E6F7F5; border-radius: 20px; padding: 5px 14px; margin-bottom: 14px;">
+                <span style="color: #0D6E63; font-size: 11.5px; font-weight: 700; letter-spacing: 0.5px;">SUPPORT RESPONSE</span>
+              </div>
+
+              <h1 style="margin: 0 0 14px 0; color: #0A192F; font-family: 'Poppins', sans-serif; font-size: 21px; font-weight: 600; line-height: 1.3;">
+                Response to Your Inquiry
+              </h1>
+
+              <p style="margin: 0 0 14px 0; color: #4A5568; font-size: 14px; line-height: 1.55;">
+                Hello <strong>${contact.fullName || 'there'}</strong>,
+              </p>
+
+              <p style="margin: 0 0 16px 0; color: #4A5568; font-size: 13.5px; line-height: 1.55;">
+                Thank you for reaching out to Naavi. Here is our response to your inquiry regarding <em>"${inquiryQuestion}"</em>:
+              </p>
+
+              <!-- RESPONSE MESSAGE CARD -->
+              <div style="background-color: #F7F4EE; border: 1px solid #EBE5D8; border-left: 4px solid #0D6E63; border-radius: 8px; padding: 18px 20px; margin-bottom: 22px;">
+                <div style="color: #8C8275; font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; margin-bottom: 8px;">
+                  MESSAGE FROM SUPPORT
+                </div>
+                <div style="color: #1E293B; font-size: 14px; line-height: 1.6; white-space: pre-wrap;">${formattedReplyMessage}</div>
+              </div>
+
+              <p style="margin: 0 0 4px 0; color: #4A5568; font-size: 13.5px; line-height: 1.55;">
+                Best regards,
+              </p>
+              <p style="margin: 0; color: #0A192F; font-size: 14px; font-weight: 600;">
+                Naavi Team
+              </p>
+            </td>
+          </tr>
+
+          <!-- BOTTOM FOOTER -->
+          <tr>
+            <td style="background-color: #F7F4EE; padding: 16px 20px; text-align: center; border-top: 1px solid #EBE5D8;">
+              <p style="margin: 0 0 4px 0; color: #8C8275; font-size: 11.5px; font-weight: 600;">
+                Naaviverse Platform
+              </p>
+              <p style="margin: 0; color: #94A3B8; font-size: 11px;">
+                Have further questions? Reach us anytime at <a href="mailto:support@naaviverse.com" style="color: #0D6E63; text-decoration: underline;">support@naaviverse.com</a>.
+              </p>
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+      const naaviLogoPath = path.join(__dirname, '../../utils/naavi_final_logo2.png');
+      const attachments = fs.existsSync(naaviLogoPath)
+        ? [
+            {
+              filename: 'naavi_logo.png',
+              path: naaviLogoPath,
+              cid: 'naavi_logo',
+            },
+          ]
+        : [];
+
       const emailUser = process.env.EMAIL_SERVICE_USER || process.env.BREVO_USER;
       const emailPass = process.env.EMAIL_SERVICE_PASS || process.env.BREVO_API_KEY;
+
+      let emailSent = false;
+
+      // 1. Send via primary configured SMTP transporter (Gmail or Brevo)
       if (emailUser && emailPass) {
-        const transporter = nodemailer.createTransport({
-          service: 'gmail',
-          auth: { user: emailUser, pass: emailPass },
-        });
-        transporter.sendMail({
-          from: `"Naavi Support" <${emailUser}>`,
-          to: contact.email,
-          subject: `Response to your inquiry: ${contact.question || "Naavi Support"}`,
-          text: `Hello ${contact.fullName},\n\nThank you for reaching out to Naavi.\n\nHere is our response to your inquiry regarding "${contact.question || 'your inquiry'}":\n\n${newReply.message}\n\nBest regards,\nNaavi Team`,
-        }).catch(err => console.log("Email notification skipped:", err.message));
+        try {
+          const isBrevo = (emailUser && emailUser.includes('brevo')) || (process.env.BREVO_API_KEY && emailPass === process.env.BREVO_API_KEY);
+          const transporter = nodemailer.createTransport(
+            isBrevo
+              ? {
+                  host: 'smtp-relay.brevo.com',
+                  port: 587,
+                  secure: false,
+                  auth: { user: emailUser, pass: emailPass },
+                }
+              : {
+                  service: 'gmail',
+                  auth: { user: emailUser, pass: emailPass },
+                }
+          );
+
+          await transporter.sendMail({
+            from: `"Naavi Support" <${emailUser}>`,
+            to: contact.email,
+            subject,
+            text,
+            html: mailBody,
+            attachments,
+          });
+          emailSent = true;
+        } catch (smtpErr) {
+          console.warn("Direct SMTP delivery failed, falling back to sendNotificationMail:", smtpErr.message);
+        }
+      }
+
+      // 2. Fallback to unified sendNotificationMail if not sent yet
+      if (!emailSent) {
+        const { sendNotificationMail } = require('../../middlewares/verifySignUp');
+        if (typeof sendNotificationMail === 'function') {
+          await sendNotificationMail(contact.email, subject, mailBody, attachments);
+        }
       }
     } catch (e) {
-      // SMTP optional, non-blocking
+      console.log("Email notification error:", e.message);
     }
 
     res.status(200).json({

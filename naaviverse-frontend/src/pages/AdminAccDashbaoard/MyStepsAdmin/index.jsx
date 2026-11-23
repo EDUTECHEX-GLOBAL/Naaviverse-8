@@ -228,21 +228,76 @@ const DropdownSelect = ({
 };
 
 const parseDuration = (raw) => {
-  if (!raw) return null;
-  try {
-    const dur = typeof raw === "string" ? JSON.parse(raw) : raw;
-    const parts = [];
+  if (raw === undefined || raw === null || raw === "") return null;
+  if (typeof raw === "number") return `${raw} ${raw === 1 ? "Day" : "Days"}`;
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed === "{}") return null;
+    if (!isNaN(Number(trimmed))) {
+      return `${trimmed} ${trimmed === "1" ? "Day" : "Days"}`;
+    }
+    try {
+      const dur = JSON.parse(trimmed);
+      if (typeof dur === "number") return `${dur} ${dur === 1 ? "Day" : "Days"}`;
+      const parts = [];
+      const years = dur?.Years || dur?.years || "";
+      const months = dur?.Months || dur?.months || "";
+      const days = dur?.Days || dur?.days || "";
 
-    const years = dur?.Years || dur?.years || "";
-    const months = dur?.Months || dur?.months || "";
-    const days = dur?.Days || dur?.days || "";
+      if (parseInt(years) > 0) parts.push(`${years} ${years === "1" ? "Year" : "Years"}`);
+      if (parseInt(months) > 0) parts.push(`${months} ${months === "1" ? "Month" : "Months"}`);
+      if (parseInt(days) > 0) parts.push(`${days} ${days === "1" ? "Day" : "Days"}`);
+
+      if (parts.length > 0) return parts.join(" ");
+      return null;
+    } catch {
+      return trimmed;
+    }
+  }
+  if (typeof raw === "object") {
+    const parts = [];
+    const years = raw?.Years || raw?.years || "";
+    const months = raw?.Months || raw?.months || "";
+    const days = raw?.Days || raw?.days || "";
 
     if (parseInt(years) > 0) parts.push(`${years} ${years === "1" ? "Year" : "Years"}`);
     if (parseInt(months) > 0) parts.push(`${months} ${months === "1" ? "Month" : "Months"}`);
     if (parseInt(days) > 0) parts.push(`${days} ${days === "1" ? "Day" : "Days"}`);
 
-    return parts.length ? parts.join(" ") : null;
-  } catch { return null; }
+    if (parts.length > 0) return parts.join(" ");
+  }
+  return null;
+};
+
+const extractDays = (raw) => {
+  if (raw === undefined || raw === null || raw === "") return "";
+  if (typeof raw === "number") return String(raw);
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed === "{}") return "";
+    if (!isNaN(Number(trimmed))) return String(Number(trimmed));
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (typeof parsed === "number") return String(parsed);
+      if (typeof parsed === "object" && parsed !== null) {
+        const d = parsed.Days ?? parsed.days ?? "";
+        if (d !== "") return String(d);
+        const y = parsed.Years ?? parsed.years ?? 0;
+        const m = parsed.Months ?? parsed.months ?? 0;
+        const total = (Number(y) * 365) + (Number(m) * 30);
+        return total > 0 ? String(total) : "";
+      }
+      return String(parsed);
+    } catch {
+      const match = trimmed.match(/\d+/);
+      return match ? match[0] : "";
+    }
+  }
+  if (typeof raw === "object" && raw !== null) {
+    const d = raw.Days ?? raw.days ?? "";
+    if (d !== "") return String(d);
+  }
+  return "";
 };
 
 // ─── layerConfig — reads actual names/descriptions from the step document ───
@@ -299,11 +354,11 @@ const MyStepsAdmin = ({ search, admin, fetchAllServicesAgain }) => {
   const [selectedStep, setSelectedStep] = useState(null);
   const [modalHistory, setModalHistory] = useState([]);
 
-  // Edit form
-  const [editName, setEditName] = useState("");
-  const [editDesc, setEditDesc] = useState("");
-  const [editLength, setEditLength] = useState("");
-  const [editCost, setEditCost] = useState("");
+  // Edit form - completely independent state per layer
+  const [editLayerTab, setEditLayerTab] = useState("macro");
+  const [macroData, setMacroData] = useState({ name: "", description: "", length: "", cost: "" });
+  const [microData, setMicroData] = useState({ name: "", description: "", length: "", cost: "" });
+  const [nanoData, setNanoData] = useState({ name: "", description: "", length: "", cost: "" });
 
   // View step layer tab
   const [viewLayerTab, setViewLayerTab] = useState("macro");
@@ -342,6 +397,11 @@ const MyStepsAdmin = ({ search, admin, fetchAllServicesAgain }) => {
       .then(({ data }) => {
         const result = data?.data || [];
         setPartnerStepsData(result);
+        setSelectedStep(prev => {
+          if (!prev) return null;
+          const fresh = result.find(s => s._id === prev._id);
+          return fresh ? fresh : null;
+        });
         setLoading(false);
       })
       .catch(() => { setPartnerStepsData([]); setLoading(false); });
@@ -404,10 +464,51 @@ const MyStepsAdmin = ({ search, admin, fetchAllServicesAgain }) => {
 
   // ─── Modal navigation ─────────────────────────────────────────────────────
 
+  const computeAccess = (costVal) => {
+    if (!costVal) return "free";
+    const c = String(costVal).trim().toLowerCase();
+    if (c === "0" || c === "free" || c === "0.00" || c === "₹0" || c === "$0") return "free";
+    return "paid";
+  };
+
+  const initEditLayers = (step) => {
+    if (!step) return;
+    const macroCost = (step.macro_cost !== undefined && step.macro_cost !== null && step.macro_cost !== "")
+      ? String(step.macro_cost)
+      : (step.cost !== undefined && step.cost !== null ? String(step.cost) : "");
+    const microCost = (step.micro_cost !== undefined && step.micro_cost !== null)
+      ? String(step.micro_cost)
+      : "";
+    const nanoCost = (step.nano_cost !== undefined && step.nano_cost !== null)
+      ? String(step.nano_cost)
+      : "";
+
+    setMacroData({
+      name: step.macro_name || step.name || "",
+      description: step.macro_description || step.description || "",
+      length: extractDays(step.macro_length) || (step.length !== undefined && step.length !== null ? String(step.length) : ""),
+      cost: macroCost,
+    });
+    setMicroData({
+      name: step.micro_name || "",
+      description: step.micro_description || "",
+      length: extractDays(step.micro_length),
+      cost: microCost,
+    });
+    setNanoData({
+      name: step.nano_name || "",
+      description: step.nano_description || "",
+      length: extractDays(step.nano_length),
+      cost: nanoCost,
+    });
+  };
+
   const openModal = (step) => {
     setSelectedStep(step);
     setModalScreen("main");
     setModalHistory([]);
+    setEditLayerTab("macro");
+    initEditLayers(step);
     setModalOpen(true);
   };
 
@@ -416,10 +517,10 @@ const MyStepsAdmin = ({ search, admin, fetchAllServicesAgain }) => {
     setModalScreen(screen);
 
     if (screen === "editStep") {
-      setEditName(selectedStep?.name || "");
-      setEditDesc(selectedStep?.macro_description || selectedStep?.description || "");
-      setEditLength(selectedStep?.length ?? "");
-      setEditCost(selectedStep?.cost || "");
+      setEditLayerTab("macro");
+      if (selectedStep) {
+        initEditLayers(selectedStep);
+      }
     }
     if (screen === "marketplace_layer") {
       setMarketLayer("");
@@ -451,6 +552,10 @@ const MyStepsAdmin = ({ search, admin, fetchAllServicesAgain }) => {
     setModalScreen("main");
     setModalHistory([]);
     setSelectedStep(null);
+    setEditLayerTab("macro");
+    setMacroData({ name: "", description: "", length: "", cost: "" });
+    setMicroData({ name: "", description: "", length: "", cost: "" });
+    setNanoData({ name: "", description: "", length: "", cost: "" });
     setMarketLayer("");
     setAttachedServices([]);
     setMarketplaceItems([]);
@@ -476,69 +581,163 @@ const MyStepsAdmin = ({ search, admin, fetchAllServicesAgain }) => {
   // ─── Actions ──────────────────────────────────────────────────────────────
 
   const handleDeleteStep = async () => {
+    if (!selectedStep?._id) return;
+    const stepToDeleteId = selectedStep._id;
     setActionLoading(true);
     try {
-      const { data } = await axios.delete(`${BASE_URL}/api/steps/delete/${selectedStep._id}`);
-      if (data?.status) {
+      const { data } = await axios.delete(`${BASE_URL}/api/steps/delete/${stepToDeleteId}`);
+      if (data && data.status === false) {
+        toast.error(data.message || "Failed to delete step");
         setActionLoading(false);
-        setModalScreen("success");
-        setTimeout(() => { closeModal(); getAllSteps(); }, 1800);
+        return;
       }
-    } catch { setActionLoading(false); }
+      // Immediately remove from state so the card disappears without lag
+      setPartnerStepsData(prev => prev.filter(s => s._id !== stepToDeleteId));
+      setSelectedStep(null);
+      setActionLoading(false);
+      setModalScreen("success");
+      setTimeout(() => {
+        closeModal();
+        getAllSteps();
+      }, 1000);
+    } catch (err) {
+      console.error("handleDeleteStep error:", err);
+      toast.error("Failed to delete step");
+      setActionLoading(false);
+    }
   };
 
-  const handleSaveStep = async () => {
+  const handleSaveMacro = async () => {
+    if (!selectedStep?._id) return;
     setActionLoading(true);
     try {
-      const payload = {};
-      if (editName !== undefined) payload.name = editName;
-      if (editDesc !== undefined) {
-        payload.description = editDesc;
-        payload.macro_description = editDesc;
-      }
-      if (editLength !== "" && editLength !== null && editLength !== undefined) {
-        payload.length = Number(editLength);
-      }
-      if (editCost !== undefined) {
-        payload.cost = editCost;
-        payload.macro_cost = editCost;
-      }
+      const trimmedLen = macroData.length !== "" ? String(macroData.length).trim() : "";
+      const trimmedCost = macroData.cost !== undefined && macroData.cost !== null ? String(macroData.cost).trim() : "";
+      const computedAccess = computeAccess(trimmedCost);
+      const payload = {
+        macro_name: macroData.name.trim(),
+        macro_description: macroData.description.trim(),
+        macro_length: trimmedLen,
+        macro_cost: trimmedCost,
+        macro_access: computedAccess,
+        name: macroData.name.trim() || selectedStep.name,
+        description: macroData.description.trim(),
+        cost: trimmedCost,
+        length: trimmedLen !== "" ? Number(trimmedLen) : 0,
+      };
+
       const { data } = await axios.put(`${BASE_URL}/api/steps/update/${selectedStep._id}`, payload);
       if (data && data.status === false) {
-        toast.error(data.message || "Failed to update step");
+        toast.error(data.message || "Failed to update Macro layer");
         setActionLoading(false);
         return;
       }
 
-      // Optimistically update partnerStepsData so changes show immediately
+      const updated = data?.data ? { ...selectedStep, ...data.data } : { ...selectedStep, ...payload };
+
+      setSelectedStep(updated);
+
       setPartnerStepsData(prev => prev.map(s => s._id === selectedStep._id ? {
         ...s,
-        name: editName !== undefined ? editName : s.name,
-        description: editDesc !== undefined ? editDesc : s.description,
-        macro_description: editDesc !== undefined ? editDesc : s.macro_description,
-        length: editLength !== "" && editLength !== null && editLength !== undefined ? Number(editLength) : s.length,
-        cost: editCost !== undefined ? editCost : s.cost,
-        macro_cost: editCost !== undefined ? editCost : s.macro_cost,
+        ...updated,
       } : s));
 
-      setSelectedStep(prev => prev ? {
-        ...prev,
-        name: editName !== undefined ? editName : prev.name,
-        description: editDesc !== undefined ? editDesc : prev.description,
-        macro_description: editDesc !== undefined ? editDesc : prev.macro_description,
-        length: editLength !== "" && editLength !== null && editLength !== undefined ? Number(editLength) : prev.length,
-        cost: editCost !== undefined ? editCost : prev.cost,
-        macro_cost: editCost !== undefined ? editCost : prev.macro_cost,
-      } : prev);
-
-      toast.success("Step updated");
+      toast.success("Macro layer updated successfully");
       setActionLoading(false);
       getAllSteps();
-      goBack();
-    } catch {
-      toast.error("Failed to update");
+    } catch (err) {
+      console.error("handleSaveMacro error:", err);
+      toast.error("Failed to update Macro");
       setActionLoading(false);
     }
+  };
+
+  const handleSaveMicro = async () => {
+    if (!selectedStep?._id) return;
+    setActionLoading(true);
+    try {
+      const trimmedLen = microData.length !== "" ? String(microData.length).trim() : "";
+      const trimmedCost = microData.cost !== undefined && microData.cost !== null ? String(microData.cost).trim() : "";
+      const computedAccess = computeAccess(trimmedCost);
+      const payload = {
+        micro_name: microData.name.trim(),
+        micro_description: microData.description.trim(),
+        micro_length: trimmedLen,
+        micro_cost: trimmedCost,
+        micro_access: computedAccess,
+      };
+
+      const { data } = await axios.put(`${BASE_URL}/api/steps/update/${selectedStep._id}`, payload);
+      if (data && data.status === false) {
+        toast.error(data.message || "Failed to update Micro layer");
+        setActionLoading(false);
+        return;
+      }
+
+      const updated = data?.data ? { ...selectedStep, ...data.data } : { ...selectedStep, ...payload };
+
+      setSelectedStep(updated);
+
+      setPartnerStepsData(prev => prev.map(s => s._id === selectedStep._id ? {
+        ...s,
+        ...updated,
+      } : s));
+
+      toast.success("Micro layer updated successfully");
+      setActionLoading(false);
+      getAllSteps();
+    } catch (err) {
+      console.error("handleSaveMicro error:", err);
+      toast.error("Failed to update Micro");
+      setActionLoading(false);
+    }
+  };
+
+  const handleSaveNano = async () => {
+    if (!selectedStep?._id) return;
+    setActionLoading(true);
+    try {
+      const trimmedLen = nanoData.length !== "" ? String(nanoData.length).trim() : "";
+      const trimmedCost = nanoData.cost !== undefined && nanoData.cost !== null ? String(nanoData.cost).trim() : "";
+      const computedAccess = computeAccess(trimmedCost);
+      const payload = {
+        nano_name: nanoData.name.trim(),
+        nano_description: nanoData.description.trim(),
+        nano_length: trimmedLen,
+        nano_cost: trimmedCost,
+        nano_access: computedAccess,
+      };
+
+      const { data } = await axios.put(`${BASE_URL}/api/steps/update/${selectedStep._id}`, payload);
+      if (data && data.status === false) {
+        toast.error(data.message || "Failed to update Nano layer");
+        setActionLoading(false);
+        return;
+      }
+
+      const updated = data?.data ? { ...selectedStep, ...data.data } : { ...selectedStep, ...payload };
+
+      setSelectedStep(updated);
+
+      setPartnerStepsData(prev => prev.map(s => s._id === selectedStep._id ? {
+        ...s,
+        ...updated,
+      } : s));
+
+      toast.success("Nano layer updated successfully");
+      setActionLoading(false);
+      getAllSteps();
+    } catch (err) {
+      console.error("handleSaveNano error:", err);
+      toast.error("Failed to update Nano");
+      setActionLoading(false);
+    }
+  };
+
+  const handleSaveStep = () => {
+    if (editLayerTab === "macro") return handleSaveMacro();
+    if (editLayerTab === "micro") return handleSaveMicro();
+    if (editLayerTab === "nano") return handleSaveNano();
   };
 
   // ─── Marketplace Actions ───────────────────────────────────────────
@@ -756,7 +955,10 @@ const MyStepsAdmin = ({ search, admin, fetchAllServicesAgain }) => {
             </div>
           ) : (
             paginatedSteps?.map(e => {
-              const isFree = !e?.cost || e?.cost?.toLowerCase() === "free";
+              const displayCost = (e?.macro_cost !== undefined && e?.macro_cost !== null && e?.macro_cost !== "")
+                ? String(e.macro_cost)
+                : (e?.cost !== undefined && e?.cost !== null && e?.cost !== "" ? String(e.cost) : "");
+              const isFree = !displayCost || displayCost.toLowerCase() === "free" || displayCost === "0";
               const rawDesc = e?.macro_description || e?.micro_description || e?.nano_description || e?.description || "";
               const isExpanded = expandedSteps[e._id];
               const isLong = rawDesc.length > 120;
@@ -805,7 +1007,7 @@ const MyStepsAdmin = ({ search, admin, fetchAllServicesAgain }) => {
                           ? new Date(e.createdAt).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })
                           : "—"}
                       </span>
-                      {e?.cost && (
+                      {displayCost && (
                         <span
                           style={{
                             fontSize: "0.68rem",
@@ -818,7 +1020,7 @@ const MyStepsAdmin = ({ search, admin, fetchAllServicesAgain }) => {
                             whiteSpace: "nowrap",
                           }}
                         >
-                          {e.cost}
+                          {displayCost}
                         </span>
                       )}
                     </div>
@@ -1051,29 +1253,193 @@ const MyStepsAdmin = ({ search, admin, fetchAllServicesAgain }) => {
 
               {/* EDIT STEP */}
               {modalScreen === "editStep" && (
-                <form onSubmit={(e) => { e.preventDefault(); if (!actionLoading) handleSaveStep(); }} className="sm-form">
-                  <div className="sm-form-group">
-                    <label className="sm-label">Name</label>
-                    <input className="sm-input" type="text" value={editName} onChange={e => setEditName(e.target.value)} placeholder="Step name" />
+                <div className="sm-edit-step-wrapper">
+                  <div className="sm-layer-tabs" style={{ marginBottom: "16px" }}>
+                    {[
+                      { key: "macro", label: "Macro", color: "#7c3aed" },
+                      { key: "micro", label: "Micro", color: "#0891b2" },
+                      { key: "nano", label: "Nano", color: "#d97706" },
+                    ].map(({ key, label, color }) => (
+                      <button
+                        key={key}
+                        type="button"
+                        className={`sm-layer-tab ${editLayerTab === key ? "active" : ""}`}
+                        style={editLayerTab === key ? { background: color, color: "#fff", borderColor: color } : {}}
+                        onClick={() => setEditLayerTab(key)}
+                      >
+                        {label}
+                      </button>
+                    ))}
                   </div>
-                  <div className="sm-form-group">
-                    <label className="sm-label">Description</label>
-                    <textarea className="sm-input sm-textarea" value={editDesc} onChange={e => setEditDesc(e.target.value)} placeholder="What does this step cover?" />
-                  </div>
-                  <div className="sm-form-row">
-                    <div className="sm-form-group">
-                      <label className="sm-label">Length (days)</label>
-                      <input className="sm-input" type="number" value={editLength} onChange={e => setEditLength(e.target.value)} placeholder="e.g. 30" />
-                    </div>
-                    <div className="sm-form-group">
-                      <label className="sm-label">Cost</label>
-                      <input className="sm-input" type="text" value={editCost} onChange={e => setEditCost(e.target.value)} placeholder="Free or amount" />
-                    </div>
-                  </div>
-                  <button type="submit" className="sm-btn-primary" disabled={actionLoading}>
-                    {actionLoading ? "Saving..." : "Save Changes"}
-                  </button>
-                </form>
+
+                  {/* MACRO SECTION */}
+                  {editLayerTab === "macro" && (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (!actionLoading) handleSaveMacro();
+                      }}
+                      className="sm-form"
+                    >
+                      <div className="sm-form-group">
+                        <label className="sm-label">Name</label>
+                        <input
+                          className="sm-input"
+                          type="text"
+                          value={macroData.name}
+                          onChange={e => setMacroData(prev => ({ ...prev, name: e.target.value }))}
+                          placeholder="Step name"
+                        />
+                      </div>
+                      <div className="sm-form-group">
+                        <label className="sm-label">Description</label>
+                        <textarea
+                          className="sm-input sm-textarea"
+                          value={macroData.description}
+                          onChange={e => setMacroData(prev => ({ ...prev, description: e.target.value }))}
+                          placeholder="What does this step cover?"
+                        />
+                      </div>
+                      <div className="sm-form-row">
+                        <div className="sm-form-group">
+                          <label className="sm-label">Length (Days)</label>
+                          <input
+                            className="sm-input"
+                            type="number"
+                            value={macroData.length}
+                            onChange={e => setMacroData(prev => ({ ...prev, length: e.target.value }))}
+                            placeholder="e.g. 30"
+                          />
+                        </div>
+                        <div className="sm-form-group">
+                          <label className="sm-label">Cost</label>
+                          <input
+                            className="sm-input"
+                            type="text"
+                            value={macroData.cost}
+                            onChange={e => setMacroData(prev => ({ ...prev, cost: e.target.value }))}
+                            placeholder="Free or amount"
+                          />
+                        </div>
+                      </div>
+                      <button type="submit" className="sm-btn-primary" disabled={actionLoading}>
+                        {actionLoading ? "Saving..." : "Save Changes"}
+                      </button>
+                    </form>
+                  )}
+
+                  {/* MICRO SECTION */}
+                  {editLayerTab === "micro" && (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (!actionLoading) handleSaveMicro();
+                      }}
+                      className="sm-form"
+                    >
+                      <div className="sm-form-group">
+                        <label className="sm-label">Name</label>
+                        <input
+                          className="sm-input"
+                          type="text"
+                          value={microData.name}
+                          onChange={e => setMicroData(prev => ({ ...prev, name: e.target.value }))}
+                          placeholder="Micro name"
+                        />
+                      </div>
+                      <div className="sm-form-group">
+                        <label className="sm-label">Description</label>
+                        <textarea
+                          className="sm-input sm-textarea"
+                          value={microData.description}
+                          onChange={e => setMicroData(prev => ({ ...prev, description: e.target.value }))}
+                          placeholder="What does this micro layer cover?"
+                        />
+                      </div>
+                      <div className="sm-form-row">
+                        <div className="sm-form-group">
+                          <label className="sm-label">Length (Days)</label>
+                          <input
+                            className="sm-input"
+                            type="number"
+                            value={microData.length}
+                            onChange={e => setMicroData(prev => ({ ...prev, length: e.target.value }))}
+                            placeholder="e.g. 30"
+                          />
+                        </div>
+                        <div className="sm-form-group">
+                          <label className="sm-label">Cost</label>
+                          <input
+                            className="sm-input"
+                            type="text"
+                            value={microData.cost}
+                            onChange={e => setMicroData(prev => ({ ...prev, cost: e.target.value }))}
+                            placeholder="Free or amount"
+                          />
+                        </div>
+                      </div>
+                      <button type="submit" className="sm-btn-primary" disabled={actionLoading}>
+                        {actionLoading ? "Saving..." : "Save Changes"}
+                      </button>
+                    </form>
+                  )}
+
+                  {/* NANO SECTION */}
+                  {editLayerTab === "nano" && (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (!actionLoading) handleSaveNano();
+                      }}
+                      className="sm-form"
+                    >
+                      <div className="sm-form-group">
+                        <label className="sm-label">Name</label>
+                        <input
+                          className="sm-input"
+                          type="text"
+                          value={nanoData.name}
+                          onChange={e => setNanoData(prev => ({ ...prev, name: e.target.value }))}
+                          placeholder="Nano name"
+                        />
+                      </div>
+                      <div className="sm-form-group">
+                        <label className="sm-label">Description</label>
+                        <textarea
+                          className="sm-input sm-textarea"
+                          value={nanoData.description}
+                          onChange={e => setNanoData(prev => ({ ...prev, description: e.target.value }))}
+                          placeholder="What does this nano layer cover?"
+                        />
+                      </div>
+                      <div className="sm-form-row">
+                        <div className="sm-form-group">
+                          <label className="sm-label">Length (Days)</label>
+                          <input
+                            className="sm-input"
+                            type="number"
+                            value={nanoData.length}
+                            onChange={e => setNanoData(prev => ({ ...prev, length: e.target.value }))}
+                            placeholder="e.g. 30"
+                          />
+                        </div>
+                        <div className="sm-form-group">
+                          <label className="sm-label">Cost</label>
+                          <input
+                            className="sm-input"
+                            type="text"
+                            value={nanoData.cost}
+                            onChange={e => setNanoData(prev => ({ ...prev, cost: e.target.value }))}
+                            placeholder="Free or amount"
+                          />
+                        </div>
+                      </div>
+                      <button type="submit" className="sm-btn-primary" disabled={actionLoading}>
+                        {actionLoading ? "Saving..." : "Save Changes"}
+                      </button>
+                    </form>
+                  )}
+                </div>
               )}
 
               {/* VIEW STEP - Keep same structure */}
@@ -1096,31 +1462,48 @@ const MyStepsAdmin = ({ search, admin, fetchAllServicesAgain }) => {
                     ))}
                   </div>
 
-                  {["macro", "micro", "nano"].map(layer => (
-                    viewLayerTab === layer && (
+                  {["macro", "micro", "nano"].map(layer => {
+                    const layerName = layer === "macro" ? (selectedStep?.macro_name || selectedStep?.name || "") : (selectedStep?.[`${layer}_name`] || "");
+                    const layerDesc = layer === "macro" ? (selectedStep?.macro_description || selectedStep?.description || "") : (selectedStep?.[`${layer}_description`] || "");
+                    const layerLength = layer === "macro" ? (parseDuration(selectedStep?.macro_length) || parseDuration(selectedStep?.length) || "") : (parseDuration(selectedStep?.[`${layer}_length`]) || "");
+                    const rawAccess = selectedStep?.[`${layer}_access`] || "";
+                    const layerAccess = rawAccess ? (rawAccess.charAt(0).toUpperCase() + rawAccess.slice(1).toLowerCase()) : "";
+                    const layerCost = layer === "macro"
+                      ? (selectedStep?.macro_cost !== undefined && selectedStep?.macro_cost !== null && selectedStep?.macro_cost !== ""
+                          ? String(selectedStep.macro_cost)
+                          : (selectedStep?.cost !== undefined && selectedStep?.cost !== null && selectedStep?.cost !== "" ? String(selectedStep.cost) : ""))
+                      : (selectedStep?.[`${layer}_cost`] !== undefined && selectedStep?.[`${layer}_cost`] !== null && selectedStep?.[`${layer}_cost`] !== ""
+                          ? String(selectedStep[`${layer}_cost`])
+                          : "");
+                    const layerInstructions = selectedStep?.[`${layer}_instructions`] || "";
+                    const layerChances = selectedStep?.[`${layer}_chances`] || "";
+
+                    const hasAnyData = layerName || layerDesc || layerCost || layerLength;
+
+                    return viewLayerTab === layer && (
                       <div key={layer} className={`sm-layer-card sm-layer-card--${layer}`}>
                         {[
-                          ["Name", selectedStep?.[`${layer}_name`]],
-                          ["Description", selectedStep?.[`${layer}_description`]],
-                          ["Length", parseDuration(selectedStep?.length) || parseDuration(selectedStep?.[`${layer}_length`])],
-                          ["Access", selectedStep?.[`${layer}_access`]],
-                          ["Cost", selectedStep?.cost || selectedStep?.[`${layer}_cost`]],
-                          ["Instructions", selectedStep?.[`${layer}_instructions`]],
-                          ["Chances", selectedStep?.[`${layer}_chances`]],
-                        ].map(([label, val]) => val ? (
+                          ["Name", layerName],
+                          ["Description", layerDesc],
+                          ["Length", layerLength],
+                          ["Access", layerAccess],
+                          ["Cost", layerCost],
+                          ["Instructions", layerInstructions],
+                          ["Chances", layerChances],
+                        ].map(([label, val]) => (val !== undefined && val !== null && String(val).trim() !== "") ? (
                           <div key={label} className="sm-layer-row">
                             <span className="sm-layer-key">{label}</span>
                             <span className="sm-layer-val">{val}</span>
                           </div>
                         ) : null)}
-                        {!selectedStep?.[`${layer}_name`] && !selectedStep?.[`${layer}_description`] && (
+                        {!hasAnyData && (
                           <p className="sm-layer-empty">
                             No {layer.charAt(0).toUpperCase() + layer.slice(1)} data configured for this step.
                           </p>
                         )}
                       </div>
-                    )
-                  ))}
+                    );
+                  })}
                 </div>
               )}
 

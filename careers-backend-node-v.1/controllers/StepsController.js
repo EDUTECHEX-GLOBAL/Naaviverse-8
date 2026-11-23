@@ -42,12 +42,12 @@ const addStep = async (req, res) => {
       return res.json({ status: false, message: "Invalid path_id" });
     }
 
-    // Verify partner is approved before allowing step creation
+    // Verify partner is approved before allowing step creation (do not block admin or internal partners)
     const partnerEmail = req.body.email || existingPath.email;
     if (partnerEmail) {
       const partnerDoc = await partnerModel.findOne({ email: partnerEmail }).lean();
       const isInternal = partnerDoc?.creationSource === "admin_created" || String(partnerDoc?.partnerType).toLowerCase() === "internal";
-      if (!isInternal) {
+      if (partnerDoc && !isInternal) {
         const approvalDoc = await approvalModel.findOne({ email: partnerEmail, role: "Partner" }).lean();
         const isApproved = approvalDoc?.status === "approved" || partnerDoc?.accountStatus === "active";
         if (!isApproved) {
@@ -60,43 +60,51 @@ const addStep = async (req, res) => {
       }
     }
 
+    const stepName = req.body.name || req.body.macro_name || "New Step";
+    const stepDesc = req.body.description || req.body.macro_description || "";
+    const stepCost = req.body.cost || req.body.macro_cost || "";
+    const stepLen = req.body.length !== undefined && req.body.length !== null ? req.body.length : (req.body.macro_length || 0);
+
     const createStep = {
       email: req.body.email,
-      name: req.body.name,
-      description: req.body.description,
-      length: req.body.length,
-      cost: req.body.cost,
+      name: stepName,
+      description: stepDesc,
+      length: typeof stepLen === "number" ? stepLen : (parseInt(stepLen) || 0),
+      cost: stepCost,
       gradeData: req.body.gradeData || [],
       curriculumData: req.body.curriculumData || [],
       financialData: req.body.financialData || [],
       streamData: req.body.streamData || [],
       gradePointAverageData: req.body.gradePointAverageData || [],
       personalityData: req.body.personalityData || [],
-      micro_description: req.body.micro_description,
-      micro_name: req.body.micro_name,
-      micro_length: req.body.micro_length,
-      micro_access: req.body.micro_access,
-      micro_instructions: req.body.micro_instructions,
-      micro_chances: req.body.micro_chances,
+      micro_description: req.body.micro_description || "",
+      micro_name: req.body.micro_name || "",
+      micro_length: req.body.micro_length || "",
+      micro_access: req.body.micro_access || (req.body.micro_cost ? (String(req.body.micro_cost).toLowerCase().includes("free") ? "free" : "paid") : "free"),
+      micro_cost: req.body.micro_cost || "",
+      micro_instructions: req.body.micro_instructions || "",
+      micro_chances: req.body.micro_chances || "",
       microservices: req.body.microservices || [],
       micro_marketplace: req.body.micro_marketplace || [],
-      macro_description: req.body.macro_description,
-      macro_name: req.body.macro_name,
-      macro_length: req.body.macro_length,
-      macro_access: req.body.macro_access,
-      macro_instructions: req.body.macro_instructions,
-      macro_chances: req.body.macro_chances,
+      macro_description: req.body.macro_description || stepDesc,
+      macro_name: req.body.macro_name || stepName,
+      macro_length: req.body.macro_length || String(stepLen || ""),
+      macro_access: req.body.macro_access || (stepCost ? (String(stepCost).toLowerCase().includes("free") ? "free" : "paid") : "free"),
+      macro_cost: req.body.macro_cost || stepCost,
+      macro_instructions: req.body.macro_instructions || "",
+      macro_chances: req.body.macro_chances || "",
       macroservices: req.body.macroservices || [],
       macro_marketplace: req.body.macro_marketplace || [],
-      nano_description: req.body.nano_description,
-      nano_name: req.body.nano_name,
-      nano_length: req.body.nano_length,
-      nano_access: req.body.nano_access,
-      nano_instructions: req.body.nano_instructions,
-      nano_chances: req.body.nano_chances,
+      nano_description: req.body.nano_description || "",
+      nano_name: req.body.nano_name || "",
+      nano_length: req.body.nano_length || "",
+      nano_access: req.body.nano_access || (req.body.nano_cost ? (String(req.body.nano_cost).toLowerCase().includes("free") ? "free" : "paid") : "free"),
+      nano_cost: req.body.nano_cost || "",
+      nano_instructions: req.body.nano_instructions || "",
+      nano_chances: req.body.nano_chances || "",
       nanoservices: req.body.nanoservices || [],
       nano_marketplace: req.body.nano_marketplace || [],
-      step_order: req.body.step_order,
+      step_order: req.body.step_order || (Array.isArray(existingPath.the_ids) ? existingPath.the_ids.length + 1 : 1),
       path_id: pathId,
       status: req.body.status || "active",
     };
@@ -165,6 +173,10 @@ const getSteps = async (req, res) => {
       filter.$or = orMatchers;
     }
 
+    if (req.query.email) {
+      filter.email = req.query.email;
+    }
+
     if (req.query.status) {
       filter.status = req.query.status === "all" ? { $ne: "delete" } : req.query.status;
     } else {
@@ -191,11 +203,11 @@ const updateStep = async (req, res) => {
 
     const fields = [
       'name', 'description', 'length', 'cost', 'step_order', 'status',
-      'macro_name', 'macro_description', 'macro_length', 'macro_access',
+      'macro_name', 'macro_description', 'macro_length', 'macro_access', 'macro_cost',
       'macro_instructions', 'macro_chances', 'macroservices', 'macro_marketplace',
-      'micro_name', 'micro_description', 'micro_length', 'micro_access',
+      'micro_name', 'micro_description', 'micro_length', 'micro_access', 'micro_cost',
       'micro_instructions', 'micro_chances', 'microservices', 'micro_marketplace',
-      'nano_name', 'nano_description', 'nano_length', 'nano_access',
+      'nano_name', 'nano_description', 'nano_length', 'nano_access', 'nano_cost',
       'nano_instructions', 'nano_chances', 'nanoservices', 'nano_marketplace',
     ];
 
@@ -204,6 +216,30 @@ const updateStep = async (req, res) => {
         updateData[field] = req.body[field];
       }
     });
+
+    // Ensure root and macro layer properties remain in sync
+    if (Object.prototype.hasOwnProperty.call(req.body, 'macro_cost') && !Object.prototype.hasOwnProperty.call(req.body, 'cost')) {
+      updateData.cost = req.body.macro_cost;
+    }
+    if (Object.prototype.hasOwnProperty.call(req.body, 'cost') && !Object.prototype.hasOwnProperty.call(req.body, 'macro_cost')) {
+      updateData.macro_cost = req.body.cost;
+    }
+    if (Object.prototype.hasOwnProperty.call(req.body, 'macro_name') && !Object.prototype.hasOwnProperty.call(req.body, 'name')) {
+      updateData.name = req.body.macro_name;
+    }
+    if (Object.prototype.hasOwnProperty.call(req.body, 'name') && !Object.prototype.hasOwnProperty.call(req.body, 'macro_name')) {
+      updateData.macro_name = req.body.name;
+    }
+    if (Object.prototype.hasOwnProperty.call(req.body, 'macro_description') && !Object.prototype.hasOwnProperty.call(req.body, 'description')) {
+      updateData.description = req.body.macro_description;
+    }
+    if (Object.prototype.hasOwnProperty.call(req.body, 'description') && !Object.prototype.hasOwnProperty.call(req.body, 'macro_description')) {
+      updateData.macro_description = req.body.description;
+    }
+    if (Object.prototype.hasOwnProperty.call(req.body, 'macro_length') && !Object.prototype.hasOwnProperty.call(req.body, 'length')) {
+      const numLen = Number(String(req.body.macro_length).replace(/\D+/g, ""));
+      if (!isNaN(numLen)) updateData.length = numLen;
+    }
 
     if (req.body.path_id) {
       const pathExists = await pathModel.findById(req.body.path_id);
@@ -276,6 +312,26 @@ const editStep = async (req, res) => {
       }
     });
 
+    // Ensure root and macro layer properties remain in sync
+    if (Object.prototype.hasOwnProperty.call(req.body, 'macro_cost') && !Object.prototype.hasOwnProperty.call(req.body, 'cost')) {
+      updateData.cost = req.body.macro_cost;
+    }
+    if (Object.prototype.hasOwnProperty.call(req.body, 'cost') && !Object.prototype.hasOwnProperty.call(req.body, 'macro_cost')) {
+      updateData.macro_cost = req.body.cost;
+    }
+    if (Object.prototype.hasOwnProperty.call(req.body, 'macro_name') && !Object.prototype.hasOwnProperty.call(req.body, 'name')) {
+      updateData.name = req.body.macro_name;
+    }
+    if (Object.prototype.hasOwnProperty.call(req.body, 'name') && !Object.prototype.hasOwnProperty.call(req.body, 'macro_name')) {
+      updateData.macro_name = req.body.name;
+    }
+    if (Object.prototype.hasOwnProperty.call(req.body, 'macro_description') && !Object.prototype.hasOwnProperty.call(req.body, 'description')) {
+      updateData.description = req.body.macro_description;
+    }
+    if (Object.prototype.hasOwnProperty.call(req.body, 'description') && !Object.prototype.hasOwnProperty.call(req.body, 'macro_description')) {
+      updateData.macro_description = req.body.description;
+    }
+
     if (Object.keys(updateData).length === 0) {
       return res.status(400).json({ status: false, message: "No valid fields provided for update" });
     }
@@ -310,63 +366,53 @@ const editStep = async (req, res) => {
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
-// DELETE STEP — logs "publish" event (as a content change)
+// DELETE STEP — Permanently deletes step and unlinks from all paths
 // ─────────────────────────────────────────────────────────────────────────────
 const deleteStep = async (req, res) => {
   try {
     const stepId = req.params.id;
+    const objectId = mongoose.Types.ObjectId.isValid(stepId) ? new mongoose.Types.ObjectId(stepId) : null;
+    const matchIds = [stepId];
+    if (objectId) matchIds.push(objectId);
+
     const step = await stepModel.findById(stepId);
 
-    if (!step) {
-      return res.status(404).json({ status: false, message: 'Step not found' });
-    }
+    // Permanently remove from collection
+    const deletedStep = await stepModel.findByIdAndDelete(stepId);
 
-    if (step.status === "active") {
-      const updatedStep = await stepModel.findByIdAndUpdate(
-        stepId, { status: "inactive" }, { new: true }
+    // Unlink step completely from all paths' the_ids
+    await pathModel.updateMany(
+      { "the_ids.step_id": { $in: matchIds } },
+      { $pull: { the_ids: { step_id: { $in: matchIds } } } }
+    );
+
+    if (step && step.path_id) {
+      await pathModel.findByIdAndUpdate(
+        step.path_id,
+        { $pull: { the_ids: { step_id: { $in: matchIds } } } }
       );
-
-      // [OK] Log step deactivated
-      if (step.email) {
-        const { displayName, partnerType } = await getPartnerInfo(step.email);
-        logEvent({
-          role:        "partner",
-          email:       step.email,
-          displayName,
-          partnerType,
-          eventType:   "publish",
-          title:       `Step Deactivated: ${step.name || "Step"}`,
-          desc:        `Step "${step.name || "Step"}" moved to inactive`,
-        }).catch(err => console.error("logEvent deleteStep error:", err));
-      }
-
-      return res.status(200).json({ status: true, message: 'Step moved to Inactive Steps', data: updatedStep });
-
-    } else if (step.status === "inactive") {
-      const deletedStep = await stepModel.findByIdAndDelete(stepId);
-
-      // [OK] Log step permanently deleted
-      if (step.email) {
-        const { displayName, partnerType } = await getPartnerInfo(step.email);
-        logEvent({
-          role:        "partner",
-          email:       step.email,
-          displayName,
-          partnerType,
-          eventType:   "publish",
-          title:       `Step Deleted: ${step.name || "Step"}`,
-          desc:        `Step "${step.name || "Step"}" permanently deleted`,
-        }).catch(err => console.error("logEvent deleteStep error:", err));
-      }
-
-      return res.status(200).json({ status: true, message: 'Step permanently deleted', data: deletedStep });
-
-    } else {
-      return res.status(400).json({ status: false, message: 'Invalid step status.' });
     }
+
+    // Log step permanently deleted
+    const email = step?.email || req.body?.email;
+    if (email) {
+      const { displayName, partnerType } = await getPartnerInfo(email);
+      logEvent({
+        role:        "partner",
+        email,
+        displayName,
+        partnerType,
+        eventType:   "publish",
+        title:       `Step Deleted: ${step?.name || "Step"}`,
+        desc:        `Step "${step?.name || "Step"}" permanently deleted`,
+      }).catch(err => console.error("logEvent deleteStep error:", err));
+    }
+
+    return res.status(200).json({ status: true, message: "Step permanently deleted", data: deletedStep });
+
   } catch (error) {
     console.error("Error in deleteStep:", error);
-    return res.status(500).json({ status: false, message: 'An error occurred while processing the request.' });
+    return res.status(500).json({ status: false, message: "An error occurred while processing the request." });
   }
 };
 
@@ -448,7 +494,11 @@ const getStepsByPartner = async (req, res) => {
     }
 
     let filter = { email };
-    if (status && status !== "all") filter.status = status;
+    if (status && status !== "all") {
+      filter.status = status;
+    } else {
+      filter.status = { $ne: "delete" };
+    }
 
     const steps = await stepModel.find(filter).sort({ createdAt: -1 });
     return res.json({ status: true, total: steps.length, data: steps });
@@ -468,7 +518,7 @@ const getStepById = async (req, res) => {
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({ status: false, message: "Invalid Step ID" });
     }
-    const step = await stepModel.findById(id);
+    const step = await stepModel.findOne({ _id: id, status: { $ne: "delete" } });
     if (!step) {
       return res.status(404).json({ status: false, message: "Step not found" });
     }

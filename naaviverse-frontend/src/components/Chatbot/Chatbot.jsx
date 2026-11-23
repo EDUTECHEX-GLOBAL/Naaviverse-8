@@ -289,6 +289,34 @@ const Chatbot = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [hasUnread, setHasUnread] = useState(false);
 
+  // Position & Draggable State for mobile and flexible positioning
+  const [launcherPos, setLauncherPos] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem("naavi_chat_launcher_pos");
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return null;
+  });
+
+  const [panelPos, setPanelPos] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem("naavi_chat_panel_pos");
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return null;
+  });
+
+  const [isDraggingLauncher, setIsDraggingLauncher] = useState(false);
+  const [isDraggingPanel, setIsDraggingPanel] = useState(false);
+  const [isMobile, setIsMobile] = useState(() => {
+    return typeof window !== "undefined" && window.innerWidth <= 768;
+  });
+
+  const launcherRef = useRef(null);
+  const panelRef = useRef(null);
+  const launcherHasMovedRef = useRef(false);
+  const panelHasMovedRef = useRef(false);
+
   // Retrieve user details from localStorage if logged in
   const [userName, setUserName] = useState("");
 
@@ -416,6 +444,232 @@ const Chatbot = () => {
     }
   };
 
+  // Bounds checking on resize/orientation change (mobile only)
+  useEffect(() => {
+    const handleResize = () => {
+      const mobile = window.innerWidth <= 768;
+      setIsMobile(mobile);
+
+      if (!mobile) return;
+
+      if (launcherPos && launcherRef.current) {
+        const btnWidth = launcherRef.current.offsetWidth || 60;
+        const btnHeight = launcherRef.current.offsetHeight || 60;
+        const maxX = Math.max(8, window.innerWidth - btnWidth - 8);
+        const maxY = Math.max(8, window.innerHeight - btnHeight - 8);
+        setLauncherPos((prev) => {
+          if (!prev) return prev;
+          return {
+            x: Math.max(8, Math.min(prev.x, maxX)),
+            y: Math.max(8, Math.min(prev.y, maxY)),
+          };
+        });
+      }
+      if (panelPos && panelRef.current) {
+        const panelWidth = panelRef.current.offsetWidth || 360;
+        const panelHeight = panelRef.current.offsetHeight || 480;
+        const maxX = Math.max(6, window.innerWidth - panelWidth - 6);
+        const maxY = Math.max(6, window.innerHeight - panelHeight - 6);
+        setPanelPos((prev) => {
+          if (!prev) return prev;
+          return {
+            x: Math.max(6, Math.min(prev.x, maxX)),
+            y: Math.max(6, Math.min(prev.y, maxY)),
+          };
+        });
+      }
+    };
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, [launcherPos, panelPos]);
+
+  // Launcher Drag (mobile only)
+  const handleLauncherStart = (e) => {
+    // Only allow moving on mobile devices
+    if (typeof window === "undefined" || window.innerWidth > 768) return;
+    if (e.button !== undefined && e.button !== 0) return;
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+    const btn = launcherRef.current;
+    if (!btn) return;
+    const rect = btn.getBoundingClientRect();
+
+    const startX = clientX;
+    const startY = clientY;
+    const startLeft = rect.left;
+    const startTop = rect.top;
+
+    launcherHasMovedRef.current = false;
+    let moved = false;
+
+    const handleMove = (moveEvent) => {
+      const curX = moveEvent.touches ? moveEvent.touches[0].clientX : moveEvent.clientX;
+      const curY = moveEvent.touches ? moveEvent.touches[0].clientY : moveEvent.clientY;
+
+      const dx = curX - startX;
+      const dy = curY - startY;
+
+      if (!moved && (Math.abs(dx) > 4 || Math.abs(dy) > 4)) {
+        moved = true;
+        launcherHasMovedRef.current = true;
+        setIsDraggingLauncher(true);
+      }
+
+      if (moved) {
+        if (moveEvent.cancelable) moveEvent.preventDefault();
+
+        const btnWidth = btn.offsetWidth || 60;
+        const btnHeight = btn.offsetHeight || 60;
+
+        let newX = startLeft + dx;
+        let newY = startTop + dy;
+
+        // Keep strictly within screen boundaries
+        const minX = 8;
+        const maxX = Math.max(8, window.innerWidth - btnWidth - 8);
+        const minY = 8;
+        const maxY = Math.max(8, window.innerHeight - btnHeight - 8);
+
+        newX = Math.max(minX, Math.min(newX, maxX));
+        newY = Math.max(minY, Math.min(newY, maxY));
+
+        const newPos = { x: newX, y: newY };
+        setLauncherPos(newPos);
+        try {
+          sessionStorage.setItem("naavi_chat_launcher_pos", JSON.stringify(newPos));
+        } catch {}
+      }
+    };
+
+    const handleEnd = () => {
+      setIsDraggingLauncher(false);
+      window.removeEventListener("pointermove", handleMove);
+      window.removeEventListener("pointerup", handleEnd);
+      window.removeEventListener("pointercancel", handleEnd);
+      window.removeEventListener("touchmove", handleMove);
+      window.removeEventListener("touchend", handleEnd);
+      window.removeEventListener("touchcancel", handleEnd);
+      window.removeEventListener("mousemove", handleMove);
+      window.removeEventListener("mouseup", handleEnd);
+
+      if (moved) {
+        setTimeout(() => {
+          launcherHasMovedRef.current = false;
+        }, 120);
+      }
+    };
+
+    window.addEventListener("pointermove", handleMove, { passive: false });
+    window.addEventListener("pointerup", handleEnd);
+    window.addEventListener("pointercancel", handleEnd);
+    window.addEventListener("touchmove", handleMove, { passive: false });
+    window.addEventListener("touchend", handleEnd);
+    window.addEventListener("touchcancel", handleEnd);
+    window.addEventListener("mousemove", handleMove);
+    window.addEventListener("mouseup", handleEnd);
+  };
+
+  const handleLauncherClick = (e) => {
+    if (launcherHasMovedRef.current) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    toggleChat();
+  };
+
+  // Panel Drag (mobile only)
+  const handlePanelStart = (e) => {
+    // Only allow moving on mobile devices
+    if (typeof window === "undefined" || window.innerWidth > 768) return;
+    if (e.target.closest("button") || e.target.closest("svg") || e.target.closest("input")) {
+      return;
+    }
+    if (e.button !== undefined && e.button !== 0) return;
+
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+    const panel = panelRef.current;
+    if (!panel) return;
+    const rect = panel.getBoundingClientRect();
+
+    const startX = clientX;
+    const startY = clientY;
+    const startLeft = rect.left;
+    const startTop = rect.top;
+
+    panelHasMovedRef.current = false;
+    let moved = false;
+
+    const handleMove = (moveEvent) => {
+      const curX = moveEvent.touches ? moveEvent.touches[0].clientX : moveEvent.clientX;
+      const curY = moveEvent.touches ? moveEvent.touches[0].clientY : moveEvent.clientY;
+
+      const dx = curX - startX;
+      const dy = curY - startY;
+
+      if (!moved && (Math.abs(dx) > 4 || Math.abs(dy) > 4)) {
+        moved = true;
+        panelHasMovedRef.current = true;
+        setIsDraggingPanel(true);
+      }
+
+      if (moved) {
+        if (moveEvent.cancelable) moveEvent.preventDefault();
+
+        const panelWidth = panel.offsetWidth || 360;
+        const panelHeight = panel.offsetHeight || 480;
+
+        let newX = startLeft + dx;
+        let newY = startTop + dy;
+
+        // Keep strictly within screen boundaries
+        const minX = 6;
+        const maxX = Math.max(6, window.innerWidth - panelWidth - 6);
+        const minY = 6;
+        const maxY = Math.max(6, window.innerHeight - panelHeight - 6);
+
+        newX = Math.max(minX, Math.min(newX, maxX));
+        newY = Math.max(minY, Math.min(newY, maxY));
+
+        const newPos = { x: newX, y: newY };
+        setPanelPos(newPos);
+        try {
+          sessionStorage.setItem("naavi_chat_panel_pos", JSON.stringify(newPos));
+        } catch {}
+      }
+    };
+
+    const handleEnd = () => {
+      setIsDraggingPanel(false);
+      window.removeEventListener("pointermove", handleMove);
+      window.removeEventListener("pointerup", handleEnd);
+      window.removeEventListener("pointercancel", handleEnd);
+      window.removeEventListener("touchmove", handleMove);
+      window.removeEventListener("touchend", handleEnd);
+      window.removeEventListener("touchcancel", handleEnd);
+      window.removeEventListener("mousemove", handleMove);
+      window.removeEventListener("mouseup", handleEnd);
+
+      if (moved) {
+        setTimeout(() => {
+          panelHasMovedRef.current = false;
+        }, 120);
+      }
+    };
+
+    window.addEventListener("pointermove", handleMove, { passive: false });
+    window.addEventListener("pointerup", handleEnd);
+    window.addEventListener("pointercancel", handleEnd);
+    window.addEventListener("touchmove", handleMove, { passive: false });
+    window.addEventListener("touchend", handleEnd);
+    window.addEventListener("touchcancel", handleEnd);
+    window.addEventListener("mousemove", handleMove);
+    window.addEventListener("mouseup", handleEnd);
+  };
+
   // Clear conversation
   const handleClearConversation = () => {
     setMessages([
@@ -514,13 +768,30 @@ const Chatbot = () => {
 
   return (
     <div className="naavi-chatbot-root">
-      {/* Floating Chat Trigger Button */}
+      {/* Floating Chat Trigger Button - Movable / Draggable on Mobile Only */}
       <button
+        ref={launcherRef}
         type="button"
-        className={`naavi-chat-floating-btn ${isOpen ? "active" : ""}`}
-        onClick={toggleChat}
+        className={`naavi-chat-floating-btn ${isOpen ? "active" : ""} ${isMobile && isDraggingLauncher ? "is-dragging" : ""}`}
+        onClick={handleLauncherClick}
+        onPointerDown={handleLauncherStart}
+        onTouchStart={handleLauncherStart}
         aria-label={isOpen ? "Close Naavi Assistant" : "Open Naavi Assistant"}
         title={isOpen ? "Close Assistant" : "Ask Naavi AI"}
+        style={
+          isMobile && launcherPos
+            ? {
+                left: `${launcherPos.x}px`,
+                top: `${launcherPos.y}px`,
+                bottom: "auto",
+                right: "auto",
+                touchAction: "none",
+                userSelect: "none",
+              }
+            : isMobile
+            ? { touchAction: "none", userSelect: "none" }
+            : undefined
+        }
       >
         <span className="naavi-chat-logo-ring">
           <img src={chatbotLogo} alt="Naavi Assistant Logo" className="naavi-chat-avatar-img" />
@@ -542,47 +813,69 @@ const Chatbot = () => {
           role="presentation"
         >
           <div
-            className={`naavi-chat-drawer naavi-chat-modal ${isClosing ? "naavi-chat-closing" : ""}`}
+            ref={panelRef}
+            className={`naavi-chat-drawer naavi-chat-modal ${isClosing ? "naavi-chat-closing" : ""} ${isMobile && isDraggingPanel ? "is-dragging" : ""} ${isMobile && panelPos ? "is-moved" : ""}`}
             role="dialog"
             aria-modal="true"
             aria-label="Naavi Assistant Drawer"
             onClick={(e) => e.stopPropagation()}
+            style={
+              isMobile && panelPos
+                ? {
+                    position: "fixed",
+                    left: `${panelPos.x}px`,
+                    top: `${panelPos.y}px`,
+                    bottom: "auto",
+                    right: "auto",
+                    margin: 0,
+                    animation: isDraggingPanel ? "none" : undefined,
+                  }
+                : undefined
+            }
           >
-            {/* Header */}
-            <div className="naavi-chat-header">
-              <div className="naavi-chat-header-profile">
-                <div className="naavi-chat-header-avatar">
-                  <img src={chatbotLogo} alt="Naavi Logo" />
-                  <span className="naavi-chat-online-badge" />
+            {/* Header with Drag Handle (Mobile Only) */}
+            <div
+              className="naavi-chat-header"
+              onPointerDown={handlePanelStart}
+              onTouchStart={handlePanelStart}
+              style={isMobile ? { touchAction: "none", cursor: "grab" } : undefined}
+            >
+              {isMobile && <div className="naavi-chat-drag-handle-bar" title="Drag to move panel" />}
+              <div className="naavi-chat-header-main">
+                <div className="naavi-chat-header-profile">
+                  <div className="naavi-chat-header-avatar">
+                    <img src={chatbotLogo} alt="Naavi Logo" />
+                    <span className="naavi-chat-online-badge" />
+                  </div>
+                  <h3 className="naavi-chat-title">Naavi Assistant</h3>
                 </div>
-                <h3 className="naavi-chat-title">Naavi Assistant</h3>
-              </div>
 
-              <div className="naavi-chat-header-actions">
-                <button
-                  type="button"
-                  className="naavi-chat-header-btn naavi-chat-clear-btn"
-                  onClick={handleClearConversation}
-                  title="Clear conversation"
-                  aria-label="Clear conversation"
-                >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6" />
-                  </svg>
-                </button>
+                <div className="naavi-chat-header-actions">
+                  <button
+                    type="button"
+                    className="naavi-chat-header-btn naavi-chat-clear-btn"
+                    onClick={handleClearConversation}
+                    title="Clear conversation"
+                    aria-label="Clear conversation"
+                  >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6" />
+                    </svg>
+                  </button>
 
-                <button
-                  type="button"
-                  className="naavi-chat-header-btn naavi-chat-close-btn"
-                  onClick={closeChat}
-                  title="Close assistant"
-                  aria-label="Close assistant"
-                >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                    <line x1="18" y1="6" x2="6" y2="18" />
-                    <line x1="6" y1="6" x2="18" y2="18" />
-                  </svg>
-                </button>
+                  <button
+                    type="button"
+                    className="naavi-chat-header-btn naavi-chat-close-btn"
+                    onClick={closeChat}
+                    title="Close assistant"
+                    aria-label="Close assistant"
+                  >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                      <line x1="18" y1="6" x2="6" y2="18" />
+                      <line x1="6" y1="6" x2="18" y2="18" />
+                    </svg>
+                  </button>
+                </div>
               </div>
             </div>
 

@@ -66,6 +66,11 @@
     pointer-events: none;
     transform: scale(0.8);
   }
+
+  &.is-dragging {
+    transition: none !important;
+    cursor: grabbing !important;
+  }
 }
 
 .naavi-chat-logo-ring {
@@ -235,6 +240,14 @@
   &.naavi-chat-closing {
     animation: naaviSlideOutRight 0.26s cubic-bezier(0.4, 0, 0.2, 1) forwards;
   }
+
+  &.is-moved {
+    animation: none !important;
+  }
+
+  &.is-dragging {
+    transition: none !important;
+  }
 }
 
 @keyframes naaviSlideInRight {
@@ -270,6 +283,18 @@
   align-items: center;
   justify-content: space-between;
   flex-shrink: 0;
+  cursor: default;
+}
+
+.naavi-chat-drag-handle-bar {
+  display: none;
+}
+
+.naavi-chat-header-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
 }
 
 .naavi-chat-header-profile {
@@ -929,7 +954,34 @@
 /* --------------------------------------------------------------------------
    9. RESPONSIVENESS (DESKTOP, TABLET, IPAD, MOBILE)
    -------------------------------------------------------------------------- */
-@media (max-width: 600px) {
+@media (max-width: 768px) {
+  .naavi-chat-header {
+    padding: 8px 14px 10px 14px;
+    flex-direction: column;
+    cursor: grab;
+    user-select: none;
+    touch-action: none;
+
+    &:active {
+      cursor: grabbing;
+    }
+  }
+
+  .naavi-chat-drag-handle-bar {
+    display: block;
+    width: 36px;
+    height: 4px;
+    border-radius: 2px;
+    background: #cbd5e1;
+    margin: 0 auto 6px auto;
+    pointer-events: none;
+    transition: background 0.2s ease;
+  }
+
+  .naavi-chat-header:hover .naavi-chat-drag-handle-bar {
+    background: #94a3b8;
+  }
+
   .naavi-chat-floating-btn {
     bottom: 18px;
     right: 18px;
@@ -955,20 +1007,20 @@
   }
 
   .naavi-chat-backdrop {
-    padding: 0;
-    align-items: stretch;
-    justify-content: flex-end;
+    padding: 10px;
+    align-items: flex-end;
+    justify-content: center;
   }
 
   .naavi-chat-drawer,
   .naavi-chat-modal {
-    width: 100vw;
-    max-width: 100vw;
-    height: 100vh;
-    max-height: 100vh;
-    border-radius: 0;
-    border: none;
-    box-shadow: none;
+    width: calc(100vw - 20px);
+    max-width: 380px;
+    height: 480px;
+    max-height: calc(100vh - 36px);
+    border-radius: 16px;
+    border: 1px solid rgba(226, 232, 240, 0.95);
+    box-shadow: 0 16px 40px rgba(15, 23, 42, 0.22);
   }
 
   .naavi-chat-body {
@@ -983,7 +1035,7 @@
   }
 }
 
-@media (min-width: 601px) and (max-width: 1024px) {
+@media (min-width: 769px) and (max-width: 1024px) {
   /* iPad / Tablet layout */
   .naavi-chat-backdrop {
     padding: 16px;

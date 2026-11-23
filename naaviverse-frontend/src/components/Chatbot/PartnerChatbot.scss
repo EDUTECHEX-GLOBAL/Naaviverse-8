@@ -20,8 +20,8 @@
    -------------------------------------------------------------------------- */
 .naavi-partner-chat-floating-btn {
   position: fixed !important;
-  bottom: 24px !important;
-  right: 24px !important;
+  bottom: 24px;
+  right: 24px;
   width: 64px !important;
   height: 64px !important;
   border-radius: 50% !important;
@@ -67,6 +67,11 @@
     opacity: 0;
     pointer-events: none;
     transform: scale(0.8);
+  }
+
+  &.is-dragging {
+    transition: none !important;
+    cursor: grabbing !important;
   }
 }
 
@@ -276,6 +281,14 @@ body:has([class*="modal"].active) {
   &.naavi-partner-chat-closing {
     animation: partnerSlideOutRight 0.26s cubic-bezier(0.4, 0, 0.2, 1) forwards;
   }
+
+  &.is-moved {
+    animation: none !important;
+  }
+
+  &.is-dragging {
+    transition: none !important;
+  }
 }
 
 @keyframes partnerSlideInRight {
@@ -311,6 +324,18 @@ body:has([class*="modal"].active) {
   align-items: center;
   justify-content: space-between;
   flex-shrink: 0;
+  cursor: default;
+}
+
+.naavi-partner-chat-drag-handle-bar {
+  display: none;
+}
+
+.naavi-partner-chat-header-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
 }
 
 .naavi-partner-chat-header-profile {
@@ -895,7 +920,34 @@ body:has([class*="modal"].active) {
 /* --------------------------------------------------------------------------
    8. RESPONSIVENESS (DESKTOP, TABLET, IPAD, MOBILE)
    -------------------------------------------------------------------------- */
-@media (max-width: 600px) {
+@media (max-width: 768px) {
+  .naavi-partner-chat-header {
+    padding: 8px 14px 10px 14px;
+    flex-direction: column;
+    cursor: grab;
+    user-select: none;
+    touch-action: none;
+
+    &:active {
+      cursor: grabbing;
+    }
+  }
+
+  .naavi-partner-chat-drag-handle-bar {
+    display: block;
+    width: 36px;
+    height: 4px;
+    border-radius: 2px;
+    background: #cbd5e1;
+    margin: 0 auto 6px auto;
+    pointer-events: none;
+    transition: background 0.2s ease;
+  }
+
+  .naavi-partner-chat-header:hover .naavi-partner-chat-drag-handle-bar {
+    background: #94a3b8;
+  }
+
   .naavi-partner-chat-floating-btn {
     bottom: 18px;
     right: 18px;
@@ -921,20 +973,20 @@ body:has([class*="modal"].active) {
   }
 
   .naavi-partner-chat-backdrop {
-    padding: 0;
-    align-items: stretch;
-    justify-content: flex-end;
+    padding: 10px;
+    align-items: flex-end;
+    justify-content: center;
   }
 
   .naavi-partner-chat-drawer,
   .naavi-partner-chat-modal {
-    width: 100vw;
-    max-width: 100vw;
-    height: 100vh;
-    max-height: 100vh;
-    border-radius: 0;
-    border: none;
-    box-shadow: none;
+    width: calc(100vw - 20px);
+    max-width: 380px;
+    height: 480px;
+    max-height: calc(100vh - 36px);
+    border-radius: 16px;
+    border: 1px solid rgba(226, 232, 240, 0.95);
+    box-shadow: 0 16px 40px rgba(15, 23, 42, 0.22);
   }
 
   .naavi-partner-chat-body {
@@ -949,7 +1001,7 @@ body:has([class*="modal"].active) {
   }
 }
 
-@media (min-width: 601px) and (max-width: 1024px) {
+@media (min-width: 769px) and (max-width: 1024px) {
   /* iPad / Tablet layout */
   .naavi-partner-chat-backdrop {
     padding: 16px;

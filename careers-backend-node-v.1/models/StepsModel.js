@@ -52,7 +52,7 @@ micro_name: { type: String },
 micro_length: { type: String },
 micro_access: { type: String, default: "free" },
 micro_instructions: { type: String },
-micro_cost: { type: String, default: 'free' },
+micro_cost: { type: String },
 micro_chances: { type: String },
 micro_marketplace: { type: Array, default: [] }, // [OK] ADDED
 
@@ -62,7 +62,7 @@ macro_name: { type: String },
 macro_length: { type: String },
 macro_access: { type: String, default: "free" },
 macro_instructions: { type: String },
-macro_cost: { type: String, default: 'free' },
+macro_cost: { type: String },
 macro_chances: { type: String },
 macro_marketplace: { type: Array, default: [] }, // [OK] ADDED
 
@@ -72,7 +72,7 @@ nano_name: { type: String },
 nano_length: { type: String },
 nano_access: { type: String, default: "free" },
 nano_instructions: { type: String },
-nano_cost: { type: String, default: 'free' },
+nano_cost: { type: String },
 nano_chances: { type: String },
 nano_marketplace: { type: Array, default: [] }, // [OK] ADDED
 

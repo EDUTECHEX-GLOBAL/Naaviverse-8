@@ -69,6 +69,7 @@ export default function PartnerHome({ setispopular }) {
   const [notifFilter, setNotifFilter] = useState("all");
   const [notifications, setNotifications] = useState([]);
   const [showAllActivity, setShowAllActivity] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [dashStats, setDashStats] = useState(() => {
     try {
       const email = getPartnerEmail();
@@ -202,23 +203,42 @@ export default function PartnerHome({ setispopular }) {
     return () => document.removeEventListener("mousedown", h);
   }, []);
 
-  const fetchStats = useCallback(async (retryCount = 0) => {
+  const dashStatsRef = useRef(dashStats);
+  useEffect(() => {
+    dashStatsRef.current = dashStats;
+  }, [dashStats]);
+
+  const fetchStats = useCallback(async (retryCount = 0, isManual = false) => {
+    const retries = typeof retryCount === "number" ? retryCount : 0;
     let email = getPartnerEmail();
     if (!email) {
-      if (retryCount < 3) {
-        setTimeout(() => fetchStats(retryCount + 1), 250);
+      if (retries < 3) {
+        setTimeout(() => fetchStats(retries + 1, isManual), 250);
         return;
       }
       setStatsError("Partner email not found.");
       setStatsLoading(false);
+      setIsRefreshing(false);
       return;
     }
     try {
-      if (!dashStats) setStatsLoading(true);
+      if (isManual) {
+        setIsRefreshing(true);
+      } else if (!dashStatsRef.current) {
+        setStatsLoading(true);
+      }
       setStatsError(null);
-      const res = await axios.get(`${BASE_URL}/api/partner-dashboard/stats`, { params: { email } });
+      const res = await axios.get(`${BASE_URL}/api/partner-dashboard/stats`, {
+        params: { email, _t: Date.now() },
+        headers: {
+          "Cache-Control": "no-cache, no-store, must-revalidate",
+          "Pragma": "no-cache",
+          "Expires": "0",
+        },
+      });
       if (res.data?.status && res.data.data) {
         setDashStats(res.data.data);
+        dashStatsRef.current = res.data.data;
         try {
           sessionStorage.setItem(`cached_partner_stats_${email.toLowerCase()}`, JSON.stringify(res.data.data));
         } catch { }
@@ -237,13 +257,17 @@ export default function PartnerHome({ setispopular }) {
         }
       }
       else setStatsError(res.data?.message || "Failed to load stats");
-    } catch {
-      if (!dashStats) {
+    } catch (err) {
+      console.error("fetchStats error:", err);
+      if (!dashStatsRef.current || isManual) {
         setStatsError("Could not load dashboard data.");
       }
     }
-    finally { setStatsLoading(false); }
-  }, [dashStats]);
+    finally {
+      setStatsLoading(false);
+      setIsRefreshing(false);
+    }
+  }, []);
 
   useEffect(() => { fetchStats(); }, [fetchStats]);
 
@@ -257,6 +281,16 @@ export default function PartnerHome({ setispopular }) {
     } catch { setPathUsers([]); }
     finally { setPathUsersLoading(false); }
   }, []);
+
+  const handleRefresh = useCallback(async () => {
+    if (isRefreshing || statsLoading) return;
+    setIsRefreshing(true);
+    await fetchStats(0, true);
+    fetchNotifications();
+    if (selectedPath?._id) {
+      fetchPathUsers(selectedPath._id);
+    }
+  }, [isRefreshing, statsLoading, fetchStats, fetchNotifications, selectedPath, fetchPathUsers]);
 
   const MY_PATHS = dashStats?.paths || [];
   const MARKETPLACE_ITEMS = dashStats?.marketplaceItems || [];
@@ -481,6 +515,7 @@ export default function PartnerHome({ setispopular }) {
     const filtered = pathTab === "all" ? MY_PATHS : MY_PATHS.filter(p => (p.status || "active") === pathTab);
     return (
       <div className="ph-root ph-paths-root">
+        <style>{`@keyframes ph-spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}`}</style>
         <div className="ph-page-card">
           <div className="ph-page-topbar">
             <button className="ph-back-btn-icon" onClick={() => setView("home")}>
@@ -495,8 +530,19 @@ export default function PartnerHome({ setispopular }) {
                 <p>Manage paths · track enrollments · monitor completion</p>
               </div>
             </div>
-            <button className="ph-refresh-btn" onClick={fetchStats} disabled={statsLoading}>
-              {statsLoading ? "Refreshing…" : "↻ Refresh"}
+            <button
+              className="ph-refresh-btn"
+              onClick={handleRefresh}
+              disabled={statsLoading || isRefreshing}
+              title="Refresh learning paths"
+            >
+              {isRefreshing ? (
+                <>
+                  <span style={{ display: "inline-block", animation: "ph-spin 0.8s linear infinite" }}>↻</span> Refreshing…
+                </>
+              ) : (
+                "↻ Refresh"
+              )}
             </button>
           </div>
 
@@ -531,7 +577,7 @@ export default function PartnerHome({ setispopular }) {
             </div>
           ) : statsError ? (
             <div style={{ padding: 24, textAlign: "center", color: "#e55a2b" }}>
-              {statsError} <button className="ph-refresh-btn" onClick={fetchStats} style={{ marginLeft: 12 }}>Retry</button>
+              {statsError} <button className="ph-refresh-btn" onClick={handleRefresh} style={{ marginLeft: 12 }}>Retry</button>
             </div>
           ) : (
             <div className="ph-table-wrap">
@@ -901,7 +947,7 @@ export default function PartnerHome({ setispopular }) {
   // ── HOME PAGE ────────────────────────────────────────────────────────────
   return (
     <div className="ph-root">
-      <style>{`@keyframes ph-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}`}</style>
+      <style>{`@keyframes ph-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}@keyframes ph-spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}`}</style>
       {/* ── HEADER ── */}
       <div className="ph-header">
         <div className="ph-header-left">
@@ -1117,7 +1163,20 @@ export default function PartnerHome({ setispopular }) {
               <span><SvgSparkles size={14} /> How to create a path</span>
             </button>
           )}
-          <span className="ph-export-link" onClick={fetchStats} style={{ cursor: "pointer" }}>{statsLoading ? "Loading…" : "↻ Refresh"}</span>
+          <span
+            className="ph-export-link"
+            onClick={handleRefresh}
+            style={{ cursor: isRefreshing ? "wait" : "pointer" }}
+            title="Refresh dashboard stats"
+          >
+            {isRefreshing ? (
+              <>
+                <span style={{ display: "inline-block", animation: "ph-spin 0.8s linear infinite" }}>↻</span> Refreshing…
+              </>
+            ) : (
+              "↻ Refresh"
+            )}
+          </span>
         </div>
       </div>
 
