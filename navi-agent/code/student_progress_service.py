@@ -29,7 +29,24 @@ from student_progress_model import (
 
 class StudentProgressService:
     """
-    Central service for student academic progress tracking and navigation positioning.
+    HOW WE IMPLEMENTED STUDENT PROGRESS & NAVIGATION POSITIONING:
+    -----------------------------------------------------------------------------
+    - Role: State machine manager tracking where the student stands in their journey.
+    - Key Mechanisms:
+      1. REAL-TIME ACTIVITY STATE TRANSITIONS:
+         Governs valid transitions: NOT_STARTED -> IN_PROGRESS -> COMPLETED (or BLOCKED/SKIPPED).
+      2. DAG DEPENDENCY UNBLOCKING CASCADE:
+         When a student completes an activity A:
+         - A is locked as COMPLETED.
+         - Iterates through all successor activities B in the roadmap.
+         - Removes A from B's 'blocked_by_activity_ids' list.
+         - If B has 0 remaining unmet prerequisites, unlocks B to NOT_STARTED.
+      3. POSITIONING ENVELOPE (GOOGLE MAPS METAPHOR):
+         Computes Current Position (grade, active step, completed count, percent complete)
+         and Future Position (destination university, target intake, ETA, remaining milestones).
+      4. HYBRID PERSISTENCE:
+         Persists to MongoDB in production with automatic fallback to in-memory store
+         for fast, isolated testing.
     """
 
     def __init__(self, db=None):

@@ -146,8 +146,19 @@ class InstitutionalPolicy(BaseModel):
 
 class InstitutionalPolicyRegistry:
     """
-    Central registry managing evidence-backed institutional articulation agreements,
-    examination matrices, and curricular substitution rules.
+    HOW WE IMPLEMENTED INSTITUTIONAL POLICY VERIFICATION:
+    -----------------------------------------------------------------------------
+    - Goal: Prevent LLM policy hallucinations (e.g. claiming UC Irvine requires the SAT).
+    - Architecture:
+      1. PRIMARY INSTITUTIONAL CATALOG EVIDENCE:
+         Maintains verified admissions rules, test policies (test-free vs test-required),
+         max transferable credits, and residency requirements for US destination institutions.
+      2. ROUTE FEASIBILITY GATING:
+         Before any alternative route is synthesized, evaluate_route_archetype_feasibility()
+         cross-checks whether the university actually permits that pathway
+         (e.g. testing whether AP credit-by-exam or 2+2 articulation is accepted).
+      3. CITATION ANCHORING:
+         Every policy claim links to an official .edu URL and catalog year.
     """
 
     def __init__(self):

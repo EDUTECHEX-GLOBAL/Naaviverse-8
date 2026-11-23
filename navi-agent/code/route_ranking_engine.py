@@ -11,6 +11,31 @@ Guiding Principles:
 1. Transparently handles unknown costs as intervals [C_min, C_max]; never assumes $0.
 2. Prestige and difficulty utility depend on student goals (PhD vs Career Pivot).
 3. Structural divergence (Jaccard distance) is tracked as a diagnostic metric.
+
+MATHEMATICAL PARETO OPTIMIZATION & MULTI-ATTRIBUTE UTILITY THEORY (MAUT):
+-----------------------------------------------------------------------------
+1. STAGE 1: HARD FEASIBILITY FILTER:
+   Feasible(R) = (Is_DAG(R) == True) AND (Missing_Core(R) == 0) AND
+                 (Peak_Weekly_Hours(R) <= 1.25 * Available_Weekly_Hours) AND
+                 (Duration_Months(R) <= 1.10 * Requested_Deadline_Months)
+
+2. STAGE 2: PARETO DOMINANCE RELATION:
+   Route A dominates Route B (A >_P B) iff:
+     Duration(A) <= Duration(B) AND Cost(A) <= Cost(B) AND
+     Effort(A)   <= Effort(B)   AND Risk(A) <= Risk(B) AND
+     Prestige(A) >= Prestige(B) AND (Strict inequality on at least one dimension)
+   Pareto Frontier = { R in Feasible | not exists R' in Feasible such that R' >_P R }
+
+3. STAGE 3: MULTI-ATTRIBUTE UTILITY THEORY (MAUT):
+   U(R) = w_t * (1 - norm_T) + w_c * (1 - norm_C) + w_e * (1 - norm_E) +
+          w_r * (1 - norm_R) + w_k * norm_K       - w_d * norm_D
+   Where normalized metrics are in [0.0, 1.0]:
+     norm_X = (X - min(X)) / (max(X) - min(X))
+   Default Weights:
+     w_t = 0.25 (Duration), w_c = 0.20 (Cost), w_e = 0.15 (Effort),
+     w_r = 0.20 (Risk),     w_k = 0.10 (Prestige), w_d = 0.10 (Difficulty)
+   Dynamically shifted for Budget-Constrained (w_c += 0.30), Early-Action (w_t += 0.25),
+   or STEM Honors/Research (w_k += 0.35, w_d = 0.00).
 =============================================================================
 """
 

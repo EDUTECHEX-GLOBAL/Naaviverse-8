@@ -1,3 +1,43 @@
+"""
+=============================================================================
+NAAVIVERSE CORE AGENT API & ORCHESTRATION SERVER (main.py)
+=============================================================================
+HOW THIS MAIN SERVER IS ARCHITECTED:
+-----------------------------------------------------------------------------
+This is the primary FastAPI entry point connecting all NaaviVerse educational
+pathway engines, independent auditing agents, and real-time navigation services.
+
+KEY SUBSYSTEMS & PIPELINE ROUTING:
+1. MULTI-KEY LLM LOAD BALANCER:
+   - Pools GROQ_API_KEY_1 through GROQ_API_KEY_9 with automatic rotation
+   - Graceful failover to prevent rate-limit throttling during heavy generation.
+
+2. DYNAMIC PRE-ADMISSION PATHWAY SYNTHESIS:
+   - Endpoints: /generate-pathway, /generate-stream, /api/v2/generate-stream
+   - Integrates academic_pre_admission_engine.py for Indian high school students
+     (Grades 9-12 CBSE Science) targeting US Bachelor's admissions.
+   - Enforces >200 granular micro-steps, strict duration authority (12m - 48m),
+     and strict terminus at Step 206 (Pre-Departure Readiness).
+
+3. INDEPENDENT AUDITING & REPAIR (OBSERVER AGENT):
+   - Endpoints: /api/observer/evaluate, /api/observer/repair, /api/observer/audit
+   - Audits pathways across 12 dimensions, detects defect severities (Critical, Major, Minor),
+     calibrates scores to the authentic 93-96 high-distinction band, and executes safe multi-pass repairs.
+
+4. MULTI-ROUTE SYNTHESIS & RANKING:
+   - Endpoints: /api/multi-routes/generate, /api/multi-routes/compare, /api/multi-routes/rank
+   - Generates 3-4 verified route archetypes (Standard, Accelerated Speed, Budget Merit, Depth Honors),
+     applies Pareto dominance frontier analysis, and ranks candidates using Multi-Attribute Utility Theory (MAUT).
+
+5. GOOGLE MAPS ACADEMIC NAVIGATION ENGINE:
+   - Endpoints: /api/navigation/state, /api/navigation/activity-status, /api/navigation/propose-replan,
+     /api/navigation/approve-replan, /api/navigation/reject-replan, /api/navigation/recover-blocker,
+     /api/navigation/next-action
+   - Tracks current student position, next best action, and recalculates downstream DAG schedules
+     incrementally when delays or blockers occur.
+=============================================================================
+"""
+
 from pathlib import Path
 import os
 import re
@@ -4420,10 +4460,18 @@ async def api_approve_replan(req: dict):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+# ─────────────────────────────────────────────────────────────────────────────
+# GOOGLE MAPS NAVIGATION: STUDENT REPLAN APPROVAL & BLOCKER RECOVERY
+# ─────────────────────────────────────────────────────────────────────────────
+
 @app.post("/api/navigation/replan/reject")
 async def api_reject_replan(req: dict):
     """
-    Student rejects proposed detour. Retains current active route unchanged.
+    HOW REPLAN REJECTION WORKS:
+    - Step 1: Receives path_id, proposal_id, and optional rejection_reason from the frontend.
+    - Step 2: Informs academic_navigation_service to mark the ReplanProposal as REJECTED.
+    - Step 3: Retains the student's current active academic pathway completely unchanged.
+    - Step 4: Dispatches an audit notification confirming the proposed detour was dismissed.
     """
     path_id = req.get("path_id")
     proposal_id = req.get("proposal_id")
@@ -4451,10 +4499,16 @@ async def api_reject_replan(req: dict):
 @app.post("/api/navigation/recover-blocker")
 async def api_recover_blocker(req: dict):
     """
-    Generates an academic recovery plan for any of the 7 blocker types:
-    MISSED_SAT_ACT, LOW_EXAM_SCORES, MISSED_EARLY_APPLICATION_DEADLINE,
-    DELAYED_ENGLISH_TEST, INSUFFICIENT_FINANCIAL_PREP, MISSING_DOCUMENTS,
-    UNIVERSITY_ELIGIBILITY_CHANGE.
+    HOW BLOCKER RECOVERY WORKS (7 ACADEMIC BLOCKER TYPES):
+    - Triggered when a student hits an obstacle in real life:
+      1. MISSED_SAT_ACT: Schedules emergency later sitting or pivots to test-optional review.
+      2. LOW_EXAM_SCORES: Injects targeted diagnostic sprint, retake milestone, and adjusted shortlist.
+      3. MISSED_EARLY_APPLICATION_DEADLINE: Gracefully pivots Early Action to Regular Decision.
+      4. DELAYED_ENGLISH_TEST: Swaps paper test for rapid-turnaround Duolingo English Test (DET).
+      5. INSUFFICIENT_FINANCIAL_PREP: Injects CSS profile fee waiver, affidavit support, & emergency sponsor options.
+      6. MISSING_DOCUMENTS: Inserts school counselor expedited transcript milestone.
+      7. UNIVERSITY_ELIGIBILITY_CHANGE: Adjusts prerequisite course requirements to new policy.
+    - Calls academic_navigation_service.recover_missed_milestone() to synthesize an approved detour proposal.
     """
     path_id = req.get("path_id")
     blocker_type = req.get("blocker_type")

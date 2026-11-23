@@ -73,7 +73,20 @@ class MarketplaceValidationAgent:
         recommended_resources: Optional[List[Dict[str, Any]]] = None
     ) -> AgentResponseContract:
         """
-        Validates all marketplace items associated with the student roadmap or recommendation payload.
+        HOW WE IMPLEMENTED MARKETPLACE VALIDATION:
+        -----------------------------------------------------------------------------
+        - Check 1: HTTPS & Domain Security:
+                   Enforces verified HTTPS URLs. Blocks fake or placeholder domains
+                   ('example.com', 'dummy.edu', 'localhost', 'tbd.com').
+        - Check 2: Pricing & Rating Plausibility:
+                   Prevents hallucinated metadata (e.g. rating > 5.0, or marked 'free'
+                   while carrying an active dollar price).
+        - Check 3: Resource Deduplication:
+                   Ensures the same marketplace provider is not recommended twice
+                   for the same activity.
+        - Check 4: Official vs Third-Party Balance:
+                   Verifies that core milestones (SAT, IELTS, SEVIS fee, UC app)
+                   recommend primary official bodies (College Board, IDP, US State Dept).
         """
         start_time = time.time()
         issues: List[AgentIssue] = []

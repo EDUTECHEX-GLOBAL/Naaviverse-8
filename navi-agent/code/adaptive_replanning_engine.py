@@ -31,7 +31,24 @@ from observer_agent import observer_agent
 
 class AdaptiveReplanningEngine:
     """
-    Intelligent Adaptive Replanning Engine for continuous route adjustment.
+    HOW WE IMPLEMENTED ADAPTIVE REPLANNING:
+    -----------------------------------------------------------------------------
+    - Goal: Provide Google Maps-style dynamic rerouting for academic journeys.
+    - Principles:
+      1. IMMUTABLE COMPLETED ACTIVITIES:
+         Any step the student has already finished (marked COMPLETED) is strictly locked
+         and never deleted or reordered during rerouting.
+      2. 7 REAL-WORLD TRIGGER SENSORS:
+         Detects GPA drops, financial shifts, study hour reductions, SAT test scores,
+         missed Early Action deadlines, target university switches, or blocked prerequisites.
+      3. REMEDIATION & ALTERNATIVE STITCHING:
+         Stitches preserved completed steps with downstream remedial boosters or
+         alternative route archetypes (e.g. pivoting from Standard to Budget Merit).
+      4. INDEPENDENT AUDIT BEFORE PROPOSAL:
+         Passes the proposed detour through ObserverAgent to guarantee it remains a valid DAG.
+      5. STUDENT GOVERNANCE:
+         Detours are staged as ReplanProposal records; the active route changes ONLY when
+         the student explicitly clicks 'Approve Detour'.
     """
 
     def __init__(self, db=None):

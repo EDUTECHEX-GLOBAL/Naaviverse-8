@@ -1113,6 +1113,18 @@ def parse_academic_goal_intent(goal_text: str, parsed_goal: Optional[dict] = Non
     }
 
 def build_dynamic_academic_stages(student_state: dict, goal_intent: dict, parsed_goal: Optional[dict] = None) -> List[Dict[str, Any]]:
+    """
+    HOW WE IMPLEMENTED DETERMINISTIC ACADEMIC DURATION (GRADE RUNWAY AUTHORITY):
+    -----------------------------------------------------------------------------
+    - Rule 1: The AI model must NEVER guess or hallucinate duration.
+    - Rule 2: Chronological math governs school students:
+      - Grade  9 student: Grade 9 (12m) + Grade 10 (12m) + Grade 11 (12m) + Grade 12 (12m) = 48 Months.
+      - Grade 10 student: Grade 10 (12m) + Grade 11 (12m) + Grade 12 (12m) = 36 Months.
+      - Grade 11 student: Grade 11 (12m) + Grade 12 (12m) = 24 Months.
+      - Grade 12 student: Grade 12 final senior year & admission cycle = 12 Months.
+    - All downstream agents (Observer, Generator, Navigation, Timeline) treat this output
+      as single-source-of-truth authoritative law.
+    """
     stages: List[Dict[str, Any]] = []
     grade = student_state["grade"]
     is_grad_hs = student_state["is_graduated_hs"]

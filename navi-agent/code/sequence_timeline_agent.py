@@ -21,6 +21,24 @@ admissions:
    Visa Approval -> Forex Card, Insurance, & Packing Checklist (Terminus Step 206)
 6. Immutable completed activity protection:
    Guarantees completed activities are preserved and never reordered.
+
+MATHEMATICAL TIMELINE & TOPOLOGICAL SEQUENCING SPECIFICATION:
+-----------------------------------------------------------------------------
+1. GRADE-SPECIFIC DURATION AUTHORITY:
+   Total_Duration_Months(Grade) = {
+       Grade  9: 48 Months (4 Years of High School Runway)
+       Grade 10: 36 Months (3 Years Runway)
+       Grade 11: 24 Months (2 Years Runway)
+       Grade 12: 12 Months (1 Year Intensive Runway)
+   }
+
+2. STRICT TOPOLOGICAL INVARIANT:
+   forall (u, v) in E_prereq:
+       Index_in_Path(u) < Index_in_Path(v)
+   Violation triggers IssueSeverity.CRITICAL (Forward dependency inversion).
+
+3. STAGE PACING DISTRIBUTION:
+   Months(Stage_k) = max(1, round(Total_Months * (Weight_k / sum(Weights))))
 =============================================================================
 """
 
@@ -57,7 +75,26 @@ class SequenceTimelineAgent:
         context: AgentInputContext
     ) -> AgentResponseContract:
         """
-        Validates the roadmap against all sequence, dependency, timeline, and deadline rules.
+        HOW WE IMPLEMENTED SEQUENCE & TIMELINE VALIDATION:
+        -----------------------------------------------------------------------------
+        - Check 1: Authoritative Duration Verification:
+                   Checks that the pathway duration strictly matches the student's runway:
+                   Grade 9 = 48 months, Grade 10 = 36 months, Grade 11 = 24 months, Grade 12 = 12 months.
+        - Check 2: Topological Invariant Enforcement (u < v):
+                   Maps every step ID to its 1-based index in the execution order.
+                   For every prerequisite dependency edge (p -> s), verifies that index(p) < index(s).
+                   Any forward dependency (where a step depends on an activity scheduled after it)
+                   is flagged as IssueSeverity.CRITICAL.
+        - Check 3: Real-World Admissions & Consular Sequence:
+                   Validates that real-world legal and admissions milestones follow the strict chronology:
+                   University Shortlisting
+                   -> Application Submission (Nov 30)
+                   -> Admission Decision & SIR Acceptance (May 1)
+                   -> Form I-20 Issuance
+                   -> SEVIS I-901 Fee Payment ($350)
+                   -> DS-160 Visa Filing ($185)
+                   -> Consular Visa Interview
+                   -> Pre-Departure Readiness (Forex, Health Insurance, Packing Checklist - Terminus)
         """
         start_time = time.time()
         steps = context.activities or (context.current_roadmap.get("steps") if context.current_roadmap else []) or []

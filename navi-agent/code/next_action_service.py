@@ -35,8 +35,21 @@ class NextActionRecommendation(BaseModel):
 
 class NextActionService:
     """
-    Evaluates student navigation state, DAG prerequisites, and deadlines to compute
-    the most actionable and pedagogically urgent next step.
+    HOW WE IMPLEMENTED NEXT BEST ACTION (TURN-BY-TURN GUIDANCE):
+    -----------------------------------------------------------------------------
+    - Role: Acts as the real-time GPS voice directing the student on what to execute next.
+    - Evaluation Pipeline:
+      1. IN-PROGRESS RESUMPTION:
+         If the student already has an active step marked IN_PROGRESS, prioritizes finishing it first.
+      2. IMMINENT DEADLINE ESCALATION:
+         Scans university application deadlines (e.g. Nov 30 Common App, May 1 SIR)
+         and elevates urgent time-sensitive milestones to priority 'URGENT'.
+      3. DAG UNBLOCKED DISCOVERY:
+         Finds all activities whose prerequisites are 100% COMPLETED.
+      4. COGNITIVE CAPACITY MATCHING:
+         Compares the activity's estimated effort hours against the student's weekly study budget.
+      5. FALLBACK RECOVERY:
+         If the primary target is blocked, automatically surfaces alternative unblocked parallel activities.
     """
 
     def compute_next_best_action(

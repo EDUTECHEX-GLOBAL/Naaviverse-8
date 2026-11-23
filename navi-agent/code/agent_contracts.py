@@ -2,21 +2,22 @@
 =============================================================================
 NAAVI MASTER PHASE 4: SHARED AGENT CONTRACTS & DATA MODELS
 =============================================================================
-Standardized input and output contracts for all Naavi academic agents:
-- PathUniquenessAgent
-- AcademicCompletenessAgent
-- SequenceTimelineAgent
-- MarketplaceValidationAgent
-- ObserverAgent
-- AdaptiveReplanningEngine
-
-Guarantees consistency across:
-- Student profile and academic context
-- Activity IDs and topological relationships
-- Authoritative grade timelines (9=48m, 10=36m, 11=24m, 12=12m)
-- Immutable completed activities
-- Structured issue, warning, and recommendation reporting
-- Execution metadata, timing, and error handling
+HOW INTER-AGENT COMMUNICATION CONTRACTS ARE ARCHITECTED:
+-----------------------------------------------------------------------------
+All specialized agents (Uniqueness, Completeness, Sequence, Marketplace, Observer)
+must adhere strictly to these standardized Pydantic contracts:
+1. AgentInputContext:
+   - Holds the pathway payload, student profile (Grade 9-12, budget, hours),
+     target destination universities, and execution flags.
+   - Prevents ad-hoc dictionary passing and guarantees type safety.
+2. AgentResponseContract:
+   - Standardized envelope returned by every agent.
+   - Contains: status (PASSED, WARNING, FAILED), validated_data,
+     structured issues (List[AgentIssue]), warnings, recommendations, and execution telemetry.
+3. AgentIssue:
+   - Standard defect schema holding: severity (CRITICAL, HIGH, MEDIUM, LOW),
+     dimension, activity_id, what_is_wrong, why_it_is_wrong, expected_correction,
+     supporting_evidence, and suggested_action.
 =============================================================================
 """
 

@@ -2,21 +2,22 @@
 =============================================================================
 NAAVI PHASE 2.5: COMPREHENSIVE EVALUATION DATASET & QUALITY METRICS SERVICE
 =============================================================================
-Maintains empirical ground-truth benchmark datasets, stores raw, validated,
-failed, and human-reviewed pathway snapshots, and computes the 11 Phase 2.5
-quality metrics:
-
-1. Academic Requirement Coverage (CBSE Science PCM + CS alignment)
-2. Evidence Coverage (Ratio of confirmed/conditional primary source citations)
-3. Activity Actionability (Clear objectives, imperatives, and outcomes)
-4. Semantic Uniqueness (Absence of duplicate activities or disguised renames)
-5. Prerequisite Validity (Acyclic DAG structure, valid predecessor readiness)
-6. Timeline Validity (Exact 48m/36m/24m/12m durations from duration_service)
-7. Profile Alignment (Personalization for weak/strong subjects, study hours)
-8. Route Differentiation (Meaningful structural divergence across archetypes)
-9. Scope Compliance (Pre-admission terminus strictly at F-1 visa & pre-departure)
-10. Replanning Correctness (Immutability of completed milestones upon detours)
-11. Persistence Reliability (MongoDB durability vs degraded mode detection)
+HOW BENCHMARK DATASETS & 11 QUALITY METRICS ARE IMPLEMENTED:
+-----------------------------------------------------------------------------
+- Role: Ground-truth dataset registry maintaining pathway provenance snapshots
+  (raw generated, validated, and repaired) for regression benchmarking and model tuning.
+- 11 Quantitative Quality Dimensions:
+  1. Academic Requirement Coverage (CBSE PCM + CS board syllabus verification)
+  2. Evidence Coverage (Ratio of verified .edu / official catalog citations)
+  3. Activity Actionability (Active imperative verbs and concrete deliverables)
+  4. Semantic Uniqueness (Zero duplicates or disguised duplicate titles)
+  5. Prerequisite Validity (Strictly acyclic DAG, zero forward dependencies)
+  6. Timeline Validity (Authoritative durations: G9=48m, G10=36m, G11=24m, G12=12m)
+  7. Profile Alignment (Customization for study availability, strengths/weaknesses)
+  8. Route Differentiation (Pedagogical variance across alternative route archetypes)
+  9. Scope Compliance (Pre-admission terminus strictly at Step 206 / F-1 pre-departure)
+  10. Replanning Correctness (Preservation of completed activities upon detour)
+  11. Persistence Reliability (MongoDB durability vs offline in-memory fallback)
 =============================================================================
 """
 

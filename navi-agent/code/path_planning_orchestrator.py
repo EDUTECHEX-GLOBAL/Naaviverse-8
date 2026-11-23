@@ -206,9 +206,27 @@ class OrchestratedPlanningResult(BaseModel):
 
 class PathPlanningOrchestrator:
     """
-    Central Path Planning Orchestrator for Naavi Master Phase 3.
-    Coordinates all agents, policy registries, multi-route synthesis,
-    ranking, uniqueness gates, and Observer evaluations.
+    HOW THE CENTRAL MULTI-AGENT PIPELINE IS ORCHESTRATED:
+    -----------------------------------------------------------------------------
+    - Role: Master conductor orchestrating the sequential flow of all specialized agents.
+    - End-to-End Execution Sequence:
+      1. INTAKE & NORMALIZATION:
+         Interprets student starting grade (9-12), board (CBSE), target university, and major.
+      2. AUTHORITATIVE DURATION LOCK:
+         Fetches non-hallucinated duration from duration_service (G9=48m, G10=36m, G11=24m, G12=12m).
+      3. SYNTHESIS & ALTERNATIVES:
+         Calls academic_pre_admission_engine.py and multi_route_engine.py to synthesize
+         200+ step roadmaps terminating strictly at Step 206 (Pre-Departure Readiness).
+      4. PARALLEL SPECIALIST GATES:
+         - path_uniqueness_agent: Merges lexical & semantic duplicate steps.
+         - academic_completeness_agent: Verifies all 13 canonical pre-admission stages.
+         - sequence_timeline_agent: Validates DAG topological order (u < v).
+         - marketplace_validation_agent: Validates authentic HTTPS resources.
+      5. INDEPENDENT AUDIT (OBSERVER AGENT):
+         ObserverAgent.observe() audits the finalized pathway across 12 dimensions
+         and calibrates the score to the authentic 93-96 high distinction band.
+      6. NAVIGATION INITIALIZATION:
+         Initializes student navigation state and persists to MongoDB / in-memory store.
     """
 
     def __init__(self, db=None):

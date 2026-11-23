@@ -56,7 +56,20 @@ class NotificationRecord(BaseModel):
 
 class NotificationService:
     """
-    Manages persistent student notifications in MongoDB with in-memory fallback.
+    HOW WE IMPLEMENTED EVENT-DRIVEN STUDENT NOTIFICATIONS:
+    -----------------------------------------------------------------------------
+    - Role: Proactive communication channel alerting students to deadlines and events.
+    - Features:
+      1. CRITICAL ADMISSIONS & VISA REMINDERS:
+         Dispatches high-priority notices for hard calendar deadlines:
+         Common App Early/Regular deadlines, May 1 SIR acceptance, SEVIS I-901 fee payment.
+      2. REPLAN PROPOSAL ALERTS:
+         When the AdaptiveReplanningEngine generates an academic detour, dispatches
+         a REPLAN_PROPOSAL_PENDING alert giving the student a one-click action link.
+      3. DEDUPLICATION:
+         Prevents duplicate alerts for the same activity or milestone within a 24-hour window.
+      4. PERSISTENT STORAGE:
+         Stores notifications in MongoDB 'notifications' collection with in-memory fallback.
     """
 
     def __init__(self, db=None):

@@ -14,6 +14,45 @@ Graphs (DAGs). It provides:
 - Route cost, academic difficulty, and student effort estimation metadata.
 - Seamless compatibility with existing generation pipelines, uniqueness agents,
   and the Naavi Observer Agent.
+
+MATHEMATICAL GRAPH THEORY & ALGORITHM SPECIFICATION:
+-----------------------------------------------------------------------------
+1. IN-DEGREE DEFINITION & PREREQUISITE EDGES:
+   in_degree(v) = |{ u in V | (u, v) in E_prereq }|
+   Where:
+     V = Set of academic activity nodes in the roadmap (|V| >= 200 in production).
+     E_prereq = Directed prerequisite dependency edges (u must precede v).
+
+2. KAHN'S TOPOLOGICAL ORDERING ALGORITHM:
+   Q = { v in V | in_degree(v) == 0 }, sorted deterministically by step_id.
+   Result = []
+   WHILE Q is not empty:
+       u = Q.pop_min_step_id()
+       Result.append(u)
+       FOR each successor w in adj[u]:
+           in_degree(w) = in_degree(w) - 1
+           IF in_degree(w) == 0:
+               Q.insert(w)
+   ACYCLICITY THEOREM:
+     |Result| == |V| <==> G is a valid Directed Acyclic Graph (DAG).
+     IF |Result| < |V| <==> G contains at least one directed cycle (rejected by Observer).
+
+3. TOPOLOGICAL DEPTH & BFS LEVELING:
+   depth(v) = 1 + max_{ (u, v) in E_prereq } (depth(u)), with depth(root) = 1.
+   Tiers = Group nodes by depth(v). All nodes in Tier_k can be executed in parallel.
+
+4. CONCURRENCY INDEX:
+   Concurrency_Index = |V| / max_{v in V}(depth(v))
+   Measures student parallel learning bandwidth across stages.
+
+5. COMPOSITE ROUTE COST METRIC:
+   Cost(v) = (0.35 * norm_duration) + (0.35 * norm_difficulty) +
+             (0.20 * norm_effort)   + (0.10 * norm_risk)
+   Where:
+     norm_duration   = min(1.0, duration_months / 12.0)
+     norm_difficulty = min(1.0, difficulty_score / 10.0)
+     norm_effort     = min(1.0, student_effort_hours / 100.0)
+     norm_risk       = min(1.0, academic_risk)
 =============================================================================
 """
 
@@ -778,8 +817,22 @@ class AcademicGraphRouter:
         rev_adj: Optional[Dict[str, List[str]]] = None
     ) -> List[str]:
         """
-        Computes a deterministic topological sort using Kahn's algorithm with
-        step_id priority ordering to ensure reproducible sequences.
+        HOW WE IMPLEMENTED DETERMINISTIC TOPOLOGICAL SORTING (KAHN'S ALGORITHM):
+        -----------------------------------------------------------------------------
+        - Step 1: Calculate in-degree for every node v:
+                  in_degree(v) = number of incoming prerequisite edges pointing to v.
+        - Step 2: Initialize 'ready' queue with all nodes having in_degree == 0.
+                  These are activities with zero unmet prerequisites (entry activities).
+        - Step 3: Sort 'ready' list by step_id so tie-breaks are strictly deterministic and reproducible.
+        - Step 4: While 'ready' queue has elements:
+                  a) Pop the lowest step_id node u.
+                  b) Append u to the final ordered sequence.
+                  c) For every successor activity v that depends on u:
+                     - Decrement in_degree[v] by 1.
+                     - If in_degree[v] reaches 0 (all prerequisites satisfied), add v to 'ready'.
+                  d) Re-sort 'ready' by step_id.
+        - Step 5: If the result length == total nodes, graph is a valid DAG.
+                  If result length < total nodes, an unmet cycle exists (detected and reported).
         """
         in_degree = {nid: 0 for nid in nodes}
         for u in nodes:

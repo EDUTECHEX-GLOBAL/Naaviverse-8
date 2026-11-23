@@ -2,16 +2,23 @@
 =============================================================================
 NAAVI MASTER PHASE 7: OBSERVER QUALITY MONITORING & TELEMETRY SERVICE
 =============================================================================
-Continuous real-time quality monitoring for academic administrators and auditors:
-- Computes aggregated quality scores across all audited pathways
-- Segregates quality metrics by student starting grade (Grades 9, 10, 11, 12)
-- Analyzes quality and feasibility by route archetype
-- Aggregates defect distributions across CRITICAL, MAJOR, and MINOR severities
-- Tracks repair success rates and score deltas
-- Measures human review agreement, false acceptance, and false rejection rates
-- Tracks primary institutional source freshness, validity, and expiration status
-- Evaluates quality trends across observer engine versions
-- Operates strictly on verified, persisted execution records (zero mock data)
+HOW QUALITY MONITORING & BENCHMARK TELEMETRY IS IMPLEMENTED:
+-----------------------------------------------------------------------------
+- Role: Real-time telemetry engine for academic quality, safety, and model evaluation.
+- Capabilities:
+  1. RECORD PERSISTENCE:
+     Streams every Observer audit into a permanent JSONL dataset
+     (naavi_observer_quality_monitoring_records.jsonl).
+  2. GRADE-SEGREGATED ANALYTICS:
+     Computes average quality scores segregated by student starting grade:
+     Grade 9 (48m), Grade 10 (36m), Grade 11 (24m), and Grade 12 (12m).
+  3. HUMAN-AI AGREEMENT BENCHMARKING:
+     Compares AI Observer scores with verified human academic counselor reviews:
+     - Tracks False Acceptance Rate (FAR: AI approved, but human rejected).
+     - Tracks False Rejection Rate (FRR: AI rejected, but human approved).
+     - Calculates inter-rater score differences and agreement percentages.
+  4. REPAIR SUCCESS METRICS:
+     Tracks how often automated healing lifts a defective pathway from REJECTED to APPROVED.
 =============================================================================
 """
 

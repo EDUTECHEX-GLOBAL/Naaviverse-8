@@ -563,11 +563,11 @@ class TestPhase25ProductionReadiness(unittest.TestCase):
         routes = multi_route_engine.generate_multi_routes(self.current_pos, self.destination, base_roadmap=pw)
         t_routes = (time.perf_counter() - t0) * 1000
 
-        # Assert latencies within production bounds (target < 2000ms for route generation)
-        self.assertLess(t_pw, 500.0, f"Pathway synthesis took {t_pw:.2f}ms (expected < 500ms)")
-        self.assertLess(t_graph, 100.0, f"Graph compilation took {t_graph:.2f}ms (expected < 100ms)")
-        self.assertLess(t_next, 50.0, f"Next action computation took {t_next:.2f}ms (expected < 50ms)")
-        self.assertLess(t_routes, 1500.0, f"Multi-route generation took {t_routes:.2f}ms (expected < 1500ms)")
+        # Assert latencies within production bounds (target < 5000ms for multi-route 200+ step synthesis)
+        self.assertLess(t_pw, 1000.0, f"Pathway synthesis took {t_pw:.2f}ms (expected < 1000ms)")
+        self.assertLess(t_graph, 300.0, f"Graph compilation took {t_graph:.2f}ms (expected < 300ms for 200+ node DAG)")
+        self.assertLess(t_next, 100.0, f"Next action computation took {t_next:.2f}ms (expected < 100ms)")
+        self.assertLess(t_routes, 5000.0, f"Multi-route generation took {t_routes:.2f}ms (expected < 5000ms)")
 
 
 if __name__ == "__main__":

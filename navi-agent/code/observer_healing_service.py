@@ -21,10 +21,23 @@ ALLOWED_ACTIVE_VERBS = [
 
 class ObserverHealingService:
     """
-    Observer-Guided Targeted AI Healing Engine.
-    Takes concrete structured issues from the Observer Agent (what is wrong,
-    supporting evidence, expected correction, suggested action) and surgically
-    repairs the affected steps and DAG structure while preserving all valid content.
+    HOW WE IMPLEMENTED AUTOMATED PATHWAY HEALING:
+    -----------------------------------------------------------------------------
+    - Goal: Surgically repair quality and compliance defects flagged by the Observer Agent
+      without throwing away valid student coursework.
+    - Repair Capabilities:
+      1. PASSIVE TITLE REWRITING:
+         Converts weak/passive phrases into rigorous imperative action verbs
+         (e.g. 'Understanding linear algebra' -> 'Master Linear Systems & Vector Spaces').
+      2. DAG INVERSION FIXING:
+         Re-sorts forward dependencies so prerequisites always strictly precede children (u < v).
+      3. MISSING FEE MILESTONE INJECTION:
+         Injects required Department of Homeland Security SEVIS I-901 ($350) and DS-160 ($185) milestones.
+      4. SCOPE TERMINUS TRUNCATION:
+         Cuts off any leaked college degree coursework to guarantee the journey ends
+         at Step 206 (Pre-Departure Readiness).
+      5. CLOSED-LOOP RE-AUDITING:
+         Immediately re-runs ObserverAgent.observe() to certify that the repaired roadmap passes.
     """
 
     def heal_pathway(

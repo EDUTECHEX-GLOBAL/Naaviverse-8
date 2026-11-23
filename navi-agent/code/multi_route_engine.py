@@ -764,8 +764,23 @@ class MultiRouteAlternativeEngine:
         base_roadmap: Optional[Dict[str, Any]] = None
     ) -> MultiRouteGenerationResponse:
         """
-        Coordinates the dynamic synthesis, workload scheduling, and ranking of alternative
-        academic pathways leading to the same destination.
+        HOW WE IMPLEMENTED MULTI-ROUTE ALTERNATIVE SYNTHESIS:
+        -----------------------------------------------------------------------------
+        - Step 1: Feasibility Assessment:
+                  Evaluates which route archetypes (Standard, Speed, Budget, Honors)
+                  are legally and academically permissible under destination university policies.
+        - Step 2: Archetype DAG Synthesis:
+                  Synthesizes authentic candidate roadmaps for each feasible archetype:
+                  - Standard Balanced: Comprehensive curriculum progression.
+                  - Speed Optimized: Accelerated test sprints and early dossier filing (>200 steps).
+                  - Budget Optimized: Free open-access textbooks, fee waivers, merit aid.
+                  - Depth Honors: Competitive programming, algorithmic research, and honors portfolio.
+        - Step 3: Hard Feasibility Filtering (Stage 1 Ranking):
+                  Removes candidate routes that exceed student weekly study limits or deadline bounds.
+        - Step 4: Pareto Dominance Frontier (Stage 2 Ranking):
+                  Prunes routes that are strictly inferior to an alternative on all 5 dimensions.
+        - Step 5: Multi-Attribute Utility Ranking (Stage 3 Ranking):
+                  Calculates personalized utility scores reflecting student profile priorities.
         """
         student_profile = profile or {}
         target_inst = self._extract_target_institution(target_goal, student_profile)

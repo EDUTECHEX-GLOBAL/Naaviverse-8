@@ -23,6 +23,19 @@ Strictly respects:
 - Never adds college coursework, Master's, PhD, or job activities
 - Cites verified institutional policies from academic_policy_evidence_audit.py
 - Standard AgentResponseContract output
+
+MATHEMATICAL FORMULAS & MILESTONE COVERAGE RATIO:
+-----------------------------------------------------------------------------
+1. MILESTONE COVERAGE RATIO:
+   Completeness_Ratio = |Covered_Milestones| / |Total_Defined_Milestones|
+   Where:
+     Total_Defined_Milestones = 13 canonical pre-admission stages.
+     Covered_Milestones = { m in Milestones | exists step s such that keywords(m) in text(s) }
+
+2. STATUS DETERMINATION GATE:
+   IF any(issue.severity == CRITICAL) -> Status = FAILED
+   ELSE IF any(issue.severity == HIGH) -> Status = WARNING
+   ELSE                                -> Status = PASSED
 =============================================================================
 """
 
@@ -165,8 +178,23 @@ class AcademicCompletenessAgent:
         context: AgentInputContext
     ) -> AgentResponseContract:
         """
-        Validates the pathway for academic completeness against all 13 milestones
-        and institutional policies.
+        HOW WE IMPLEMENTED ACADEMIC COMPLETENESS AUDITING:
+        -----------------------------------------------------------------------------
+        - Step 1: Text Corpus Extraction:
+                  Iterates through all pathway steps and concatenates title, description,
+                  category, and milestone label into a normalized searchable string per step.
+        - Step 2: Milestone Keyword Scanning:
+                  Cross-references 13 canonical pre-admission stages (CBSE Science, Math/CS,
+                  Standardized Testing, English Proficiency, Shortlisting, Portals, Essays,
+                  Financial Planning, Scholarships, Decisions, SIR, Visa/SEVIS, Pre-Departure).
+        - Step 3: Institution-Specific Policy Rules:
+                  - Purdue University: Requires SAT/ACT (raises warning/issue if missing).
+                  - University of California: Test-Free (notes SAT is not considered).
+        - Step 4: Missing Milestone Detection:
+                  Flags any uncovered mandatory category as an AgentIssue with recommended actions.
+        - Step 5: Completeness Ratio Calculation:
+                  Computes (Covered Milestones / 13) and wraps findings in a standardized
+                  AgentResponseContract for downstream pipeline consumers.
         """
         start_time = time.time()
         steps = context.activities or (context.current_roadmap.get("steps") if context.current_roadmap else []) or []

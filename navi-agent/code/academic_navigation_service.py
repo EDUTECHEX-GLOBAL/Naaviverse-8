@@ -7,6 +7,23 @@ incremental graph recalculation, route change recovery for 7 blocker types,
 structured route comparison, student approval workflows, notification dispatch,
 and transparent impact explanations distinguishing university requirements from
 system recommendations.
+
+MATHEMATICAL NAVIGATION & INCREMENTAL GRAPH RECALCULATION:
+-----------------------------------------------------------------------------
+1. DOWNSTREAM TRANSITIVE CLOSURE (CASCADE REACHABILITY):
+   Succ*(v) = { w in V | exists path (v = u_0, u_1, ..., u_k = w) in E_prereq }
+   When step v is delayed by Delta_t:
+     forall w in Succ*(v):
+         Scheduled_Start(w) = Scheduled_Start(w) + Delta_t
+     forall u not in Succ*(v):
+         Scheduled_Start(u) = Scheduled_Start(u)  [Preserved strictly untouched]
+
+2. STRICT TOPOLOGICAL INVARIANT ENFORCEMENT:
+   forall (u, w) in E_prereq:
+       Index_in_Path(u) < Index_in_Path(w)
+
+3. STUDENT REAL-TIME COMPLETION RATIO:
+   Completion_Percentage = (|Completed_Steps| / |Total_Steps|) * 100%
 =============================================================================
 """
 
@@ -108,11 +125,19 @@ class AcademicNavigationService:
         delay_months: float = 1.0
     ) -> Dict[str, Any]:
         """
-        Recalculates downstream dependent activities when an activity is delayed or rescheduled.
-        - Computes downstream transitive closure Succ*(v) in the DAG.
-        - Shifts timing of affected downstream steps by delay_months.
-        - Preserves parallel unaffected branches strictly untouched.
-        - Revalidates topological prerequisite ordering (u < v).
+        HOW WE IMPLEMENTED INCREMENTAL GRAPH RECALCULATION:
+        -----------------------------------------------------------------------------
+        - Step 1: Map Adjacency Lists:
+                  Builds directed parent-to-child edges where child depends on parent.
+        - Step 2: Transitive Closure Search (BFS):
+                  Starting from the delayed activity 'changed_activity_id', traverses all
+                  reachable descendants in the DAG to identify the affected cascade: Succ*(v).
+        - Step 3: Shift Affected Timing:
+                  Adds delay_months to the scheduled timing of every node in Succ*(v).
+        - Step 4: Strict Parallel Branch Preservation (Locality):
+                  Activities in parallel independent branches are NEVER shifted.
+        - Step 5: Topological Invariant Verification:
+                  Validates that the shifted schedule preserves u < v topological precedence.
         """
         steps = roadmap_data.get("steps") or []
         if not steps:
