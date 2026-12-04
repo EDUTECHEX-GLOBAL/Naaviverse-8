@@ -1,8 +1,29 @@
+# =============================================================================
+# NAAVI CORE DATA SCHEMAS & DOMAIN MODELS
+# =============================================================================
+# This module defines the canonical Pydantic contracts governing the entire Naavi
+# agentic ecosystem. These models establish strict validation boundaries for:
+# 1. 3-Tier Multi-Granularity Steps (Macro phase, Micro unit, Nano task).
+# 2. Marketplace & Educational Resource Providers (Mentors, Vendors, Institutions).
+# 3. Pure Student Signals (Academic, Financial, Geographic, Personality).
+# 4. Roadmap Data Payloads (Readiness score, total durations, milestones).
+# 5. Pathway Persistence & Audit Governance (Pending vs Published paths, edits).
+# =============================================================================
+
 from datetime import datetime
 from typing import List, Optional, Dict, Any
 from pydantic import BaseModel, Field
 
 
+# ─────────────────────────────────────────────────────────────────────────────
+# MARKETPLACE & EDUCATIONAL RESOURCE MODELS
+# ─────────────────────────────────────────────────────────────────────────────
+# Naavi categorizes learning resources into distinct economic and delivery tiers
+# so students receive tailored recommendations based on their financial profile
+# and learning style (free self-study vs paid bootcamps vs 1-on-1 expert advisory).
+
+# Free learning materials (open-source textbooks, YouTube series, MIT OCW).
+# Used for Budget-Conscious route archetypes and prerequisite foundational drills.
 class FreeResource(BaseModel):
     name: str
     type: str
@@ -11,6 +32,8 @@ class FreeResource(BaseModel):
     tags: List[str] = Field(default_factory=list)
      
       
+# Paid courses, standardized test prep subscriptions (e.g. UWorld, Coursera, Khan Academy Plus).
+# Includes transparent cost and duration fields for financial feasibility audits.
 class PaidResource(BaseModel):
     name: str
     type: str
@@ -21,6 +44,8 @@ class PaidResource(BaseModel):
     tags: List[str] = Field(default_factory=list)
 
 
+# Certified mentors, admissions counselors, or specialized subject tutors.
+# Supplies session details and expected deliverables for high-touch student support.
 class ExpertResource(BaseModel):
     name: str
     type: str
@@ -30,6 +55,8 @@ class ExpertResource(BaseModel):
     tags: List[str] = Field(default_factory=list)
 
 
+# Unified marketplace provider schema representing third-party service entities.
+# Validated by marketplace_validation_agent to filter placeholder or hallucinated vendors.
 class MarketplaceProvider(BaseModel):
     name: str
     type: str
@@ -52,12 +79,25 @@ class MarketplaceProvider(BaseModel):
     website: Optional[str] = None
 
 
+# Groups verified marketplace recommendations by provider role:
+# - mentors: 1-on-1 human guidance and portfolio reviews.
+# - vendors: EdTech platforms, question banks, and learning software.
+# - institutions: Accredited universities, colleges, and certified testing centers.
+# - distributors: Authorized educational book sellers and resource providers.
 class ViewMarketplace(BaseModel):
     mentors: List[MarketplaceProvider] = Field(default_factory=list)
     vendors: List[MarketplaceProvider] = Field(default_factory=list)
     institutions: List[MarketplaceProvider] = Field(default_factory=list)
     distributors: List[MarketplaceProvider] = Field(default_factory=list)
 
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 3-TIER GRANULAR STEP ARCHITECTURE (Macro, Micro, Nano)
+# ─────────────────────────────────────────────────────────────────────────────
+# Naavi deconstructs every multi-year educational journey into 3 zoom levels:
+# - Macro: High-level academic semester or stage (e.g., 'Grade 11 CBSE Preparation').
+# - Micro: Month-level learning sprint (e.g., 'Calculus & Mechanics Deep-Dive').
+# - Nano: Day-to-day actionable execution tasks with verified learning deliverables.
 
 class MacroView(BaseModel):
     description: str
@@ -74,11 +114,15 @@ class NanoView(BaseModel):
     marketplace: ViewMarketplace = Field(default_factory=ViewMarketplace)
 
 
+# Discrete, concrete micro-task within a milestone.
+# Enforces high actionability by pairing a task directive with an exact verified resource.
 class MicroStep(BaseModel):
     task: str
     resource: str
 
 
+# The atomic milestone node in the academic pathway Directed Acyclic Graph (DAG).
+# Contains topological sequence metadata, 3-tier views, and itemized micro-steps.
 class Milestone(BaseModel):
     id: int
     title: str
@@ -90,6 +134,15 @@ class Milestone(BaseModel):
     micro_steps: List[MicroStep] = Field(default_factory=list)
 
 
+# ─────────────────────────────────────────────────────────────────────────────
+# COMPLETE ROADMAP DATA PAYLOAD
+# ─────────────────────────────────────────────────────────────────────────────
+# The primary data contract returned by PathPlanningOrchestrator and consumed
+# by the frontend UI, MongoDB persistence layer, and ObserverAgent evaluation.
+#
+# Readiness Score Semantics:
+# - Calculated by AcademicPreAdmissionEngine or DurationService.
+# - Scaled [0, 100], indicating baseline student profile readiness for the target goal.
 class RoadmapData(BaseModel):
     readiness_score: int
     readiness_label: str
@@ -102,6 +155,8 @@ class RoadmapData(BaseModel):
 
 
 # ── PURE STUDENT SIGNALS MODELS ──
+# Deconstructs raw student inputs into normalized semantic dimensions
+# utilized by StudentProfileAlignment audits and personalization filters.
 
 class PersonalInformationModel(BaseModel):
     name: str = ""
@@ -116,6 +171,8 @@ class LocationModel(BaseModel):
     city: str = ""
 
 
+# Captures current academic level (School K-12 vs UG vs PG).
+# Directly dictates the expected pathway duration (e.g., Grade 11 = 24 months).
 class AcademicInformationModel(BaseModel):
     educationStage: str = "undergraduate"  # "school" | "undergraduate" | "postgraduate"
     # Stage: School Student (Grades 1-12)
@@ -137,6 +194,9 @@ class AcademicInformationModel(BaseModel):
     academicPerformance: str = ""
 
 
+# Financial constraints guiding route archetype selection:
+# - Low budget / High scholarship demand -> Routes prioritized for Budget-Conscious Self-Study.
+# - High budget / Moderate capacity -> Balanced private tutoring & university prep.
 class FinancialInformationModel(BaseModel):
     financialSituation: str = ""  # "0-25%", "25-50%", "50-75%", "75-100%"
     budgetRange: str = ""  # e.g. "$10,000 - $25,000 / year"
@@ -168,6 +228,13 @@ class AcademicsProfileModel(BaseModel):
     currentPerformance: str = ""
 
 
+# ─────────────────────────────────────────────────────────────────────────────
+# STUDENT PROFILE & AUDIT GOVERNANCE MODELS
+# ─────────────────────────────────────────────────────────────────────────────
+
+# Master student entity model persisted in MongoDB 'student_profiles' collection.
+# Integrates Pure Student Signals (structured sub-models) while maintaining
+# legacy flat attributes for complete backward compatibility with older portal code.
 class StudentProfileModel(BaseModel):
     id: Optional[str] = Field(default=None, alias="_id")
     email: str
@@ -205,12 +272,15 @@ class StudentProfileModel(BaseModel):
         }
 
 
+# Tracks fine-grained attribute-level delta when an educational counselor or admin edits a roadmap.
 class ModificationChange(BaseModel):
     field: str
     old_value: Optional[Any] = None
     new_value: Optional[Any] = None
 
 
+# Append-only modification history attached to roadmaps.
+# Guarantees auditability and human-in-the-loop governance for student pathways.
 class ModificationRecord(BaseModel):
     timestamp: datetime = Field(default_factory=datetime.utcnow)
     edited_by: Optional[str] = None
@@ -219,7 +289,8 @@ class ModificationRecord(BaseModel):
     changes: List[ModificationChange] = Field(default_factory=list)
 
 
-# Model for pending_paths collection
+# Staging model for newly generated pathways in MongoDB 'pending_paths' collection.
+# Stored here until verified by ObserverAgent or approved by human academic reviewer.
 class PendingPathModel(BaseModel):
     id: Optional[str] = Field(default=None, alias="_id")
     query: str
@@ -241,7 +312,8 @@ class PendingPathModel(BaseModel):
         }
 
 
-# Model for published_paths collection
+# Production model for approved, verified pathways in MongoDB 'published_paths' collection.
+# Consumed by the student frontend dashboard for live journey tracking and navigation.
 class PublishedPathModel(BaseModel):
     id: Optional[str] = Field(default=None, alias="_id")
     query: str
@@ -264,6 +336,8 @@ class PublishedPathModel(BaseModel):
         }
 
 
+# Captures qualitative counselor feedback on AI-generated pathways.
+# Used by ContinuousImprovementEngine to iteratively refine prompts and templates.
 class AdminFeedbackModel(BaseModel):
     id: Optional[str] = Field(default=None, alias="_id")
     timestamp: datetime = Field(default_factory=datetime.utcnow)

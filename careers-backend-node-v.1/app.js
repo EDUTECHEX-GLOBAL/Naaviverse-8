@@ -87,6 +87,11 @@ app.use(express.static(path.join(__dirname, "public")));
 
 /* -------------------------------- CORS CONFIG ---------------------------------- */
 
+const envOrigins = String(process.env.CORS_ALLOWED_ORIGINS || "")
+  .split(",")
+  .map((o) => o.trim())
+  .filter(Boolean);
+
 const allowedOrigins = [
   "http://localhost:3000",
   "http://127.0.0.1:3000",
@@ -97,7 +102,8 @@ const allowedOrigins = [
   "https://naaviverse-vercel-frontend-sigma.vercel.app",
   "https://naaviverse-frontend-sepia.vercel.app",
   "https://naavinetwork.ai",
-  "https://www.naavinetwork.ai"
+  "https://www.naavinetwork.ai",
+  ...envOrigins,
 ];
 
 const corsOptions = {
@@ -111,7 +117,7 @@ const corsOptions = {
   },
   credentials: true,
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "Authorization"]
+  allowedHeaders: ["Content-Type", "Authorization", "x-idempotency-key"]
 };
 
 app.use(cors(corsOptions));
@@ -121,12 +127,20 @@ app.options("*", cors(corsOptions));
 
 const database_url = process.env.DATABASE_URI;
 
+const { marketplaceEventWorker } = require("./services/MarketplaceEventWorker");
+
 mongoose
   .connect(database_url, {
     useNewUrlParser: true,
     useUnifiedTopology: true
   })
-  .then(() => console.log("[OK] Connected to MongoDB"))
+  .then(() => {
+    console.log("[OK] Connected to MongoDB");
+    if (process.env.NAAVI_EVENT_WORKER_ENABLED === "true") {
+      marketplaceEventWorker.start();
+      console.log(`[EventWorker] Started ${marketplaceEventWorker.workerId}`);
+    }
+  })
   .catch((err) => console.error("[ERROR] MongoDB Connection Error:", err));
 
 /* ------------------- ROUTES ------------------- */
@@ -207,6 +221,32 @@ app.use("/api/stepviews", require("./routes/StepViewsRouter"));
 app.use("/api/wallet", require("./routes/VaultRouter"));
 app.use("/api/categories", require("./routes/CategoriesRouter"));
 
+const { sharedCacheService } = require("./services/SharedCacheService");
+
+const healthHandler = (req, res) => {
+  const mongoState = mongoose.connection.readyState; // 1 = connected
+  const mongoOk = mongoState === 1;
+  const redisEnabled = Boolean(process.env.REDIS_URL);
+  const redisStatus = sharedCacheService?._redisClient?.status || (redisEnabled ? "connecting" : "memory_fallback");
+  const redisReady = redisEnabled && redisStatus === "ready";
+  const multiInstanceReady = mongoOk && redisReady;
+  const overallOk = mongoOk && (!redisEnabled || redisReady);
+
+  return res.status(overallOk ? 200 : 503).json({
+    status: overallOk ? "ok" : "degraded",
+    mode: redisReady ? "multi_instance_redis" : "single_instance_memory_fallback",
+    multiInstanceReady,
+    uptimeSeconds: Math.round(process.uptime()),
+    mongoState,
+    redisEnabled,
+    redisStatus,
+    timestamp: new Date().toISOString(),
+  });
+};
+
+app.get("/health", healthHandler);
+app.get("/api/health", healthHandler);
+
 /* ------------------- ERROR HANDLING ------------------- */
 
 app.use(function (req, res, next) {
@@ -214,16 +254,53 @@ app.use(function (req, res, next) {
 });
 
 app.use(function (err, req, res, next) {
-  res.locals.message = err.message;
-  res.locals.error = req.app.get("env") === "development" ? err : {};
-  res.status(err.status || 500);
-  res.json({ error: err.message });
+  const status = err.status || err.statusCode || 500;
+  const isProd = process.env.NODE_ENV === "production";
+
+  // Server-side structured logging without leaking auth headers or credentials
+  console.error("[ERROR]", {
+    status,
+    method: req.method,
+    path: req.originalUrl,
+    message: err.message,
+    ...(isProd ? {} : { stack: err.stack }),
+  });
+
+  const safeMessage =
+    status >= 500 && isProd
+      ? "Internal server error"
+      : err.message || "Request failed";
+
+  res.status(status).json({
+    status: false,
+    error: safeMessage,
+  });
 });
 
 const PORT = process.env.PORT || 4545;
 
-app.listen(PORT, "0.0.0.0", () => {
+const server = app.listen(PORT, "0.0.0.0", () => {
   console.log(`[LAUNCH] Server running on port ${PORT}`);
 });
+
+const gracefulShutdown = async (signal) => {
+  console.log(`[SHUTDOWN] Received ${signal}, draining worker and closing HTTP server, MongoDB, and Redis...`);
+  server.close(async () => {
+    try {
+      await marketplaceEventWorker.stop();
+    } catch (_) {}
+    try {
+      await sharedCacheService.disconnect();
+    } catch (_) {}
+    try {
+      await mongoose.connection.close(false);
+    } catch (_) {}
+    process.exit(0);
+  });
+  setTimeout(() => process.exit(1), 10000).unref();
+};
+
+process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
+process.on("SIGINT", () => gracefulShutdown("SIGINT"));
 
 module.exports = app;

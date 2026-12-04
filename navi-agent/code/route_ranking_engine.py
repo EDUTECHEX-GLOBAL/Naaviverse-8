@@ -103,6 +103,15 @@ class RouteRankingEngine:
             total_lab_hours += lab_hours
             total_prep_hours += prep_study
 
+        # Multidimensional Weekly Study Workload Calculation:
+        # W = (LectureHours + 2.0 * LabHours + PrepStudyHours) / DurationMonths
+        # Variables:
+        #   total_lecture_hours: direct didactic in-class instructional hours
+        #   total_lab_hours: hands-on laboratory / practicum contact hours (weighted 2.0x for lab prep & write-ups)
+        #   total_prep_hours: independent study time scaled by difficulty: credits * (1.5 + (diff - 5.0) / 5.0)
+        # Numerical example:
+        #   A 3-credit course at difficulty 8.0:
+        #     prep_study = 3.0 * (1.5 + (8.0 - 5.0) / 5.0) = 3.0 * (1.5 + 0.6) = 6.3 hours/wk
         weekly_workload = (total_lecture_hours + (2.0 * total_lab_hours) + total_prep_hours) / max(1.0, duration_weeks / 4.0)
 
         return {
@@ -159,28 +168,33 @@ class RouteRankingEngine:
         rejections: Dict[str, str] = {}
 
         for r_key, r_data in route_candidates.items():
-            # Check DAG acyclicity
+            # Gate 1: DAG Acyclicity & Prerequisite Validity
+            # If the candidate route contains a directed cycle or missing prerequisite, it cannot be traversed.
             graph_val = r_data.get("graph_validation") or {}
             if not graph_val.get("is_valid_dag", True) or graph_val.get("has_cycles", False):
                 rejections[r_key] = "Hard Feasibility Reject: Topological prerequisite cycle detected."
                 continue
 
-            # Check mandatory core course preservation
+            # Gate 2: Mandatory Core Accreditation Preservation
+            # Fundamental required courses (e.g., Senior Capstone, Core Calculus) cannot be substituted away.
             if r_data.get("missing_mandatory_core_count", 0) > 0:
                 rejections[r_key] = "Hard Feasibility Reject: Mandatory degree accreditation anchor course omitted."
                 continue
 
-            # Check peak workload ceiling
+            # Gate 3: Peak Weekly Workload Ceiling
+            # Peak weekly hours must not exceed student availability by more than 25% (sprint tolerance).
+            # E.g., if student has 20 hrs/wk, peak workload cannot exceed 20 * 1.25 = 25.0 hrs/wk.
             sched = r_data.get("workload_schedule") or {}
             cohorts = sched.get("cohorts") or []
             peak_weekly = max([c.get("total_weekly_hours", 0.0) for c in cohorts], default=0.0)
 
-            # Allow 15% crunch ceiling above student normal availability
+            # Allow 25% crunch ceiling above student normal availability
             if peak_weekly > (max_student_weekly_hours * 1.25):
                 rejections[r_key] = f"Hard Feasibility Reject: Peak weekly workload ({peak_weekly:.1f} hrs/wk) exceeds student availability limit ({max_student_weekly_hours:.1f} hrs/wk) by over 25%."
                 continue
 
-            # Check deadline constraint if explicitly requested
+            # Gate 4: Deadline Constraint Check
+            # Route duration must complete within 110% of requested target deadline (10% grace window).
             duration_m = float(r_data.get("duration_months", 0.0))
             if deadline_months and duration_m > (deadline_months * 1.1):
                 rejections[r_key] = f"Hard Feasibility Reject: Route completion ({duration_m:.1f} months) exceeds requested deadline ({deadline_months:.1f} months)."

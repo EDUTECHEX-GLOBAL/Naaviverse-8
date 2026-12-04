@@ -5,7 +5,11 @@ const Path = require("../models/PathModel");
 const Step = require("../models/StepsModel");
 const Partner = require("../models/PartnerModel");
 const User = require("../models/UsersModel");
-const { trackMarketplaceEvent } = require("../services/MarketplaceRankingService");
+const {
+  buildFeedbackEventId,
+  enqueueAndMaybeProcess,
+} = require("../services/MarketplaceEventBufferService");
+const { marketplaceIntelligenceService } = require("../services/MarketplaceIntelligenceService");
 
 const AGENT_API_URL = process.env.AGENT_API_URL || "http://localhost:8001";
 
@@ -14,13 +18,28 @@ const AGENT_API_URL = process.env.AGENT_API_URL || "http://localhost:8001";
  */
 const mapActionLabel = (action, comment) => {
   if (comment) return `comment: ${comment}`;
+  const key = String(action || "").trim().toLowerCase();
   const labels = {
-    helpful:     "Helpful",
-    notRelevant: "Not relevant",
-    comment:     "Comment",
-    skip:        "Skip",
+    helpful: "Helpful",
+    notrelevant: "Not relevant",
+    not_relevant: "Not relevant",
+    save: "Save",
+    saved: "Save",
+    enroll: "Enroll",
+    enrolled: "Enroll",
+    comment: "Comment",
+    skip: "Skip",
   };
-  return labels[action] || action;
+  return labels[key] || action;
+};
+
+const normalizeAnalyticsAction = (action, comment) => {
+  if (comment) return "comment";
+  const key = String(action || "").trim().toLowerCase();
+  if (key === "save" || key === "saved") return "wishlist";
+  if (key === "enroll" || key === "enrolled") return "purchase";
+  if (key === "notrelevant" || key === "not_relevant") return "not_relevant";
+  return action;
 };
 
 /**
@@ -79,44 +98,105 @@ const createFeedback = async (req, res) => {
     if (type === "marketplace") {
       const payload = {
         student_email: studentEmail,
-        path_id:       pathId   || "direct",
-        path_name:     req.body.pathName || "Marketplace",
-        step_id:       0,
-        step_title:    req.body.stepName || "Marketplace",
+        path_id: pathId || "direct",
+        path_name: req.body.pathName || "Marketplace",
+        step_id: 0,
+        step_title: req.body.stepName || "Marketplace",
         provider_name: providerName || "Resource",
         provider_type: providerType || "vendor",
-        action:        mapActionLabel(action, comment),
+        action: mapActionLabel(action, comment),
       };
 
       console.log(`[FeedbackSync] Marketplace feedback [source=${pathSource}] → agent:`, payload);
 
-      // Save locally if we have valid path and step IDs
+      // Save locally to obtain a stable Feedback._id before enqueueing analytics
       let localFeedback = null;
-      if (isValidPathId && isValidStepId) {
-        localFeedback = new Feedback({
-          studentEmail,
+      let isDuplicate = false;
+      const analyticsServiceId = marketplaceItemId || service_id || "";
+      const cleanEmail = String(studentEmail).trim().toLowerCase();
+
+      if (!comment && String(action).toLowerCase() !== "comment") {
+        const dupQuery = {
+          studentEmail: cleanEmail,
           type,
-          pathId: new mongoose.Types.ObjectId(pathId),
-          stepId: new mongoose.Types.ObjectId(stepId),
-          viewType: viewType || null,
           providerName: providerName || "",
-          providerType: providerType || "",
           action,
-          comment: comment || "",
-          path_source: pathSource,
-          owner_id: ownerId,
-          status: "pending",
-        });
-        await localFeedback.save();
+        };
+        if (isValidPathId && isValidStepId) {
+          dupQuery.pathId = new mongoose.Types.ObjectId(pathId);
+          dupQuery.stepId = new mongoose.Types.ObjectId(stepId);
+        } else if (analyticsServiceId) {
+          dupQuery.resourceId = String(analyticsServiceId);
+        }
+        const existing = await Feedback.findOne(dupQuery).lean();
+        if (existing) {
+          isDuplicate = true;
+          return res.json({
+            status: true,
+            duplicate: true,
+            message: "Duplicate marketplace feedback ignored",
+            data: existing,
+          });
+        }
       }
 
-      const analyticsServiceId = marketplaceItemId || service_id;
-      if (analyticsServiceId) {
-        const analyticsAction = comment ? "comment" : action;
-        trackMarketplaceEvent({
-          serviceId: analyticsServiceId,
-          action: analyticsAction,
-        }).catch(err => console.error("Marketplace feedback analytics error:", err.message));
+      const analyticsAction = analyticsServiceId ? normalizeAnalyticsAction(action, comment) : null;
+      localFeedback = new Feedback({
+        studentEmail: cleanEmail,
+        type,
+        pathId: isValidPathId ? new mongoose.Types.ObjectId(pathId) : null,
+        stepId: isValidStepId ? new mongoose.Types.ObjectId(stepId) : null,
+        viewType: viewType || undefined,
+        providerName: providerName || "",
+        providerType: providerType || "",
+        resourceId: String(analyticsServiceId),
+        resourceSource: req.body.resourceSource || "",
+        action,
+        comment: comment || "",
+        path_source: pathSource,
+        owner_id: ownerId,
+        status: "pending",
+      });
+      if (analyticsServiceId && analyticsAction) {
+        localFeedback.analyticsEventId = buildFeedbackEventId(localFeedback._id, analyticsAction);
+        localFeedback.analyticsEnqueueStatus = "pending";
+      }
+      await localFeedback.save();
+
+      if (analyticsServiceId && !isDuplicate && localFeedback?._id) {
+        const eventId = localFeedback.analyticsEventId || buildFeedbackEventId(localFeedback._id, analyticsAction);
+        try {
+          await enqueueAndMaybeProcess({
+            idempotencyKey: eventId,
+            serviceId: analyticsServiceId,
+            action: analyticsAction,
+            actorId: cleanEmail,
+            workerId: "feedback_inline_worker",
+          });
+          localFeedback.analyticsEventId = eventId;
+          localFeedback.analyticsEnqueueStatus = "enqueued";
+          localFeedback.analyticsEnqueueError = null;
+          await localFeedback.save();
+        } catch (err) {
+          console.error("Marketplace feedback analytics enqueue error:", err.message);
+          localFeedback.analyticsEventId = eventId;
+          localFeedback.analyticsEnqueueStatus = "enqueue_failed";
+          localFeedback.analyticsEnqueueError = err.message;
+          await localFeedback.save().catch(() => { });
+        }
+      }
+
+      if (!isDuplicate) {
+        marketplaceIntelligenceService.ingestFeedbackEvent({
+          studentEmail,
+          resourceId: marketplaceItemId || service_id || providerName || "",
+          resourceSource: req.body.resourceSource || "",
+          category: providerType || "vendor",
+          domain: req.body.domain || "general",
+          stepId: stepId || "",
+          action,
+          comment: comment || "",
+        });
       }
 
       // Forwarding rule: Only forward to Agent if NOT a partner path
@@ -219,13 +299,13 @@ const createFeedback = async (req, res) => {
 
     const marketplacePayload = {
       student_email: studentEmail,
-      path_id:       pathId.toString(),
-      path_name:     pathDoc.nameOfPath || pathDoc.name || "AI Path",
-      step_id:       typeof stepDoc.step_order === "number" ? stepDoc.step_order : 1,
-      step_title:    stepName,
+      path_id: pathId.toString(),
+      path_name: pathDoc.nameOfPath || pathDoc.name || "AI Path",
+      step_id: typeof stepDoc.step_order === "number" ? stepDoc.step_order : 1,
+      step_title: stepName,
       provider_name: viewLabelReadable,
       provider_type: "step",
-      action:        mapActionLabel(action, comment),
+      action: mapActionLabel(action, comment),
     };
 
     console.log(`[FeedbackSync] Forwarding step feedback to Agent (feedbacks + marketplace-feedback)`);

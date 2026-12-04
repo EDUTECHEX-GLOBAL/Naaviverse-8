@@ -30,6 +30,7 @@ function saveSession(email) {
 }
 function clearSession() {
   try { sessionStorage.removeItem(SESSION_KEY); } catch {}
+  try { sessionStorage.removeItem("nv_auth_token"); } catch {}
   try { localStorage.removeItem(SESSION_KEY); } catch {}
 }
 
@@ -101,6 +102,9 @@ export default function AuthFlow({ onAuthenticated }) {
       if (!res.ok) throw new Error("Server error during login");
       const profileData = await res.json();
       saveSession(e);
+      if (profileData?.access_token) {
+        try { sessionStorage.setItem("nv_auth_token", profileData.access_token); } catch {}
+      }
       saveLocalProfile(e, profileData);
       onAuthenticated(e, profileData);
     } catch (err) {

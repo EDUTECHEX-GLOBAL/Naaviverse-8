@@ -7,6 +7,8 @@ const VaultTransactionSchema = new mongoose.Schema({
   amount: { type: Number, required: true },
   timestamp: { type: Date, default: Date.now },
   expiresAt: { type: Date, default: null },   // ← ADD THIS — null means never expires
+  idempotencyKey: { type: String, index: true, sparse: true },
+  referenceId: { type: String, default: "" },
   metadata: {
     type: { type: String },
     description: { type: String },

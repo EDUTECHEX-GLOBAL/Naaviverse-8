@@ -204,7 +204,9 @@ class AcademicCompletenessAgent:
         recommendations: List[str] = []
         validated_categories: Dict[str, Any] = {}
 
-        # 1. Identify which milestones are covered by the steps
+        # 1. Text Corpus Extraction per Step:
+        # Concatenate title, description, category, and parent milestone into a lowercased searchable string.
+        # This allows fuzzy keyword matching across all textual fields of each academic step.
         text_corpus_by_step: Dict[int, str] = {}
         for s in steps:
             s_id = s.get("id") or 0
@@ -222,13 +224,19 @@ class AcademicCompletenessAgent:
         covered_milestones: Set[str] = set()
         milestone_step_mapping: Dict[str, List[int]] = {m.category_id: [] for m in self._milestone_definitions}
 
+        # Step 2: Milestone Keyword Scanning:
+        # Scan each defined canonical milestone against all steps. If any keyword matches a step's corpus,
+        # that milestone is recorded as covered and associated with that step ID.
         for m in self._milestone_definitions:
             for sid, text in text_corpus_by_step.items():
                 if any(kw in text for kw in m.keywords):
                     covered_milestones.add(m.category_id)
                     milestone_step_mapping[m.category_id].append(sid)
 
-        # 2. Check each milestone requirement
+        # 2. Institutional Policy Validation:
+        # Cross-reference target institutions with policy evidence registry rules:
+        # - Purdue requires SAT/ACT: missing SAT/ACT triggers IssueSeverity.HIGH.
+        # - UC Irvine / Berkeley is Test-Free: SAT/ACT presence generates an informational warning.
         target_insts = " ".join(context.target_institutions).lower()
         is_uc_target = "california" in target_insts or "uci" in target_insts or "berkeley" in target_insts or "irvine" in target_insts
         is_purdue_target = "purdue" in target_insts
@@ -297,11 +305,21 @@ class AcademicCompletenessAgent:
                         suggested_action="Prune post-admission coursework from pre-admission high school roadmap."
                     ))
 
-        # 4. Synthesize Recommendations & Status
+        # 4. Milestone Completeness Ratio Calculation:
+        # Completeness_Ratio = |Covered_Milestones| / |Total_Defined_Milestones|
+        # Variables:
+        #   total_milestones = 13 canonical pre-admission stages.
+        #   covered_count    = count of stages with at least 1 verified activity in the pathway.
+        # Numerical example:
+        #   If 12 out of 13 stages are present, ratio = 12 / 13 = 0.9231 (92.31% complete).
         total_milestones = len(self._milestone_definitions)
         covered_count = len(covered_milestones)
         completeness_ratio = round(covered_count / total_milestones, 4)
 
+        # Status Determination Gate:
+        # CRITICAL issue present -> AgentStatus.FAILED (pipeline halts or triggers automatic healing)
+        # HIGH issue present     -> AgentStatus.WARNING (pathway viable but requires user/mentor attention)
+        # Otherwise              -> AgentStatus.PASSED (100% compliant pathway)
         if any(iss.severity == IssueSeverity.CRITICAL for iss in issues):
             status = AgentStatus.FAILED
         elif any(iss.severity == IssueSeverity.HIGH for iss in issues):

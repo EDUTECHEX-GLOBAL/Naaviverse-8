@@ -178,7 +178,12 @@ class AcademicNavigationService:
                     children_map[pid].append(sid)
                     parents_map[sid].append(pid)
 
-        # Transitive closure of successors Succ*(changed_activity_id) using BFS
+        # Transitive Closure Reachability Calculation: Succ*(v)
+        # Using Breadth-First Search (BFS), find all downstream activities that depend directly
+        # or indirectly on the delayed activity.
+        # Formula: Succ*(v) = { w in V | exists directed prerequisite path v -> ... -> w }
+        # Only nodes in Succ*(v) receive the delay shift. All independent parallel branches
+        # have shift = 0.0 (Preserving Graph Locality).
         affected_ids: Set[str] = {norm_changed_id}
         queue = [norm_changed_id]
         while queue:
@@ -188,7 +193,7 @@ class AcademicNavigationService:
                     affected_ids.add(ch)
                     queue.append(ch)
 
-        # Unaffected IDs
+        # Unaffected Activities: Independent tasks whose timing is preserved strictly untouched
         all_ids = set(step_map.keys())
         unaffected_ids = all_ids - affected_ids
 

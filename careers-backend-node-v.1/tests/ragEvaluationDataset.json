@@ -1,0 +1,2567 @@
+[
+  {
+    "id": "eval_sat_dev_1",
+    "split": "dev",
+    "queryType": "exact",
+    "step": {
+      "title": "Digital SAT Preparation & Adaptive Practice",
+      "description": "Timed Digital SAT Math and Reading/Writing drills with mock exams",
+      "subject": "SAT",
+      "grade": "11",
+      "goal": "Achieve 1500+ on SAT"
+    },
+    "expectedDomain": "sat",
+    "expectedCategories": [
+      "vendor",
+      "mentor"
+    ],
+    "expectInternalMatches": true,
+    "relevantKeywords": [
+      "sat",
+      "standardized test",
+      "test prep",
+      "exam"
+    ]
+  },
+  {
+    "id": "eval_sat_dev_2",
+    "split": "dev",
+    "queryType": "paraphrased",
+    "step": {
+      "title": "College Board Standardized Testing Readiness",
+      "description": "Full-length Bluebook mock tests and quantitative reasoning drills",
+      "subject": "",
+      "grade": "11",
+      "goal": "Improve standardized test score"
+    },
+    "expectedDomain": "sat",
+    "expectedCategories": [
+      "vendor",
+      "mentor"
+    ],
+    "expectInternalMatches": true,
+    "relevantKeywords": [
+      "sat",
+      "standardized test",
+      "test prep",
+      "exam"
+    ]
+  },
+  {
+    "id": "eval_sat_dev_3",
+    "split": "dev",
+    "queryType": "misspelling",
+    "step": {
+      "title": "Digitel SAT Preperation & Mock Tests",
+      "description": "Standardized test prep for high school",
+      "subject": "SAT"
+    },
+    "expectedDomain": "sat",
+    "expectedCategories": [
+      "vendor",
+      "mentor"
+    ],
+    "expectInternalMatches": true,
+    "relevantKeywords": [
+      "sat",
+      "standardized test",
+      "test prep",
+      "exam"
+    ]
+  },
+  {
+    "id": "eval_sat_dev_4",
+    "split": "dev",
+    "queryType": "incomplete",
+    "step": {
+      "title": "SAT Math",
+      "description": "",
+      "subject": "SAT"
+    },
+    "expectedDomain": "sat",
+    "expectedCategories": [
+      "vendor",
+      "mentor"
+    ],
+    "expectInternalMatches": true,
+    "relevantKeywords": [
+      "sat",
+      "standardized test",
+      "test prep",
+      "exam"
+    ]
+  },
+  {
+    "id": "eval_sat_dev_5",
+    "split": "dev",
+    "queryType": "ambiguous",
+    "step": {
+      "title": "PSAT and SAT Diagnostic Bootcamp",
+      "description": "Timed practice exam strategy",
+      "subject": "PSAT"
+    },
+    "expectedDomain": "sat",
+    "expectedCategories": [
+      "vendor",
+      "mentor"
+    ],
+    "expectInternalMatches": true,
+    "relevantKeywords": [
+      "sat",
+      "standardized test",
+      "test prep",
+      "exam"
+    ]
+  },
+  {
+    "id": "eval_sat_dev_6",
+    "split": "dev",
+    "queryType": "mixed_subject",
+    "step": {
+      "title": "Digital SAT Quant & Essay Strategy",
+      "description": "SAT preparation with college application timeline",
+      "subject": "SAT"
+    },
+    "expectedDomain": "sat",
+    "expectedCategories": [
+      "vendor",
+      "mentor"
+    ],
+    "expectInternalMatches": true,
+    "relevantKeywords": [
+      "sat",
+      "standardized test",
+      "test prep",
+      "exam"
+    ]
+  },
+  {
+    "id": "eval_sat_dev_7",
+    "split": "dev",
+    "queryType": "exact",
+    "step": {
+      "title": "SAT Reading & Writing Intensive",
+      "description": "Evidence-based reading and grammar drills for Digital SAT",
+      "subject": "SAT",
+      "grade": "12"
+    },
+    "expectedDomain": "sat",
+    "expectedCategories": [
+      "vendor",
+      "mentor"
+    ],
+    "expectInternalMatches": true,
+    "relevantKeywords": [
+      "sat",
+      "standardized test",
+      "test prep",
+      "exam"
+    ]
+  },
+  {
+    "id": "eval_sat_held_1",
+    "split": "held_out",
+    "queryType": "exact",
+    "step": {
+      "title": "SAT 1550+ Score Guarantee Course",
+      "description": "Full-length SAT practice exams and tutoring",
+      "subject": "SAT",
+      "grade": "11"
+    },
+    "expectedDomain": "sat",
+    "expectedCategories": [
+      "vendor",
+      "mentor"
+    ],
+    "expectInternalMatches": true,
+    "relevantKeywords": [
+      "sat",
+      "standardized test",
+      "test prep",
+      "exam"
+    ]
+  },
+  {
+    "id": "eval_sat_held_2",
+    "split": "held_out",
+    "queryType": "paraphrased",
+    "step": {
+      "title": "Bluebook Adaptive Exam Training",
+      "description": "College Board digital exam quantitative and verbal prep",
+      "subject": "Standardized Test"
+    },
+    "expectedDomain": "sat",
+    "expectedCategories": [
+      "vendor",
+      "mentor"
+    ],
+    "expectInternalMatches": true,
+    "relevantKeywords": [
+      "sat",
+      "standardized test",
+      "test prep",
+      "exam"
+    ]
+  },
+  {
+    "id": "eval_sat_held_3",
+    "split": "held_out",
+    "queryType": "misspelling",
+    "step": {
+      "title": "SAT Standerdized Test Coaching",
+      "description": "Practise tests and math drills",
+      "subject": "SAT"
+    },
+    "expectedDomain": "sat",
+    "expectedCategories": [
+      "vendor",
+      "mentor"
+    ],
+    "expectInternalMatches": true,
+    "relevantKeywords": [
+      "sat",
+      "standardized test",
+      "test prep",
+      "exam"
+    ]
+  },
+  {
+    "id": "eval_sat_held_4",
+    "split": "held_out",
+    "queryType": "incomplete",
+    "step": {
+      "title": "SAT",
+      "description": "exam prep"
+    },
+    "expectedDomain": "sat",
+    "expectedCategories": [
+      "vendor",
+      "mentor"
+    ],
+    "expectInternalMatches": true,
+    "relevantKeywords": [
+      "sat",
+      "standardized test",
+      "test prep",
+      "exam"
+    ]
+  },
+  {
+    "id": "eval_sat_held_5",
+    "split": "held_out",
+    "queryType": "ambiguous",
+    "step": {
+      "title": "College Entrance Exam Prep (SAT)",
+      "description": "Quantitative & verbal test mastery",
+      "subject": "SAT"
+    },
+    "expectedDomain": "sat",
+    "expectedCategories": [
+      "vendor",
+      "mentor"
+    ],
+    "expectInternalMatches": true,
+    "relevantKeywords": [
+      "sat",
+      "standardized test",
+      "test prep",
+      "exam"
+    ]
+  },
+  {
+    "id": "eval_sat_held_6",
+    "split": "held_out",
+    "queryType": "mixed_subject",
+    "step": {
+      "title": "SAT Math & AP Calculus Readiness",
+      "description": "Digital SAT quantitative prep",
+      "subject": "SAT"
+    },
+    "expectedDomain": "sat",
+    "expectedCategories": [
+      "vendor",
+      "mentor"
+    ],
+    "expectInternalMatches": true,
+    "relevantKeywords": [
+      "sat",
+      "standardized test",
+      "test prep",
+      "exam"
+    ]
+  },
+  {
+    "id": "eval_sat_held_7",
+    "split": "held_out",
+    "queryType": "exact",
+    "step": {
+      "title": "Weekend SAT Mock Exam Series",
+      "description": "Proctored Digital SAT practice tests",
+      "subject": "SAT",
+      "grade": "11"
+    },
+    "expectedDomain": "sat",
+    "expectedCategories": [
+      "vendor",
+      "mentor"
+    ],
+    "expectInternalMatches": true,
+    "relevantKeywords": [
+      "sat",
+      "standardized test",
+      "test prep",
+      "exam"
+    ]
+  },
+  {
+    "id": "eval_adm_dev_1",
+    "split": "dev",
+    "queryType": "exact",
+    "step": {
+      "title": "US University Application & Common App Strategy",
+      "description": "College shortlist, personal statement essay coaching, and admissions consulting",
+      "subject": "University Application",
+      "grade": "12"
+    },
+    "expectedDomain": "university_application",
+    "expectedCategories": [
+      "mentor",
+      "vendor",
+      "institution",
+      "distributor"
+    ],
+    "expectInternalMatches": true,
+    "relevantKeywords": [
+      "admission",
+      "application",
+      "essay",
+      "counsel",
+      "advisory"
+    ]
+  },
+  {
+    "id": "eval_adm_dev_2",
+    "split": "dev",
+    "queryType": "paraphrased",
+    "step": {
+      "title": "Help choosing US colleges and reviewing personal essays",
+      "description": "Guidance on Ivy League shortlist and Common App",
+      "subject": "",
+      "grade": "12"
+    },
+    "expectedDomain": "university_application",
+    "expectedCategories": [
+      "mentor",
+      "vendor",
+      "institution",
+      "distributor"
+    ],
+    "expectInternalMatches": true,
+    "relevantKeywords": [
+      "admission",
+      "application",
+      "essay",
+      "counsel",
+      "advisory"
+    ]
+  },
+  {
+    "id": "eval_adm_dev_3",
+    "split": "dev",
+    "queryType": "misspelling",
+    "step": {
+      "title": "Univercity Admmissions & Esay Coaching",
+      "description": "Common App counselling",
+      "subject": "Admissions"
+    },
+    "expectedDomain": "university_application",
+    "expectedCategories": [
+      "mentor",
+      "vendor",
+      "institution",
+      "distributor"
+    ],
+    "expectInternalMatches": true,
+    "relevantKeywords": [
+      "admission",
+      "application",
+      "essay",
+      "counsel",
+      "advisory"
+    ]
+  },
+  {
+    "id": "eval_adm_dev_4",
+    "split": "dev",
+    "queryType": "incomplete",
+    "step": {
+      "title": "Common App",
+      "description": ""
+    },
+    "expectedDomain": "university_application",
+    "expectedCategories": [
+      "mentor",
+      "vendor",
+      "institution",
+      "distributor"
+    ],
+    "expectInternalMatches": true,
+    "relevantKeywords": [
+      "admission",
+      "application",
+      "essay",
+      "counsel",
+      "advisory"
+    ]
+  },
+  {
+    "id": "eval_adm_dev_5",
+    "split": "dev",
+    "queryType": "ambiguous",
+    "step": {
+      "title": "College Candidacy Building",
+      "description": "Admissions officer advisory and profile positioning",
+      "subject": "Admissions"
+    },
+    "expectedDomain": "university_application",
+    "expectedCategories": [
+      "mentor",
+      "vendor",
+      "institution",
+      "distributor"
+    ],
+    "expectInternalMatches": true,
+    "relevantKeywords": [
+      "admission",
+      "application",
+      "essay",
+      "counsel",
+      "advisory"
+    ]
+  },
+  {
+    "id": "eval_adm_dev_6",
+    "split": "dev",
+    "queryType": "mixed_subject",
+    "step": {
+      "title": "UC Application & Extracurricular Narrative",
+      "description": "Essay strategy and university admissions consulting",
+      "subject": "University Application"
+    },
+    "expectedDomain": "university_application",
+    "expectedCategories": [
+      "mentor",
+      "vendor",
+      "institution",
+      "distributor"
+    ],
+    "expectInternalMatches": true,
+    "relevantKeywords": [
+      "admission",
+      "application",
+      "essay",
+      "counsel",
+      "advisory"
+    ]
+  },
+  {
+    "id": "eval_adm_dev_7",
+    "split": "dev",
+    "queryType": "exact",
+    "step": {
+      "title": "Ivy League Early Decision Consulting",
+      "description": "Former admissions officers mentorship and application review",
+      "subject": "Admissions",
+      "grade": "12"
+    },
+    "expectedDomain": "university_application",
+    "expectedCategories": [
+      "mentor",
+      "vendor",
+      "institution",
+      "distributor"
+    ],
+    "expectInternalMatches": true,
+    "relevantKeywords": [
+      "admission",
+      "application",
+      "essay",
+      "counsel",
+      "advisory"
+    ]
+  },
+  {
+    "id": "eval_adm_held_1",
+    "split": "held_out",
+    "queryType": "exact",
+    "step": {
+      "title": "Undergraduate Admissions Counseling",
+      "description": "Full-service college application consulting and essay review",
+      "subject": "University Application",
+      "grade": "12"
+    },
+    "expectedDomain": "university_application",
+    "expectedCategories": [
+      "mentor",
+      "vendor",
+      "institution",
+      "distributor"
+    ],
+    "expectInternalMatches": true,
+    "relevantKeywords": [
+      "admission",
+      "application",
+      "essay",
+      "counsel",
+      "advisory"
+    ]
+  },
+  {
+    "id": "eval_adm_held_2",
+    "split": "held_out",
+    "queryType": "paraphrased",
+    "step": {
+      "title": "Shortlisting Top 20 American Colleges",
+      "description": "Advisory on personal statements and recommendation letters",
+      "subject": ""
+    },
+    "expectedDomain": "university_application",
+    "expectedCategories": [
+      "mentor",
+      "vendor",
+      "institution",
+      "distributor"
+    ],
+    "expectInternalMatches": true,
+    "relevantKeywords": [
+      "admission",
+      "application",
+      "essay",
+      "counsel",
+      "advisory"
+    ]
+  },
+  {
+    "id": "eval_adm_held_3",
+    "split": "held_out",
+    "queryType": "misspelling",
+    "step": {
+      "title": "Colege Aplication Advisory",
+      "description": "Personal statment and admissions help",
+      "subject": "Admissions"
+    },
+    "expectedDomain": "university_application",
+    "expectedCategories": [
+      "mentor",
+      "vendor",
+      "institution",
+      "distributor"
+    ],
+    "expectInternalMatches": true,
+    "relevantKeywords": [
+      "admission",
+      "application",
+      "essay",
+      "counsel",
+      "advisory"
+    ]
+  },
+  {
+    "id": "eval_adm_held_4",
+    "split": "held_out",
+    "queryType": "incomplete",
+    "step": {
+      "title": "Admissions Consulting",
+      "description": ""
+    },
+    "expectedDomain": "university_application",
+    "expectedCategories": [
+      "mentor",
+      "vendor",
+      "institution",
+      "distributor"
+    ],
+    "expectInternalMatches": true,
+    "relevantKeywords": [
+      "admission",
+      "application",
+      "essay",
+      "counsel",
+      "advisory"
+    ]
+  },
+  {
+    "id": "eval_adm_held_5",
+    "split": "held_out",
+    "queryType": "ambiguous",
+    "step": {
+      "title": "Top-Choice University Placement Strategy",
+      "description": "College fit guidance and application support",
+      "subject": "Admissions"
+    },
+    "expectedDomain": "university_application",
+    "expectedCategories": [
+      "mentor",
+      "vendor",
+      "institution",
+      "distributor"
+    ],
+    "expectInternalMatches": true,
+    "relevantKeywords": [
+      "admission",
+      "application",
+      "essay",
+      "counsel",
+      "advisory"
+    ]
+  },
+  {
+    "id": "eval_adm_held_6",
+    "split": "held_out",
+    "queryType": "mixed_subject",
+    "step": {
+      "title": "BS/MD & Ivy Admissions Mentorship",
+      "description": "Application strategy and essay coaching",
+      "subject": "Admissions"
+    },
+    "expectedDomain": "university_application",
+    "expectedCategories": [
+      "mentor",
+      "vendor",
+      "institution",
+      "distributor"
+    ],
+    "expectInternalMatches": true,
+    "relevantKeywords": [
+      "admission",
+      "application",
+      "essay",
+      "counsel",
+      "advisory"
+    ]
+  },
+  {
+    "id": "eval_adm_held_7",
+    "split": "held_out",
+    "queryType": "exact",
+    "step": {
+      "title": "Transfer & Freshman College Admissions",
+      "description": "Common App and supplemental essay coaching",
+      "subject": "University Application",
+      "grade": "12"
+    },
+    "expectedDomain": "university_application",
+    "expectedCategories": [
+      "mentor",
+      "vendor",
+      "institution",
+      "distributor"
+    ],
+    "expectInternalMatches": true,
+    "relevantKeywords": [
+      "admission",
+      "application",
+      "essay",
+      "counsel",
+      "advisory"
+    ]
+  },
+  {
+    "id": "eval_physics_dev_1",
+    "split": "dev",
+    "queryType": "exact",
+    "step": {
+      "title": "AP Physics 1 & Classical Mechanics",
+      "description": "Kinematics, Newton laws, electromagnetism, and lab prep",
+      "subject": "Physics",
+      "grade": "11"
+    },
+    "expectedDomain": "physics",
+    "expectedCategories": [
+      "resource",
+      "vendor",
+      "institution"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "physics",
+      "mechanics",
+      "kinematics",
+      "electromagnetism"
+    ]
+  },
+  {
+    "id": "eval_physics_dev_2",
+    "split": "dev",
+    "queryType": "paraphrased",
+    "step": {
+      "title": "High School Mechanics and Electromagnetism Lab",
+      "description": "Wave optics and thermodynamics problem solving",
+      "subject": ""
+    },
+    "expectedDomain": "physics",
+    "expectedCategories": [
+      "resource",
+      "vendor",
+      "institution"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "physics",
+      "mechanics",
+      "kinematics",
+      "electromagnetism"
+    ]
+  },
+  {
+    "id": "eval_physics_dev_3",
+    "split": "dev",
+    "queryType": "misspelling",
+    "step": {
+      "title": "Phisics Kinamatics & Optics",
+      "description": "AP Physics 1 exam prep",
+      "subject": "Physics"
+    },
+    "expectedDomain": "physics",
+    "expectedCategories": [
+      "resource",
+      "vendor",
+      "institution"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "physics",
+      "mechanics",
+      "kinematics",
+      "electromagnetism"
+    ]
+  },
+  {
+    "id": "eval_physics_dev_4",
+    "split": "dev",
+    "queryType": "incomplete",
+    "step": {
+      "title": "AP Physics",
+      "description": ""
+    },
+    "expectedDomain": "physics",
+    "expectedCategories": [
+      "resource",
+      "vendor",
+      "institution"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "physics",
+      "mechanics",
+      "kinematics",
+      "electromagnetism"
+    ]
+  },
+  {
+    "id": "eval_physics_held_1",
+    "split": "held_out",
+    "queryType": "exact",
+    "step": {
+      "title": "IB Physics HL Electromagnetism",
+      "description": "Quantum physics, fields, and mechanics",
+      "subject": "Physics",
+      "grade": "12"
+    },
+    "expectedDomain": "physics",
+    "expectedCategories": [
+      "resource",
+      "vendor",
+      "institution"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "physics",
+      "mechanics",
+      "kinematics",
+      "electromagnetism"
+    ]
+  },
+  {
+    "id": "eval_physics_held_2",
+    "split": "held_out",
+    "queryType": "paraphrased",
+    "step": {
+      "title": "Newtonian Mechanics & Circuits Laboratory",
+      "description": "Thermodynamics and optics tutoring",
+      "subject": ""
+    },
+    "expectedDomain": "physics",
+    "expectedCategories": [
+      "resource",
+      "vendor",
+      "institution"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "physics",
+      "mechanics",
+      "kinematics",
+      "electromagnetism"
+    ]
+  },
+  {
+    "id": "eval_physics_held_3",
+    "split": "held_out",
+    "queryType": "misspelling",
+    "step": {
+      "title": "Clasical Mehanics Physics",
+      "description": "Electromagnetism and lab",
+      "subject": "Physics"
+    },
+    "expectedDomain": "physics",
+    "expectedCategories": [
+      "resource",
+      "vendor",
+      "institution"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "physics",
+      "mechanics",
+      "kinematics",
+      "electromagnetism"
+    ]
+  },
+  {
+    "id": "eval_physics_held_4",
+    "split": "held_out",
+    "queryType": "mixed_subject",
+    "step": {
+      "title": "AP Physics C: Mechanics & Calculus",
+      "description": "Physics problem sets",
+      "subject": "Physics"
+    },
+    "expectedDomain": "physics",
+    "expectedCategories": [
+      "resource",
+      "vendor",
+      "institution"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "physics",
+      "mechanics",
+      "kinematics",
+      "electromagnetism"
+    ]
+  },
+  {
+    "id": "eval_ielts_dev_1",
+    "split": "dev",
+    "queryType": "exact",
+    "step": {
+      "title": "IELTS Academic English Proficiency",
+      "description": "Speaking, listening, reading, and academic writing for Band 7.5+",
+      "subject": "IELTS",
+      "grade": "12"
+    },
+    "expectedDomain": "ielts",
+    "expectedCategories": [
+      "resource",
+      "vendor",
+      "institution"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "ielts",
+      "english",
+      "british council",
+      "toefl"
+    ]
+  },
+  {
+    "id": "eval_ielts_dev_2",
+    "split": "dev",
+    "queryType": "paraphrased",
+    "step": {
+      "title": "International English Speaking & Band Score Prep",
+      "description": "British Council style listening and speaking practice",
+      "subject": ""
+    },
+    "expectedDomain": "ielts",
+    "expectedCategories": [
+      "resource",
+      "vendor",
+      "institution"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "ielts",
+      "english",
+      "british council",
+      "toefl"
+    ]
+  },
+  {
+    "id": "eval_ielts_dev_3",
+    "split": "dev",
+    "queryType": "misspelling",
+    "step": {
+      "title": "ILETS Acadmic English Prep",
+      "description": "Band 8 speaking practice",
+      "subject": "IELTS"
+    },
+    "expectedDomain": "ielts",
+    "expectedCategories": [
+      "resource",
+      "vendor",
+      "institution"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "ielts",
+      "english",
+      "british council",
+      "toefl"
+    ]
+  },
+  {
+    "id": "eval_ielts_dev_4",
+    "split": "dev",
+    "queryType": "incomplete",
+    "step": {
+      "title": "IELTS Speaking",
+      "description": ""
+    },
+    "expectedDomain": "ielts",
+    "expectedCategories": [
+      "resource",
+      "vendor",
+      "institution"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "ielts",
+      "english",
+      "british council",
+      "toefl"
+    ]
+  },
+  {
+    "id": "eval_ielts_held_1",
+    "split": "held_out",
+    "queryType": "exact",
+    "step": {
+      "title": "TOEFL & IELTS Academic Writing",
+      "description": "English proficiency test preparation",
+      "subject": "IELTS",
+      "grade": "11"
+    },
+    "expectedDomain": "ielts",
+    "expectedCategories": [
+      "resource",
+      "vendor",
+      "institution"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "ielts",
+      "english",
+      "british council",
+      "toefl"
+    ]
+  },
+  {
+    "id": "eval_ielts_held_2",
+    "split": "held_out",
+    "queryType": "paraphrased",
+    "step": {
+      "title": "Academic English Listening & Band 8 Training",
+      "description": "English proficiency certification",
+      "subject": ""
+    },
+    "expectedDomain": "ielts",
+    "expectedCategories": [
+      "resource",
+      "vendor",
+      "institution"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "ielts",
+      "english",
+      "british council",
+      "toefl"
+    ]
+  },
+  {
+    "id": "eval_ielts_held_3",
+    "split": "held_out",
+    "queryType": "misspelling",
+    "step": {
+      "title": "IELTS Speking & Listning",
+      "description": "English proficiency prep",
+      "subject": "IELTS"
+    },
+    "expectedDomain": "ielts",
+    "expectedCategories": [
+      "resource",
+      "vendor",
+      "institution"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "ielts",
+      "english",
+      "british council",
+      "toefl"
+    ]
+  },
+  {
+    "id": "eval_ielts_held_4",
+    "split": "held_out",
+    "queryType": "mixed_subject",
+    "step": {
+      "title": "IELTS Prep for US Admissions",
+      "description": "English proficiency Band 7.5",
+      "subject": "IELTS"
+    },
+    "expectedDomain": "ielts",
+    "expectedCategories": [
+      "resource",
+      "vendor",
+      "institution"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "ielts",
+      "english",
+      "british council",
+      "toefl"
+    ]
+  },
+  {
+    "id": "eval_biology_dev_1",
+    "split": "dev",
+    "queryType": "exact",
+    "step": {
+      "title": "AP Biology & Genetics Lab Preparation",
+      "description": "Cellular respiration, molecular genetics, and ecology",
+      "subject": "Biology",
+      "grade": "11"
+    },
+    "expectedDomain": "biology",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "biology",
+      "genetics",
+      "ecology",
+      "anatomy"
+    ]
+  },
+  {
+    "id": "eval_biology_dev_2",
+    "split": "dev",
+    "queryType": "paraphrased",
+    "step": {
+      "title": "Molecular Genetics and Cellular Anatomy",
+      "description": "Life sciences lab curriculum",
+      "subject": ""
+    },
+    "expectedDomain": "biology",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "biology",
+      "genetics",
+      "ecology",
+      "anatomy"
+    ]
+  },
+  {
+    "id": "eval_biology_dev_3",
+    "split": "dev",
+    "queryType": "misspelling",
+    "step": {
+      "title": "Biolgy & Genetcs",
+      "description": "AP Biology prep",
+      "subject": "Biology"
+    },
+    "expectedDomain": "biology",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "biology",
+      "genetics",
+      "ecology",
+      "anatomy"
+    ]
+  },
+  {
+    "id": "eval_biology_dev_4",
+    "split": "dev",
+    "queryType": "incomplete",
+    "step": {
+      "title": "AP Biology",
+      "description": ""
+    },
+    "expectedDomain": "biology",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "biology",
+      "genetics",
+      "ecology",
+      "anatomy"
+    ]
+  },
+  {
+    "id": "eval_biology_held_1",
+    "split": "held_out",
+    "queryType": "exact",
+    "step": {
+      "title": "IB Biology HL & Microbiology",
+      "description": "Physiology, genetics, and ecology",
+      "subject": "Biology",
+      "grade": "12"
+    },
+    "expectedDomain": "biology",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "biology",
+      "genetics",
+      "ecology",
+      "anatomy"
+    ]
+  },
+  {
+    "id": "eval_biology_held_2",
+    "split": "held_out",
+    "queryType": "paraphrased",
+    "step": {
+      "title": "Human Anatomy & Life Sciences Tutoring",
+      "description": "Premed biology foundation",
+      "subject": ""
+    },
+    "expectedDomain": "biology",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "biology",
+      "genetics",
+      "ecology",
+      "anatomy"
+    ]
+  },
+  {
+    "id": "eval_biology_held_3",
+    "split": "held_out",
+    "queryType": "misspelling",
+    "step": {
+      "title": "Microbiolgy & Anatmy",
+      "description": "Biology exam prep",
+      "subject": "Biology"
+    },
+    "expectedDomain": "biology",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "biology",
+      "genetics",
+      "ecology",
+      "anatomy"
+    ]
+  },
+  {
+    "id": "eval_biology_held_4",
+    "split": "held_out",
+    "queryType": "mixed_subject",
+    "step": {
+      "title": "AP Biology & Premed Lab",
+      "description": "Genetics and physiology",
+      "subject": "Biology"
+    },
+    "expectedDomain": "biology",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "biology",
+      "genetics",
+      "ecology",
+      "anatomy"
+    ]
+  },
+  {
+    "id": "eval_chemistry_dev_1",
+    "split": "dev",
+    "queryType": "exact",
+    "step": {
+      "title": "Organic Chemistry & Stoichiometry Foundations",
+      "description": "Reaction mechanisms and thermochemistry",
+      "subject": "Chemistry",
+      "grade": "11"
+    },
+    "expectedDomain": "chemistry",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "chemistry",
+      "organic",
+      "stoichiometry",
+      "chemical"
+    ]
+  },
+  {
+    "id": "eval_chemistry_dev_2",
+    "split": "dev",
+    "queryType": "paraphrased",
+    "step": {
+      "title": "Molecular Stoichiometry and Thermochemistry",
+      "description": "Chemical reactions and lab",
+      "subject": ""
+    },
+    "expectedDomain": "chemistry",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "chemistry",
+      "organic",
+      "stoichiometry",
+      "chemical"
+    ]
+  },
+  {
+    "id": "eval_chemistry_dev_3",
+    "split": "dev",
+    "queryType": "misspelling",
+    "step": {
+      "title": "Chemstry & Stoichometry",
+      "description": "AP Chemistry prep",
+      "subject": "Chemistry"
+    },
+    "expectedDomain": "chemistry",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "chemistry",
+      "organic",
+      "stoichiometry",
+      "chemical"
+    ]
+  },
+  {
+    "id": "eval_chemistry_dev_4",
+    "split": "dev",
+    "queryType": "incomplete",
+    "step": {
+      "title": "AP Chemistry",
+      "description": ""
+    },
+    "expectedDomain": "chemistry",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "chemistry",
+      "organic",
+      "stoichiometry",
+      "chemical"
+    ]
+  },
+  {
+    "id": "eval_chemistry_held_1",
+    "split": "held_out",
+    "queryType": "exact",
+    "step": {
+      "title": "AP Chemistry & Inorganic Reactions",
+      "description": "Chemical equilibrium and lab",
+      "subject": "Chemistry",
+      "grade": "12"
+    },
+    "expectedDomain": "chemistry",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "chemistry",
+      "organic",
+      "stoichiometry",
+      "chemical"
+    ]
+  },
+  {
+    "id": "eval_chemistry_held_2",
+    "split": "held_out",
+    "queryType": "paraphrased",
+    "step": {
+      "title": "Biochemistry & Chemical Kinetics",
+      "description": "Reaction mechanisms",
+      "subject": ""
+    },
+    "expectedDomain": "chemistry",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "chemistry",
+      "organic",
+      "stoichiometry",
+      "chemical"
+    ]
+  },
+  {
+    "id": "eval_chemistry_held_3",
+    "split": "held_out",
+    "queryType": "misspelling",
+    "step": {
+      "title": "Orgnic Chemstry",
+      "description": "Thermochemistry drills",
+      "subject": "Chemistry"
+    },
+    "expectedDomain": "chemistry",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "chemistry",
+      "organic",
+      "stoichiometry",
+      "chemical"
+    ]
+  },
+  {
+    "id": "eval_chemistry_held_4",
+    "split": "held_out",
+    "queryType": "mixed_subject",
+    "step": {
+      "title": "AP Chemistry & Biochemistry",
+      "description": "Lab stoichiometry",
+      "subject": "Chemistry"
+    },
+    "expectedDomain": "chemistry",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "chemistry",
+      "organic",
+      "stoichiometry",
+      "chemical"
+    ]
+  },
+  {
+    "id": "eval_economics_dev_1",
+    "split": "dev",
+    "queryType": "exact",
+    "step": {
+      "title": "AP Microeconomics & Macroeconomics",
+      "description": "Supply and demand, fiscal policy, and monetary policy",
+      "subject": "Economics",
+      "grade": "12"
+    },
+    "expectedDomain": "economics",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "economics",
+      "microeconomics",
+      "macroeconomics",
+      "finance"
+    ]
+  },
+  {
+    "id": "eval_economics_dev_2",
+    "split": "dev",
+    "queryType": "paraphrased",
+    "step": {
+      "title": "Monetary Policy and Econometrics Modeling",
+      "description": "Market equilibrium and finance",
+      "subject": ""
+    },
+    "expectedDomain": "economics",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "economics",
+      "microeconomics",
+      "macroeconomics",
+      "finance"
+    ]
+  },
+  {
+    "id": "eval_economics_dev_3",
+    "split": "dev",
+    "queryType": "misspelling",
+    "step": {
+      "title": "Econmics & Macroeconmics",
+      "description": "AP Economics prep",
+      "subject": "Economics"
+    },
+    "expectedDomain": "economics",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "economics",
+      "microeconomics",
+      "macroeconomics",
+      "finance"
+    ]
+  },
+  {
+    "id": "eval_economics_dev_4",
+    "split": "dev",
+    "queryType": "incomplete",
+    "step": {
+      "title": "AP Economics",
+      "description": ""
+    },
+    "expectedDomain": "economics",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "economics",
+      "microeconomics",
+      "macroeconomics",
+      "finance"
+    ]
+  },
+  {
+    "id": "eval_economics_held_1",
+    "split": "held_out",
+    "queryType": "exact",
+    "step": {
+      "title": "IB Economics HL & Econometrics",
+      "description": "Microeconomics and international trade",
+      "subject": "Economics",
+      "grade": "12"
+    },
+    "expectedDomain": "economics",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "economics",
+      "microeconomics",
+      "macroeconomics",
+      "finance"
+    ]
+  },
+  {
+    "id": "eval_economics_held_2",
+    "split": "held_out",
+    "queryType": "paraphrased",
+    "step": {
+      "title": "Fiscal Policy & Market Structure",
+      "description": "Macroeconomics foundations",
+      "subject": ""
+    },
+    "expectedDomain": "economics",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "economics",
+      "microeconomics",
+      "macroeconomics",
+      "finance"
+    ]
+  },
+  {
+    "id": "eval_economics_held_3",
+    "split": "held_out",
+    "queryType": "misspelling",
+    "step": {
+      "title": "Microeconmics & Finnce",
+      "description": "Economics exam prep",
+      "subject": "Economics"
+    },
+    "expectedDomain": "economics",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "economics",
+      "microeconomics",
+      "macroeconomics",
+      "finance"
+    ]
+  },
+  {
+    "id": "eval_economics_held_4",
+    "split": "held_out",
+    "queryType": "mixed_subject",
+    "step": {
+      "title": "Economics & Quantitative Finance",
+      "description": "Econometrics and policy",
+      "subject": "Economics"
+    },
+    "expectedDomain": "economics",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "economics",
+      "microeconomics",
+      "macroeconomics",
+      "finance"
+    ]
+  },
+  {
+    "id": "eval_robotics_dev_1",
+    "split": "dev",
+    "queryType": "exact",
+    "step": {
+      "title": "Autonomous Robotics & Arduino Mechatronics",
+      "description": "Embedded systems, CAD, and FIRST Robotics",
+      "subject": "Robotics",
+      "grade": "10"
+    },
+    "expectedDomain": "robotics",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "robotics",
+      "mechatronics",
+      "arduino",
+      "embedded"
+    ]
+  },
+  {
+    "id": "eval_robotics_dev_2",
+    "split": "dev",
+    "queryType": "paraphrased",
+    "step": {
+      "title": "Embedded Mechatronics & VEX Competition",
+      "description": "Autonomous robot control systems",
+      "subject": ""
+    },
+    "expectedDomain": "robotics",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "robotics",
+      "mechatronics",
+      "arduino",
+      "embedded"
+    ]
+  },
+  {
+    "id": "eval_robotics_dev_3",
+    "split": "dev",
+    "queryType": "misspelling",
+    "step": {
+      "title": "Robotcs & Arduno",
+      "description": "Mechatronics lab",
+      "subject": "Robotics"
+    },
+    "expectedDomain": "robotics",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "robotics",
+      "mechatronics",
+      "arduino",
+      "embedded"
+    ]
+  },
+  {
+    "id": "eval_robotics_dev_4",
+    "split": "dev",
+    "queryType": "incomplete",
+    "step": {
+      "title": "FIRST Robotics",
+      "description": ""
+    },
+    "expectedDomain": "robotics",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "robotics",
+      "mechatronics",
+      "arduino",
+      "embedded"
+    ]
+  },
+  {
+    "id": "eval_robotics_held_1",
+    "split": "held_out",
+    "queryType": "exact",
+    "step": {
+      "title": "VEX Robotics & Embedded Systems",
+      "description": "Arduino sensors and mechatronics",
+      "subject": "Robotics",
+      "grade": "11"
+    },
+    "expectedDomain": "robotics",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "robotics",
+      "mechatronics",
+      "arduino",
+      "embedded"
+    ]
+  },
+  {
+    "id": "eval_robotics_held_2",
+    "split": "held_out",
+    "queryType": "paraphrased",
+    "step": {
+      "title": "Mechatronics Engineering & Raspberry Pi",
+      "description": "Autonomous robotics build",
+      "subject": ""
+    },
+    "expectedDomain": "robotics",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "robotics",
+      "mechatronics",
+      "arduino",
+      "embedded"
+    ]
+  },
+  {
+    "id": "eval_robotics_held_3",
+    "split": "held_out",
+    "queryType": "misspelling",
+    "step": {
+      "title": "Mechatroncs & VEX Robotcs",
+      "description": "Embedded control",
+      "subject": "Robotics"
+    },
+    "expectedDomain": "robotics",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "robotics",
+      "mechatronics",
+      "arduino",
+      "embedded"
+    ]
+  },
+  {
+    "id": "eval_robotics_held_4",
+    "split": "held_out",
+    "queryType": "mixed_subject",
+    "step": {
+      "title": "Robotics CAD & Mechatronics",
+      "description": "FIRST Robotics engineering",
+      "subject": "Robotics"
+    },
+    "expectedDomain": "robotics",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "robotics",
+      "mechatronics",
+      "arduino",
+      "embedded"
+    ]
+  },
+  {
+    "id": "eval_arts_dev_1",
+    "split": "dev",
+    "queryType": "exact",
+    "step": {
+      "title": "Fine Arts & Architecture Design Portfolio",
+      "description": "Visual arts portfolio curation and illustration",
+      "subject": "Arts",
+      "grade": "11"
+    },
+    "expectedDomain": "arts",
+    "expectedCategories": [
+      "resource",
+      "mentor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "arts",
+      "design",
+      "portfolio",
+      "architecture"
+    ]
+  },
+  {
+    "id": "eval_arts_dev_2",
+    "split": "dev",
+    "queryType": "paraphrased",
+    "step": {
+      "title": "Visual Arts & Illustration Portfolio Critique",
+      "description": "Graphic design and photography showcase",
+      "subject": ""
+    },
+    "expectedDomain": "arts",
+    "expectedCategories": [
+      "resource",
+      "mentor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "arts",
+      "design",
+      "portfolio",
+      "architecture"
+    ]
+  },
+  {
+    "id": "eval_arts_dev_3",
+    "split": "dev",
+    "queryType": "misspelling",
+    "step": {
+      "title": "Fine Artz & Archtecture Portfolio",
+      "description": "Design portfolio",
+      "subject": "Arts"
+    },
+    "expectedDomain": "arts",
+    "expectedCategories": [
+      "resource",
+      "mentor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "arts",
+      "design",
+      "portfolio",
+      "architecture"
+    ]
+  },
+  {
+    "id": "eval_arts_dev_4",
+    "split": "dev",
+    "queryType": "incomplete",
+    "step": {
+      "title": "Art Portfolio",
+      "description": ""
+    },
+    "expectedDomain": "arts",
+    "expectedCategories": [
+      "resource",
+      "mentor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "arts",
+      "design",
+      "portfolio",
+      "architecture"
+    ]
+  },
+  {
+    "id": "eval_arts_held_1",
+    "split": "held_out",
+    "queryType": "exact",
+    "step": {
+      "title": "Architecture & Graphic Design Portfolio",
+      "description": "Visual arts admissions portfolio",
+      "subject": "Arts",
+      "grade": "12"
+    },
+    "expectedDomain": "arts",
+    "expectedCategories": [
+      "resource",
+      "mentor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "arts",
+      "design",
+      "portfolio",
+      "architecture"
+    ]
+  },
+  {
+    "id": "eval_arts_held_2",
+    "split": "held_out",
+    "queryType": "paraphrased",
+    "step": {
+      "title": "Filmmaking & Photography Creative Portfolio",
+      "description": "Fine arts mentorship",
+      "subject": ""
+    },
+    "expectedDomain": "arts",
+    "expectedCategories": [
+      "resource",
+      "mentor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "arts",
+      "design",
+      "portfolio",
+      "architecture"
+    ]
+  },
+  {
+    "id": "eval_arts_held_3",
+    "split": "held_out",
+    "queryType": "misspelling",
+    "step": {
+      "title": "Visul Arts & Desgn Portfolio",
+      "description": "Illustration critique",
+      "subject": "Arts"
+    },
+    "expectedDomain": "arts",
+    "expectedCategories": [
+      "resource",
+      "mentor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "arts",
+      "design",
+      "portfolio",
+      "architecture"
+    ]
+  },
+  {
+    "id": "eval_arts_held_4",
+    "split": "held_out",
+    "queryType": "mixed_subject",
+    "step": {
+      "title": "Music & Visual Arts Portfolio",
+      "description": "Fine arts conservatory prep",
+      "subject": "Arts"
+    },
+    "expectedDomain": "arts",
+    "expectedCategories": [
+      "resource",
+      "mentor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "arts",
+      "design",
+      "portfolio",
+      "architecture"
+    ]
+  },
+  {
+    "id": "eval_mathematics_dev_1",
+    "split": "dev",
+    "queryType": "exact",
+    "step": {
+      "title": "AP Calculus BC & Linear Algebra",
+      "description": "Differential equations, integrals, and series",
+      "subject": "Mathematics",
+      "grade": "12"
+    },
+    "expectedDomain": "mathematics",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "math",
+      "calculus",
+      "algebra",
+      "statistics"
+    ]
+  },
+  {
+    "id": "eval_mathematics_dev_2",
+    "split": "dev",
+    "queryType": "paraphrased",
+    "step": {
+      "title": "Multivariable Calculus & Statistics Mastery",
+      "description": "Quantitative math Olympiad prep",
+      "subject": ""
+    },
+    "expectedDomain": "mathematics",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "math",
+      "calculus",
+      "algebra",
+      "statistics"
+    ]
+  },
+  {
+    "id": "eval_mathematics_dev_3",
+    "split": "dev",
+    "queryType": "misspelling",
+    "step": {
+      "title": "Calcullus & Algebrea",
+      "description": "AP Mathematics",
+      "subject": "Mathematics"
+    },
+    "expectedDomain": "mathematics",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "math",
+      "calculus",
+      "algebra",
+      "statistics"
+    ]
+  },
+  {
+    "id": "eval_mathematics_dev_4",
+    "split": "dev",
+    "queryType": "incomplete",
+    "step": {
+      "title": "AP Calculus",
+      "description": ""
+    },
+    "expectedDomain": "mathematics",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "math",
+      "calculus",
+      "algebra",
+      "statistics"
+    ]
+  },
+  {
+    "id": "eval_mathematics_held_1",
+    "split": "held_out",
+    "queryType": "exact",
+    "step": {
+      "title": "AP Statistics & Probability",
+      "description": "Inferential statistics and algebra",
+      "subject": "Mathematics",
+      "grade": "11"
+    },
+    "expectedDomain": "mathematics",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "math",
+      "calculus",
+      "algebra",
+      "statistics"
+    ]
+  },
+  {
+    "id": "eval_mathematics_held_2",
+    "split": "held_out",
+    "queryType": "paraphrased",
+    "step": {
+      "title": "Trigonometry & Geometry Foundations",
+      "description": "High school mathematics remediation",
+      "subject": ""
+    },
+    "expectedDomain": "mathematics",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "math",
+      "calculus",
+      "algebra",
+      "statistics"
+    ]
+  },
+  {
+    "id": "eval_mathematics_held_3",
+    "split": "held_out",
+    "queryType": "misspelling",
+    "step": {
+      "title": "Mathematcs & Statstics",
+      "description": "Calculus prep",
+      "subject": "Mathematics"
+    },
+    "expectedDomain": "mathematics",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "math",
+      "calculus",
+      "algebra",
+      "statistics"
+    ]
+  },
+  {
+    "id": "eval_mathematics_held_4",
+    "split": "held_out",
+    "queryType": "mixed_subject",
+    "step": {
+      "title": "Linear Algebra & Discrete Math",
+      "description": "Proof-based mathematics",
+      "subject": "Mathematics"
+    },
+    "expectedDomain": "mathematics",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "math",
+      "calculus",
+      "algebra",
+      "statistics"
+    ]
+  },
+  {
+    "id": "eval_computer_science_dev_1",
+    "split": "dev",
+    "queryType": "exact",
+    "step": {
+      "title": "USACO Competitive Programming & Algorithms",
+      "description": "C++ data structures and dynamic programming",
+      "subject": "Computer Science",
+      "grade": "11"
+    },
+    "expectedDomain": "computer_science",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "computer science",
+      "programming",
+      "algorithms",
+      "usaco"
+    ]
+  },
+  {
+    "id": "eval_computer_science_dev_2",
+    "split": "dev",
+    "queryType": "paraphrased",
+    "step": {
+      "title": "Python Software Engineering & Data Structures",
+      "description": "Algorithmic problem solving",
+      "subject": ""
+    },
+    "expectedDomain": "computer_science",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "computer science",
+      "programming",
+      "algorithms",
+      "usaco"
+    ]
+  },
+  {
+    "id": "eval_computer_science_dev_3",
+    "split": "dev",
+    "queryType": "misspelling",
+    "step": {
+      "title": "Computr Scienc & Algorthms",
+      "description": "Python coding",
+      "subject": "Computer Science"
+    },
+    "expectedDomain": "computer_science",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "computer science",
+      "programming",
+      "algorithms",
+      "usaco"
+    ]
+  },
+  {
+    "id": "eval_computer_science_dev_4",
+    "split": "dev",
+    "queryType": "incomplete",
+    "step": {
+      "title": "AP Computer Science",
+      "description": ""
+    },
+    "expectedDomain": "computer_science",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "computer science",
+      "programming",
+      "algorithms",
+      "usaco"
+    ]
+  },
+  {
+    "id": "eval_computer_science_held_1",
+    "split": "held_out",
+    "queryType": "exact",
+    "step": {
+      "title": "AP Computer Science A (Java)",
+      "description": "Object-oriented programming and algorithms",
+      "subject": "Computer Science",
+      "grade": "11"
+    },
+    "expectedDomain": "computer_science",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "computer science",
+      "programming",
+      "algorithms",
+      "usaco"
+    ]
+  },
+  {
+    "id": "eval_computer_science_held_2",
+    "split": "held_out",
+    "queryType": "paraphrased",
+    "step": {
+      "title": "Competitive Coding & Graph Algorithms",
+      "description": "USACO Silver/Gold prep",
+      "subject": ""
+    },
+    "expectedDomain": "computer_science",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "computer science",
+      "programming",
+      "algorithms",
+      "usaco"
+    ]
+  },
+  {
+    "id": "eval_computer_science_held_3",
+    "split": "held_out",
+    "queryType": "misspelling",
+    "step": {
+      "title": "Progamming & Data Structres",
+      "description": "Computer science",
+      "subject": "Computer Science"
+    },
+    "expectedDomain": "computer_science",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "computer science",
+      "programming",
+      "algorithms",
+      "usaco"
+    ]
+  },
+  {
+    "id": "eval_computer_science_held_4",
+    "split": "held_out",
+    "queryType": "mixed_subject",
+    "step": {
+      "title": "Computer Science & Software Projects",
+      "description": "Python and algorithms",
+      "subject": "Computer Science"
+    },
+    "expectedDomain": "computer_science",
+    "expectedCategories": [
+      "resource",
+      "vendor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "computer science",
+      "programming",
+      "algorithms",
+      "usaco"
+    ]
+  },
+  {
+    "id": "eval_humanities_dev_1",
+    "split": "dev",
+    "queryType": "exact",
+    "step": {
+      "title": "AP US History & Debate Seminar",
+      "description": "Primary source analysis and argumentation",
+      "subject": "Humanities",
+      "grade": "11"
+    },
+    "expectedDomain": "humanities",
+    "expectedCategories": [
+      "resource",
+      "mentor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "history",
+      "literature",
+      "psychology",
+      "debate"
+    ]
+  },
+  {
+    "id": "eval_humanities_dev_2",
+    "split": "dev",
+    "queryType": "paraphrased",
+    "step": {
+      "title": "World History & Psychology Research",
+      "description": "Sociology and philosophy seminar",
+      "subject": ""
+    },
+    "expectedDomain": "humanities",
+    "expectedCategories": [
+      "resource",
+      "mentor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "history",
+      "literature",
+      "psychology",
+      "debate"
+    ]
+  },
+  {
+    "id": "eval_humanities_dev_3",
+    "split": "dev",
+    "queryType": "misspelling",
+    "step": {
+      "title": "Histroy & Psychlogy",
+      "description": "APUSH prep",
+      "subject": "Humanities"
+    },
+    "expectedDomain": "humanities",
+    "expectedCategories": [
+      "resource",
+      "mentor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "history",
+      "literature",
+      "psychology",
+      "debate"
+    ]
+  },
+  {
+    "id": "eval_humanities_dev_4",
+    "split": "dev",
+    "queryType": "incomplete",
+    "step": {
+      "title": "AP Psychology",
+      "description": ""
+    },
+    "expectedDomain": "humanities",
+    "expectedCategories": [
+      "resource",
+      "mentor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "history",
+      "literature",
+      "psychology",
+      "debate"
+    ]
+  },
+  {
+    "id": "eval_humanities_held_1",
+    "split": "held_out",
+    "queryType": "exact",
+    "step": {
+      "title": "AP English Literature & Philosophy",
+      "description": "Literary analysis and political science",
+      "subject": "Humanities",
+      "grade": "12"
+    },
+    "expectedDomain": "humanities",
+    "expectedCategories": [
+      "resource",
+      "mentor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "history",
+      "literature",
+      "psychology",
+      "debate"
+    ]
+  },
+  {
+    "id": "eval_humanities_held_2",
+    "split": "held_out",
+    "queryType": "paraphrased",
+    "step": {
+      "title": "Parliamentary Debate & Political Science",
+      "description": "Humanities writing seminar",
+      "subject": ""
+    },
+    "expectedDomain": "humanities",
+    "expectedCategories": [
+      "resource",
+      "mentor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "history",
+      "literature",
+      "psychology",
+      "debate"
+    ]
+  },
+  {
+    "id": "eval_humanities_held_3",
+    "split": "held_out",
+    "queryType": "misspelling",
+    "step": {
+      "title": "Literture & Sociolgy",
+      "description": "History and debate",
+      "subject": "Humanities"
+    },
+    "expectedDomain": "humanities",
+    "expectedCategories": [
+      "resource",
+      "mentor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "history",
+      "literature",
+      "psychology",
+      "debate"
+    ]
+  },
+  {
+    "id": "eval_humanities_held_4",
+    "split": "held_out",
+    "queryType": "mixed_subject",
+    "step": {
+      "title": "AP World History & Literature",
+      "description": "Essay and primary sources",
+      "subject": "Humanities"
+    },
+    "expectedDomain": "humanities",
+    "expectedCategories": [
+      "resource",
+      "mentor"
+    ],
+    "expectInternalMatches": false,
+    "relevantKeywords": [
+      "history",
+      "literature",
+      "psychology",
+      "debate"
+    ]
+  },
+  {
+    "id": "eval_unmatchable_dev_1",
+    "split": "dev",
+    "queryType": "gibberish_unrelated",
+    "step": {
+      "title": "Zyxelqwkjhgfd Nonexistent Certification 99999",
+      "description": "Fictional impossible topic xqz987654",
+      "subject": "Zyxelqwkjhgfd"
+    },
+    "expectedDomain": null,
+    "expectedCategories": [],
+    "expectInternalMatches": false,
+    "relevantKeywords": []
+  },
+  {
+    "id": "eval_unmatchable_dev_2",
+    "split": "dev",
+    "queryType": "gibberish_unrelated",
+    "step": {
+      "title": "Qwertyuiopasdfghjkl 777",
+      "description": "Blahblahnonsenseword99",
+      "subject": ""
+    },
+    "expectedDomain": null,
+    "expectedCategories": [],
+    "expectInternalMatches": false,
+    "relevantKeywords": []
+  },
+  {
+    "id": "eval_unmatchable_dev_3",
+    "split": "dev",
+    "queryType": "gibberish_unrelated",
+    "step": {
+      "title": "Underground Lava Surfing License",
+      "description": "Volcanic extreme sports certification",
+      "subject": "LavaSurfing"
+    },
+    "expectedDomain": null,
+    "expectedCategories": [],
+    "expectInternalMatches": false,
+    "relevantKeywords": []
+  },
+  {
+    "id": "eval_unmatchable_dev_4",
+    "split": "dev",
+    "queryType": "gibberish_unrelated",
+    "step": {
+      "title": "Plumbing Pipe Wrench Repair 101",
+      "description": "Residential copper soldering",
+      "subject": "Plumbing"
+    },
+    "expectedDomain": null,
+    "expectedCategories": [],
+    "expectInternalMatches": false,
+    "relevantKeywords": []
+  },
+  {
+    "id": "eval_unmatchable_held_out_5",
+    "split": "held_out",
+    "queryType": "gibberish_unrelated",
+    "step": {
+      "title": "Xylophone Quantum Telemetry 88888",
+      "description": "Nonexistent acoustic warp drive",
+      "subject": "XylophoneWarp"
+    },
+    "expectedDomain": null,
+    "expectedCategories": [],
+    "expectInternalMatches": false,
+    "relevantKeywords": []
+  },
+  {
+    "id": "eval_unmatchable_held_out_6",
+    "split": "held_out",
+    "queryType": "gibberish_unrelated",
+    "step": {
+      "title": "Asdfghjklzxcvbnm 12345",
+      "description": "Random keyboard mash zzzqqq",
+      "subject": ""
+    },
+    "expectedDomain": null,
+    "expectedCategories": [],
+    "expectInternalMatches": false,
+    "relevantKeywords": []
+  },
+  {
+    "id": "eval_unmatchable_held_out_7",
+    "split": "held_out",
+    "queryType": "gibberish_unrelated",
+    "step": {
+      "title": "Medieval Blacksmithing Anvil Guild",
+      "description": "Forging horseshoes in 14th century",
+      "subject": "Blacksmithing"
+    },
+    "expectedDomain": null,
+    "expectedCategories": [],
+    "expectInternalMatches": false,
+    "relevantKeywords": []
+  },
+  {
+    "id": "eval_unmatchable_held_out_8",
+    "split": "held_out",
+    "queryType": "gibberish_unrelated",
+    "step": {
+      "title": "Commercial Truck Airbrake Inspection",
+      "description": "CDL heavy vehicle maintenance",
+      "subject": "Trucking"
+    },
+    "expectedDomain": null,
+    "expectedCategories": [],
+    "expectInternalMatches": false,
+    "relevantKeywords": []
+  }
+]

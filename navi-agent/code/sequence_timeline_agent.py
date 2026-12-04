@@ -116,7 +116,11 @@ class SequenceTimelineAgent:
                 )
             )
 
-        # ── 1. TIMELINE DURATION VALIDATION ──
+        # ── 1. AUTHORITATIVE TIMELINE DURATION VALIDATION ──
+        # In Naavi's architecture, duration calculation is centralized in DurationService.
+        # Grade 9 = 48 months, Grade 10 = 36 months, Grade 11 = 24 months, Grade 12 = 12 months.
+        # Any discrepancy between the reported roadmap duration and the authoritative runway
+        # triggers an IssueSeverity.HIGH violation.
         reported_duration = context.current_roadmap.get("duration_months") if context.current_roadmap else None
         if reported_duration is not None and reported_duration != expected_months:
             issues.append(AgentIssue(
@@ -130,6 +134,10 @@ class SequenceTimelineAgent:
             ))
 
         # ── 2. PREREQUISITE & TOPOLOGICAL DEPENDENCY VALIDATION ──
+        # Topological Invariant: for every dependency edge (u -> v), Index(u) < Index(v).
+        # We index all steps by their 1-based order. If step v lists prerequisite u, but u appears
+        # at index p_idx >= idx, the prerequisite occurs LATER than the dependent step.
+        # This is a forward dependency inversion: severity CRITICAL.
         step_index_map: Dict[int, int] = {}
         for idx, s in enumerate(steps, start=1):
             sid = s.get("id") or idx
@@ -159,6 +167,7 @@ class SequenceTimelineAgent:
 
                 if p_num in step_index_map:
                     p_idx = step_index_map[p_num]
+                    # Violation check: prerequisite index must be strictly less than current step index
                     if p_idx >= idx:
                         prereq_violations += 1
                         issues.append(AgentIssue(
@@ -174,8 +183,11 @@ class SequenceTimelineAgent:
                         ))
 
         # ── 3. ACADEMIC & APPLICATION SEQUENCING VALIDATION ──
-        # Check specific order:
-        # 1. Shortlist -> 2. Application submission (Nov) -> 3. Board exams (Feb-Mar) -> 4. Offer Acceptance (May 1) -> 5. I-20 -> 6. SEVIS -> 7. Visa -> 8. Pre-departure
+        # Real-World Admissions Chronology:
+        # Legal consular and university application processes follow strict chronological rules:
+        # 1. Shortlist -> 2. Application Submission (Nov 30) -> 3. CBSE Board Exams (Feb-Mar) ->
+        # 4. Admission Offer / SIR (May 1) -> 5. Form I-20 -> 6. SEVIS I-901 Fee ->
+        # 7. DS-160 Visa Application -> 8. Consular Visa Interview -> 9. Pre-Departure Readiness (Step 206)
         milestone_order_indices: Dict[str, int] = {}
         for idx, s in enumerate(steps, start=1):
             t_low = f"{s.get('title', '')} {s.get('description', '')}".lower()

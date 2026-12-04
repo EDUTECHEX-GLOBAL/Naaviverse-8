@@ -7,7 +7,10 @@ const Payment          = require("../models/PaymentModel");
 const Subscription     = require("../models/SubscriptionModel");
 const VaultTransaction = require("../models/VaultTransactionModel");          // [OK] ADDED
 const { sendInvoiceEmail } = require("../utils/sendInvoiceEmail");
-const { trackMarketplaceEvent } = require("../services/MarketplaceRankingService");
+const {
+  buildPaymentPurchaseEventId,
+  enqueueAndMaybeProcess,
+} = require("../services/MarketplaceEventBufferService");
 
 console.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
 console.log("[KEY] KEY_ID :", process.env.RAZORPAY_KEY_ID);
@@ -569,6 +572,7 @@ router.post("/marketplace-order", async (req, res) => {
 
     // If total is 0 (Free service), skip Razorpay gateway
     if (numTotal <= 0) {
+      const itemIds = items.map((i) => String(i._id || i.service_id || "")).filter(Boolean);
       const payment = await Payment.create({
         userEmail,
         productId:     "naavi-marketplace",
@@ -579,6 +583,8 @@ router.post("/marketplace-order", async (req, res) => {
         tier,
         planTier:      "standard",
         status:        "paid",
+        ...(itemIds.length === 1 ? { resourceId: itemIds[0] } : {}),
+        ...(itemIds.length > 0 ? { resourceIds: itemIds } : {}),
       });
 
       console.log(`[OK] Marketplace Free order created: ${payment._id} | ${userEmail} | ${tier}`);
@@ -592,6 +598,7 @@ router.post("/marketplace-order", async (req, res) => {
     }
 
     // Create a combined payment record
+    const itemIds = items.map((i) => String(i._id || i.service_id || "")).filter(Boolean);
     const payment = await Payment.create({
       userEmail,
       productId:     "naavi-marketplace",
@@ -602,6 +609,8 @@ router.post("/marketplace-order", async (req, res) => {
       tier,
       planTier:      "standard",
       status:        "pending",
+      ...(itemIds.length === 1 ? { resourceId: itemIds[0] } : {}),
+      ...(itemIds.length > 0 ? { resourceIds: itemIds } : {}),
     });
 
     const order = await razorpay.orders.create({
@@ -658,13 +667,26 @@ router.post("/marketplace-verify", async (req, res) => {
       return res.status(400).json({ success: false, message: "Invalid payment signature" });
     }
 
-    // 2. Mark payment as paid
+    // 2. Mark payment as paid (and persist pending analytics state if items present)
+    const firstItemId = items.length === 1 ? (items[0]._id || items[0].service_id || null) : null;
+    const itemIds = items.map((i) => String(i._id || i.service_id || "")).filter(Boolean);
+    const initialEventId = items.length > 0
+      ? buildPaymentPurchaseEventId("razorpay", razorpay_payment_id, items.length > 1 ? (items[0]._id || items[0].service_id) : null)
+      : null;
     const payment = await Payment.findOneAndUpdate(
       { razorpayOrderId: razorpay_order_id },
       {
         status:            "paid",
         razorpayPaymentId: razorpay_payment_id,
         razorpaySignature: razorpay_signature,
+        ...(initialEventId
+          ? {
+              analyticsEventId: initialEventId,
+              analyticsEnqueueStatus: "pending",
+              ...(firstItemId ? { resourceId: String(firstItemId) } : {}),
+              ...(itemIds.length > 0 ? { resourceIds: itemIds } : {}),
+            }
+          : {}),
       },
       { new: true }
     );
@@ -716,11 +738,45 @@ router.post("/marketplace-verify", async (req, res) => {
     }
 
     console.log(`[OK] Marketplace payment verified: ${razorpay_payment_id}`);
-    for (const item of items) {
-      await trackMarketplaceEvent({
-        serviceId: item._id || item.service_id,
-        action: "purchase",
-      });
+    const basePaymentEventId = buildPaymentPurchaseEventId("razorpay", razorpay_payment_id);
+    for (let idx = 0; idx < items.length; idx++) {
+      const item = items[idx];
+      const itemServiceId = item._id || item.service_id;
+      if (!itemServiceId) continue;
+      const itemEventId =
+        items.length === 1 ? basePaymentEventId : `${basePaymentEventId}:${String(itemServiceId)}`;
+      try {
+        await enqueueAndMaybeProcess({
+          idempotencyKey: itemEventId,
+          serviceId: itemServiceId,
+          action: "purchase",
+          partnerEmail: item.partner_email || item.partnerEmail || "",
+          actorId: payment.userEmail || "",
+          workerId: "payment_router_inline_worker",
+        });
+        await Payment.updateOne(
+          { _id: payment._id },
+          {
+            $set: {
+              analyticsEventId: itemEventId,
+              analyticsEnqueueStatus: "enqueued",
+              analyticsEnqueueError: null,
+            },
+          }
+        ).catch(() => {});
+      } catch (err) {
+        console.error("[ERROR] PaymentRouter analytics enqueue failed:", err.message);
+        await Payment.updateOne(
+          { _id: payment._id },
+          {
+            $set: {
+              analyticsEventId: itemEventId,
+              analyticsEnqueueStatus: "enqueue_failed",
+              analyticsEnqueueError: err.message,
+            },
+          }
+        ).catch(() => {});
+      }
     }
 
     return res.json({
@@ -781,10 +837,30 @@ router.post("/mock-purchase", async (req, res) => {
         partnerEmail: (item.partner_email || item.partnerEmail) ? String(item.partner_email || item.partnerEmail).toLowerCase().trim() : null,
       });
       paymentRecords.push(rec);
-      await trackMarketplaceEvent({
-        serviceId: item._id || item.service_id,
-        action: "purchase",
-      });
+      const mockServiceId = item._id || item.service_id;
+      if (mockServiceId) {
+        const mockEventId = buildPaymentPurchaseEventId("mock", rec.razorpayPaymentId);
+        try {
+          await enqueueAndMaybeProcess({
+            idempotencyKey: mockEventId,
+            serviceId: mockServiceId,
+            action: "purchase",
+            partnerEmail: rec.partnerEmail || "",
+            actorId: userEmail,
+            workerId: "mock_purchase_inline_worker",
+          });
+          rec.analyticsEventId = mockEventId;
+          rec.analyticsEnqueueStatus = "enqueued";
+          rec.analyticsEnqueueError = null;
+          await rec.save().catch(() => {});
+        } catch (err) {
+          console.error("[ERROR] Mock purchase analytics enqueue failed:", err.message);
+          rec.analyticsEventId = mockEventId;
+          rec.analyticsEnqueueStatus = "enqueue_failed";
+          rec.analyticsEnqueueError = err.message;
+          await rec.save().catch(() => {});
+        }
+      }
     }
 
     // Activate subscription if micro/nano items were purchased

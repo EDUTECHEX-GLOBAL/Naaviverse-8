@@ -114,6 +114,16 @@ class TaskIdentity(BaseModel):
     normalized_description: str = ""
     fingerprint: str = ""
 
+    # MATHEMATICAL FINGERPRINTING FORMULA:
+    # -------------------------------------------------------------------------
+    # Core_String = action.lower() + "|" + subject.lower() + "|" + topic.lower() + "|" + deliverable.lower()
+    # Fingerprint = SHA256(Core_String)[:16]
+    #
+    # WHY THIS IS USED:
+    # Two tasks with slightly varied phrasing (e.g., 'Master Calculus Integrals' vs
+    # 'Learn Integration Techniques') share identical underlying pedagogical cores
+    # (action='master', subject='mathematics', topic='integrals', deliverable='solved 40 problems').
+    # Deterministic SHA-256 truncation to 16 hex characters provides an O(1) hash collision lookup.
     def generate_fingerprint(self) -> str:
         """Deterministic fingerprint based on normalized action + subject + topic + deliverable."""
         import hashlib
@@ -121,6 +131,13 @@ class TaskIdentity(BaseModel):
         return hashlib.sha256(core.encode("utf-8")).hexdigest()[:16]
 
 
+# 5-STAGE MULTI-TIER DUPLICATE PAIR CLASSIFICATION:
+# Evaluates similarity across 5 complementary detection levels:
+# - Level 1: Exact String / Hash Match (Boolean True/False).
+# - Level 2: Lexical Token Similarity (Jaccard Index & Levenshtein Edit Distance).
+# - Level 3: Semantic Cosine Similarity (SentenceTransformer Embedding vectors).
+# - Level 4: Structured Attribute Overlap (Subject, Topic, Deliverable matching).
+# - Level 5: AI Contextual Confidence (LLM evaluation for borderline cases).
 class CandidateDuplicatePair(BaseModel):
     """Pairwise comparison result across detection levels."""
     task_a_id: str
@@ -170,6 +187,12 @@ class MarketplaceDuplicate(BaseModel):
     is_repaired: bool = False
 
 
+# QUANTITATIVE UNIQUENESS REPORT SCHEMA:
+# Summarizes pathway integrity and uniqueness ratios:
+#   Uniqueness_Ratio = total_unique_activities / max(1, total_original_activities)
+#   Duplicate_Rate   = confirmed_duplicates_detected / max(1, total_original_activities)
+# If Uniqueness_Ratio < 0.95 or confirmed_duplicates > 0, Observer Agent penalizes
+# Dimension 9 (Semantic Uniqueness).
 class UniquenessReport(BaseModel):
     """Comprehensive output of the Path Uniqueness & Consistency Agent."""
     path_id: Optional[str] = None

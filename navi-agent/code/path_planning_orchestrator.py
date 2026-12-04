@@ -229,6 +229,16 @@ class PathPlanningOrchestrator:
          Initializes student navigation state and persists to MongoDB / in-memory store.
     """
 
+    # Injects all specialized domain agents and services required for end-to-end pathway synthesis:
+    # - policy_registry & inst_registry: Primary source verification for official university requirements.
+    # - route_engine & ranking_engine: Multi-route archetype generation, Pareto filtering, and MAUT ranking.
+    # - pre_admission_engine: Core pre-admission synthesis (CBSE PCM -> US Bachelor's in CS).
+    # - uniqueness_agent: 5-stage duplicate detection (Exact, Fingerprint, Jaccard, Levenshtein, LLM).
+    # - completeness_agent: 13-stage canonical milestone validation.
+    # - sequence_agent: Topological DAG acyclicity and prerequisite verification.
+    # - marketplace_agent: Verification of educational resources and provider URLs.
+    # - observer: Independent 12-dimension quality and hallucination auditor.
+    # - progress_service, replanning_engine, navigation_service: Dynamic tracking and student navigation.
     def __init__(self, db=None):
         self.db = db
         self.policy_registry = academic_policy_evidence_registry
@@ -255,6 +265,13 @@ class PathPlanningOrchestrator:
     # ─────────────────────────────────────────────────────────────────────────
     # STEP 1 & 2: GOAL & PROFILE INTAKE, INTERPRETATION AND NORMALIZATION
     # ─────────────────────────────────────────────────────────────────────────
+    # Extracts student signals without hallucinating unknown facts:
+    # 1. Starting Grade Mapping: Grade 9=48m, Grade 10=36m, Grade 11=24m, Grade 12=12m.
+    # 2. Budget Classification:
+    #    - < $30,000 USD/yr -> 'low_cost' (prioritizes scholarships, CLEP/AP credits, self-study).
+    #    - $30,000 - $55,000 USD/yr -> 'moderate' (balanced tuition and living assistance).
+    #    - >= $55,000 USD/yr -> 'standard' (full out-of-state / international tuition coverage).
+    # 3. Weekly Hours Clamping: Clamped between [5.0, 40.0] hrs/week, defaulting to 20.0 hrs/week.
     def interpret_and_normalize_student_goal(
         self,
         request: StudentPlanningRequest
@@ -417,6 +434,20 @@ class PathPlanningOrchestrator:
     # ─────────────────────────────────────────────────────────────────────────
     # STEP 5: VALIDATE PREREQUISITES AND ACADEMIC ELIGIBILITY
     # ─────────────────────────────────────────────────────────────────────────
+    # Evaluates candidate route archetypes against hard academic eligibility rules,
+    # student weekly study capacity limits, and destination university testing mandates.
+    #
+    # Feasibility Decision Logic:
+    # 1. Standard Balanced: Always feasible for CBSE students (maintains standard pacing).
+    # 2. Budget-Optimized: Feasible across all tiers; notes financial aid limitations for test-free UCs.
+    # 3. Speed-Optimized (Accelerated):
+    #    - INFEASIBLE for Grade 12 students: Grade 12 is already a compressed 12-month cycle.
+    #      Further acceleration would jeopardize CBSE Class 12 Board examination marks.
+    #    - INFEASIBLE if student study availability < 18.0 hrs/week: Accelerated milestones
+    #      require concentrated study blocks.
+    # 4. Depth & Honors:
+    #    - INFEASIBLE if student availability < 14.0 hrs/week: Independent research papers,
+    #      advanced algorithmic competitions, and computing Olympiads require dedicated hours.
     def validate_eligibility_and_feasibility(
         self,
         student: InterpretedStudentPosition,
@@ -472,6 +503,14 @@ class PathPlanningOrchestrator:
     # ─────────────────────────────────────────────────────────────────────────
     # STEP 6 & 7: GENERATE CANDIDATE ROUTES, OPTIMIZE AND RANK
     # ─────────────────────────────────────────────────────────────────────────
+    # Synthesizes candidate academic pathways and applies Multi-Attribute Utility Theory (MAUT)
+    # alongside Pareto optimality filtering:
+    # 1. Base Pathway Synthesis: Calls PreAdmissionPathwayEngine with authoritative Grade (9-12).
+    # 2. Multi-Route Generation: Calls MultiRouteAlternativeEngine to generate variant archetypes.
+    # 3. Stage 3 Goal-Dependent MAUT Ranking: Multiplies normalized criteria by student weights:
+    #      Utility = sum(w_j * normalized_score_j)
+    # 4. Stage 2 Pareto Analysis: Identifies non-dominated routes in [Effort vs Cost vs Quality] space.
+    # 5. Recommendation Selection: Selects top-ranked feasible route matching student financial & time constraints.
     def generate_and_rank_routes(
         self,
         student: InterpretedStudentPosition,
@@ -569,6 +608,15 @@ class PathPlanningOrchestrator:
     # ─────────────────────────────────────────────────────────────────────────
     # STEP 8 & 9: UNIQUENESS GATES & INDEPENDENT OBSERVER EVALUATION
     # ─────────────────────────────────────────────────────────────────────────
+    # Runs the multi-gate quality verification pipeline:
+    # 1. Observer Agent Quality Gate: Evaluates candidate routes across all 12 dimensions.
+    #    HARD REJECTION RULE: If observer_score < 75.0 OR len(critical_issues) > 0,
+    #    the route is strictly rejected to safeguard student admissions safety.
+    # 2. Parallel Specialist Execution (ThreadPoolExecutor):
+    #    - Completeness Agent (13 canonical stages)
+    #    - Uniqueness Agent (5-tier duplicate detection)
+    #    - Marketplace Validation Agent (URL and vendor legitimacy)
+    # 3. Sequence Timeline Agent: Sequentially verifies DAG topological precedence (u < v).
     def run_validation_and_observer_gates(
         self,
         available_routes: Dict[str, AcademicRouteOption],

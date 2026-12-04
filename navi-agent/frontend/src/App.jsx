@@ -32,6 +32,15 @@ import "./App.css";
 
 const API = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? "http://127.0.0.1:8001" : "");
 
+const ADMIN_EMAILS = new Set(["pathengine.admin@gmail.com", "admin@gmail.com"]);
+
+function isAdminAccount(profile, email) {
+  const role = String(profile?.role || "").trim().toLowerCase();
+  if (role === "admin" || role === "super_admin" || profile?.is_admin === true) return true;
+  const cleanEmail = String(email || profile?.email || "").trim().toLowerCase();
+  return Boolean(cleanEmail && ADMIN_EMAILS.has(cleanEmail));
+}
+
 function buildPositionLabel(profile) {
   if (!profile) return "Profile unavailable";
   // PART 4: No default data in current position — show only user-provided values
@@ -515,12 +524,14 @@ export default function App() {
     else navigate("/dashboard");
   };
 
+  const isAdmin = isAdminAccount(profile, activeEmail);
+
   const navItems = [
     { key: "dashboard", label: "Dashboard", Icon: IconNavigation, enabled: true },
     { key: "stepdetail", label: "Step Details", Icon: IconMap, enabled: !!currentStep },
     { key: "marketplace", label: "Marketplace", Icon: IconShoppingCart, enabled: !!currentStep },
     { key: "savedmarketplace", label: "Saved", Icon: IconBookmark, enabled: true },
-    { key: "adminreview", label: "Admin Review", Icon: IconCheck, enabled: true },
+    ...(isAdmin ? [{ key: "adminreview", label: "Admin Review", Icon: IconCheck, enabled: true }] : []),
     { key: "feedbacks", label: "Feedbacks", Icon: IconMessageSquare, enabled: true },
     { key: "analytics", label: "Analytics", Icon: Icongraph, enabled: true },
     { key: "profile", label: "Student Signals", Icon: IconUser, enabled: true },
@@ -757,7 +768,7 @@ export default function App() {
                 <Marketplace
                   step={currentStep}
                   view={currentView}
-                  pathId={pathData?._id || pathData?.id || "default"}
+                  pathId={pathData?._id || pathData?.id || pathData?.db_id || "default"}
                   onBack={() => navigate(`/step-detail/${currentStep.id}`)}
                   userInput={userInput}
                   profile={profile}
@@ -773,20 +784,28 @@ export default function App() {
               )
             } />
             <Route path="/admin-review/:pathId" element={
-              <AdminReview
-                pathData={pathData}
-                userInput={userInput}
-                profile={profile}
-                onBack={() => navigate("/admin-review")}
-              />
+              isAdmin ? (
+                <AdminReview
+                  pathData={pathData}
+                  userInput={userInput}
+                  profile={profile}
+                  onBack={() => navigate("/admin-review")}
+                />
+              ) : (
+                <Navigate to="/dashboard" replace />
+              )
             } />
             <Route path="/admin-review" element={
-              <AdminReview
-                pathData={pathData}
-                userInput={userInput}
-                profile={profile}
-                onBack={() => navigate("/dashboard")}
-              />
+              isAdmin ? (
+                <AdminReview
+                  pathData={pathData}
+                  userInput={userInput}
+                  profile={profile}
+                  onBack={() => navigate("/dashboard")}
+                />
+              ) : (
+                <Navigate to="/dashboard" replace />
+              )
             } />
             <Route path="/saved-marketplace" element={<SavedMarketplace />} />
             <Route path="/feedbacks" element={<Feedbacks />} />

@@ -87,9 +87,15 @@ GRADE_TIMELINE_MONTHS = {
 
 
 # ---------------------------------------------------------------------------
-# Ten Evaluation Dimensions Specification
+# Ten Standardized Evaluation Dimensions Specification
 # ---------------------------------------------------------------------------
-
+# Canonical Benchmark Weight Distribution:
+# Total Benchmark Score = Sum(w_i * S_i) for i in 1..10
+# All dimension weights sum to exactly 1.000:
+#   Academic Correctness (0.12) + Academic Completeness (0.10) + Semantic Uniqueness (0.12) +
+#   Prerequisite Integrity (0.10) + Timeline Fidelity (0.10) + Policy Evidence (0.12) +
+#   Student Profile (0.08) + Financial Feasibility (0.08) + Route Diversity (0.08) +
+#   Step 206 Boundary Compliance (0.10) = 1.000
 BENCHMARK_WEIGHTS_VERSION = "v1.0_canonical"
 
 BENCHMARK_EVALUATION_DIMENSIONS: Dict[str, Dict[str, Any]] = {

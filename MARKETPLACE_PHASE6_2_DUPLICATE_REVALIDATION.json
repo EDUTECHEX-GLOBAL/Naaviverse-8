@@ -1,0 +1,21 @@
+{
+  "generatedAt": "2026-11-27T11:49:08.545Z",
+  "mode": "READ_ONLY_REVALIDATION",
+  "totalMarketplaceItemsInMongo": 2644,
+  "expectedSafeGroups": 173,
+  "revalidatedSafeGroups": 173,
+  "expectedSafeCandidates": 1837,
+  "revalidatedSafeCandidates": 1837,
+  "excludedCountsPreserved": {
+    "manualReviewCandidates": 4,
+    "legitimateOfferingGroups": 27,
+    "insufficientEvidenceGroups": 11
+  },
+  "discrepancies": {
+    "missingCanonicals": [],
+    "inactiveCanonicals": [],
+    "missingCandidates": [],
+    "changedCandidates": [],
+    "newlyReferencedCandidates": []
+  }
+}

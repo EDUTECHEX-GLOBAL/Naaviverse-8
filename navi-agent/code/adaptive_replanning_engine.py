@@ -77,7 +77,10 @@ class AdaptiveReplanningEngine:
         curr_route = doc.active_route_type
         triggers: List[Tuple[ReplanTriggerType, str, Dict[str, Any]]] = []
 
-        # 1. Weekly Study Availability Dropped Below Route Threshold
+        # 7 Real-World Performance & Life Sensor Triggers:
+        # 1. Weekly Study Availability Dropped Below Route Threshold:
+        #    If student study time drops below route minimums (Speed < 14h, Honors < 16h),
+        #    triggers a graceful downgrade proposal to Standard Balanced track.
         avail_hours = prof.weekly_study_availability_hours
         if curr_route == RouteType.SPEED_OPTIMIZED.value and avail_hours < 14.0:
             triggers.append((
@@ -92,7 +95,8 @@ class AdaptiveReplanningEngine:
                 {"target_route": RouteType.STANDARD_BALANCED.value, "weekly_hours": avail_hours}
             ))
 
-        # 2. Financial Constraint Tier Dropped to Low Cost
+        # 2. Financial Constraint Tier Dropped to Low Cost:
+        #    If family financial situation shifts, proposes pivot to Budget-Optimized Merit & Fee-Waiver track.
         if prof.available_financial_budget_tier == "low_cost" and curr_route != RouteType.BUDGET_OPTIMIZED.value:
             triggers.append((
                 ReplanTriggerType.BUDGET_REDUCTION,
@@ -100,7 +104,8 @@ class AdaptiveReplanningEngine:
                 {"target_route": RouteType.BUDGET_OPTIMIZED.value}
             ))
 
-        # 3. Academic Performance Drop (Math Marks < 65% in recent term exam)
+        # 3. Academic Performance Drop (Math Marks < 65% in recent term exam):
+        #    Injects targeted foundation booster sprint before senior calculus.
         if prof.cbse_subject_scores:
             recent_math = next((s for s in reversed(prof.cbse_subject_scores) if "math" in s.subject.lower()), None)
             if recent_math and recent_math.percentage < 65.0:
@@ -110,7 +115,8 @@ class AdaptiveReplanningEngine:
                     {"subject": "Mathematics", "score": recent_math.percentage}
                 ))
 
-        # 4. Standardized Test Performance Lower Than Target / Retake Planned
+        # 4. Standardized Test Performance Lower Than Target / Retake Planned:
+        #    If SAT < 1350 or English score < 6.5, schedules diagnostic retake sprint.
         for test in prof.standardized_tests:
             if test.test_type == "SAT":
                 if test.total_score > 0 and test.total_score < 1350 and test.retake_planned:
@@ -127,7 +133,8 @@ class AdaptiveReplanningEngine:
                         {"score": test.total_score, "test_type": test.test_type}
                     ))
 
-        # 5. Missed Early Action Deadline
+        # 5. Missed Early Action Deadline:
+        #    If Nov 1 passes without submission, detours to Regular Decision (Jan 1) with essay polish.
         for app in prof.university_applications:
             if app.deadline_round in ["early_action", "early_decision"] and app.submission_status == "NOT_SUBMITTED":
                 try:
@@ -141,7 +148,8 @@ class AdaptiveReplanningEngine:
                 except Exception:
                     pass
 
-        # 6. Target University Changed
+        # 6. Target University Changed:
+        #    Re-calibrates institutional admissions policy evidence requirements.
         target_inst = (roadmap_data or {}).get("target_institution")
         if target_inst and prof.university_applications:
             primary_app_uni = prof.university_applications[0].university_name
@@ -152,7 +160,8 @@ class AdaptiveReplanningEngine:
                     {"previous_institution": target_inst, "new_institution": primary_app_uni}
                 ))
 
-        # 7. Prerequisite Blockers
+        # 7. Prerequisite Blockers:
+        #    Unsatisfied upstream tasks blocking downstream progress.
         blocked_acts = [
             r for r in doc.activities_progress.values()
             if r.status == ActivityStatus.BLOCKED or (r.status == ActivityStatus.NOT_STARTED and len(r.blocked_by_activity_ids) > 0)

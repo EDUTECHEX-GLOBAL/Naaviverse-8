@@ -213,6 +213,12 @@ class NearDuplicateDetector:
             tokens = tuple(normalize_text_fingerprint(text).split())
         return frozenset(tokens)
 
+    # MATHEMATICAL LEXICAL SIMILARITY FORMULAS:
+    # -------------------------------------------------------------------------
+    # 1. Token Jaccard Overlap:
+    #      J(A, B) = |Tokens(A) cap Tokens(B)| / |Tokens(A) cup Tokens(B)|
+    #    Example: If A has {calculus, limits, continuity} (3 tokens) and B has
+    #    {calculus, derivatives, limits} (3 tokens), intersection = 2, union = 4 -> J = 0.50.
     @classmethod
     def token_jaccard(cls, text_a: str, text_b: str) -> float:
         tokens_a = cls.get_token_set(text_a)
@@ -223,6 +229,9 @@ class NearDuplicateDetector:
         union = len(tokens_a | tokens_b)
         return intersection / union if union > 0 else 0.0
 
+    # 2. Bi-Gram Sequence Overlap (n=2):
+    #      Dice_2(A, B) = |BiGrams(A) cap BiGrams(B)| / |BiGrams(A) cup BiGrams(B)|
+    #    Captures contiguous phrasing and word order similarity.
     @classmethod
     def ngram_overlap(cls, text_a: str, text_b: str, n: int = 2) -> float:
         words_a = cls.get_content_tokens(text_a)
@@ -235,6 +244,8 @@ class NearDuplicateDetector:
         union = len(ngrams_a | ngrams_b)
         return intersection / union if union > 0 else 0.0
 
+    # 3. Levenshtein Edit Distance Ratio:
+    #    Computes invariant token-sorted character edit distance ratio [0.0 - 1.0].
     @classmethod
     def edit_ratio(cls, text_a: str, text_b: str) -> float:
         norm_a = normalize_text_fingerprint(text_a)
@@ -246,6 +257,9 @@ class NearDuplicateDetector:
             return max(ts_ratio, simple_ratio)
         return cls.token_jaccard(norm_a, norm_b)
 
+    # 4. Composite Lexical Formula:
+    #      Lexical_Sim = (0.45 * edit_ratio) + (0.35 * jaccard) + (0.20 * bigram_overlap)
+    #    Weights prioritize fuzzy character alignment (45%) and token sets (35%) over raw n-grams (20%).
     @classmethod
     def compute_similarity(cls, text_a: str, text_b: str) -> float:
         """Composite lexical score combining content Jaccard, n-gram overlap, and fuzzy token-sort ratio."""
@@ -408,6 +422,21 @@ class TaskIdentityEvaluator:
 
         return False
 
+    # MATHEMATICAL STRUCTURED OVERLAP FORMULA:
+    # -------------------------------------------------------------------------
+    #   Structured_Overlap = (0.40 * topic_sim) + (0.25 * action_match) + (0.20 * deliv_sim) + (0.15 * level_match)
+    #
+    # WHERE:
+    #   topic_sim:    Lexical composite similarity between task topics [0.0 - 1.0] (Weight: 40%).
+    #   action_match: 1.0 if both tasks use the same imperative action verb, else 0.0 (Weight: 25%).
+    #   deliv_sim:    Similarity between concrete task deliverables (e.g. problem set vs repo) (Weight: 20%).
+    #   level_match:  1.0 if both tasks are at same granularity (e.g. both are Steps) (Weight: 15%).
+    #
+    # PRACTICAL EXAMPLE:
+    # Two tasks with identical topic ('Limits and Continuity', topic_sim=1.0 -> 0.40),
+    # different action ('Study' vs 'Solve', action_match=0.0), and different deliverables
+    # (notes vs 50 problems, deliv_sim=0.20 -> 0.04) and same hierarchy level (0.15):
+    #   Structured_Overlap = 0.40 + 0.00 + 0.04 + 0.15 = 0.59 (Classified as DISTINCT PROGRESSION, not duplicate).
     @classmethod
     def evaluate_structured_overlap(cls, task_a: TaskIdentity, task_b: TaskIdentity) -> Tuple[float, List[str], List[str]]:
         """

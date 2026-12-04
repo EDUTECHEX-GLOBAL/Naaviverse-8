@@ -146,12 +146,22 @@ class RouteCostMetadata(BaseModel):
             "effort": 0.20,
             "risk": 0.10
         }
-        # Normalized factors (0.0 to 1.0)
+        # Calculate normalized component values (each scaled to [0.0, 1.0]) for fair comparison:
+        # 1. Normalized Duration: caps at 12 months (1.0). E.g., 6 months -> 6.0 / 12.0 = 0.50
         norm_dur = min(1.0, self.duration_months / 12.0)
+        # 2. Normalized Difficulty: scale 1.0-10.0 divided by 10.0. E.g., difficulty 7.0 -> 0.70
         norm_diff = min(1.0, self.difficulty_score / 10.0)
+        # 3. Normalized Student Effort: scale 0-100 study hours divided by 100.0. E.g., 40 hrs -> 0.40
         norm_eff = min(1.0, self.student_effort_hours / 100.0)
+        # 4. Normalized Risk: failure probability bounded in [0.0, 1.0]. E.g., risk 0.15 -> 0.15
         norm_risk = min(1.0, self.academic_risk)
 
+        # Composite Cost Formula (Multi-Attribute Utility representation):
+        # Cost(v) = (0.35 * norm_duration) + (0.35 * norm_difficulty) + (0.20 * norm_effort) + (0.10 * norm_risk)
+        # Numerical example with above values:
+        # Cost = (0.35 * 0.50) + (0.35 * 0.70) + (0.20 * 0.40) + (0.10 * 0.15)
+        #      = 0.1750 + 0.2450 + 0.0800 + 0.0150 = 0.5150
+        # This scalar score enables MultiRouteEngine and RouteRankingEngine to rank Pareto alternatives.
         return round(
             (w.get("duration", 0.35) * norm_dur) +
             (w.get("difficulty", 0.35) * norm_diff) +
@@ -627,6 +637,10 @@ class AcademicGraphRouter:
         Uses DFS with three-color recursion tracking (White, Gray, Black) to detect
         cycles and extract exact directed cycle paths (e.g., [A -> B -> C -> A]).
         """
+        # Graph node coloring states for Cycle Detection (Tarjan / Cormen DFS algorithm):
+        # - WHITE (0): Unvisited node. Has not been reached yet in any search tree.
+        # - GRAY (1): Active on current recursion stack. An active ancestor in current DFS branch.
+        # - BLACK (2): Fully explored. All reachable descendants have been visited; no back-edges found.
         WHITE = 0  # Unvisited
         GRAY = 1   # Currently on DFS recursion stack
         BLACK = 2  # Fully explored
@@ -636,24 +650,30 @@ class AcademicGraphRouter:
         cycle_paths: List[List[str]] = []
 
         def dfs(u: str):
+            # Mark current node as active on recursion stack
             color[u] = GRAY
             for v in adj.get(u, []):
                 if v not in color:
                     continue
+                # If neighbor v is already GRAY, a back-edge (u -> v) exists pointing to an ancestor.
+                # In graph theory, any back-edge in a directed graph proves the existence of a directed cycle!
                 if color[v] == GRAY:
-                    # Cycle detected: backtrack through parent pointers
+                    # Reconstruct the exact cycle path by backtracking through parent pointers from u to v:
                     curr = u
                     path = [v, curr]
                     while curr != v and parent[curr] is not None:
                         curr = parent[curr]
                         path.append(curr)
                     path.reverse()
+                    # e.g., ['step_12', 'step_14', 'step_18', 'step_12']
                     cycle_paths.append(path)
                 elif color[v] == WHITE:
                     parent[v] = u
                     dfs(v)
+            # Mark node as fully explored (safe; no cycle detected through this branch)
             color[u] = BLACK
 
+        # Run DFS across all nodes to guarantee exploration of disconnected components
         for nid in sorted(nodes.keys()):
             if color[nid] == WHITE:
                 dfs(nid)
@@ -697,13 +717,17 @@ class AcademicGraphRouter:
                     in_degree[edge.target_node_id] += 1
                     out_degree[edge.source_node_id] += 1
 
-        # 1. Missing Prerequisites & Self Dependencies
+        # 1. Missing Prerequisites, Self-Dependencies & Chronological Inversions:
+        # In Naavi's DAG theory, every activity node must have resolvable, forward-compatible dependencies.
         missing_prereqs = []
         self_deps = []
         inversions = []
 
         for nid, node in nodes.items():
             for p in node.prerequisites:
+                # Defect 1: Self-dependency (p == node.step_id).
+                # A step depending on itself is mathematically an immediate cycle of length 1.
+                # Penalty: -25.0 points; severity: CRITICAL.
                 if p == node.step_id:
                     self_deps.append(nid)
                     issues.append({
@@ -715,6 +739,9 @@ class AcademicGraphRouter:
                     })
                     score -= 25.0
 
+                # Defect 2: Dangling / Missing Prerequisite.
+                # The activity references an ancestor step ID that does not exist in the roadmap.
+                # Penalty: -10.0 points per missing prerequisite; severity: HIGH.
                 elif p not in step_id_to_node_id:
                     missing_prereqs.append({
                         "node_id": nid,
@@ -732,7 +759,10 @@ class AcademicGraphRouter:
                     score -= 10.0
 
                 else:
-                    # Prerequisite inversion: prerequisite appears after dependent node in list
+                    # Defect 3: Prerequisite Inversion (Chronological Violation).
+                    # Prerequisite p appears AFTER dependent step in the linear list (p_idx > cur_idx).
+                    # A student reading sequentially would encounter the task before its prerequisite!
+                    # Penalty: -5.0 points per inverted sequence; severity: MEDIUM.
                     p_idx = original_step_indices.get(p, 0)
                     cur_idx = original_step_indices.get(node.step_id, 0)
                     if p_idx > cur_idx:
@@ -754,7 +784,9 @@ class AcademicGraphRouter:
                         })
                         score -= 5.0
 
-        # 2. Cycle Detection
+        # 2. Cycle Detection:
+        # A cycle locks the student in an impossible infinite loop (e.g., A needs B, B needs A).
+        # Penalty: -40.0 points; severity: CRITICAL. Observer automatically triggers repair or rejection.
         has_cycles, cycle_paths = cls.detect_cycles(nodes, adj)
         if has_cycles:
             score -= 40.0
@@ -766,12 +798,17 @@ class AcademicGraphRouter:
                     "message": f"Circular dependency detected: {' -> '.join(c_path)}"
                 })
 
-        # 3. Disconnected / Entry / Exit Nodes
+        # 3. Disconnected / Entry / Exit Nodes:
+        # Entry nodes: in_degree == 0 (Starting activities with no prior requirements).
+        # Exit nodes: out_degree == 0 (Terminal activities, e.g. Pre-departure readiness).
+        # Disconnected nodes: isolated activities with 0 in-degree and 0 out-degree.
         entry_nodes = [nid for nid, deg in in_degree.items() if deg == 0]
         exit_nodes = [nid for nid, deg in out_degree.items() if deg == 0]
         disconnected_nodes = [nid for nid in nodes if in_degree[nid] == 0 and out_degree[nid] == 0]
 
-        # 4. Topological Tiers & Parallel Groups (Kahn's leveling)
+        # 4. Topological Tiers & Parallel Groups (BFS Leveling):
+        # We group activities by topological depth: all nodes in the same tier have all prerequisites
+        # satisfied by preceding tiers and can therefore be studied concurrently by the student.
         parallel_groups: List[List[str]] = []
         if not has_cycles and nodes:
             cur_in_deg = dict(in_degree)
@@ -922,14 +959,19 @@ class AcademicGraphRouter:
         if graph.validation_report.has_cycles or not graph.nodes:
             return graph.topological_order
 
-        # Topological DP for longest path
+        # Dynamic Programming for Longest Path (Critical Path Method - CPM) on DAG:
+        # For a DAG, topological order guarantees all predecessors u of v are visited before v.
+        # Longest path recurrence: dist[v] = max_{(u, v) in E} (dist[u] + weight(v))
+        # This identifies the bottleneck sequence of academic milestones that dictates minimum calendar time.
         top_order = graph.topological_order
         dist: Dict[str, float] = {nid: -float("inf") for nid in graph.nodes}
         pred: Dict[str, Optional[str]] = {nid: None for nid in graph.nodes}
 
+        # Initialize base cases: all entry nodes have initial distance equal to their own duration
         for entry in graph.validation_report.entry_nodes:
             dist[entry] = graph.nodes[entry].cost_metadata.duration_months
 
+        # Relax edges along topological order
         for u in top_order:
             if dist[u] < 0:
                 dist[u] = graph.nodes[u].cost_metadata.duration_months
@@ -939,7 +981,7 @@ class AcademicGraphRouter:
                     dist[v] = dist[u] + weight
                     pred[v] = u
 
-        # Find terminal node with maximum distance
+        # Identify terminal exit node that has the maximum cumulative critical path duration
         exit_candidates = graph.validation_report.exit_nodes or list(graph.nodes.keys())
         if not exit_candidates:
             return []
@@ -947,6 +989,7 @@ class AcademicGraphRouter:
         best_exit = max(exit_candidates, key=lambda x: dist.get(x, 0))
         critical_chain: List[str] = []
         curr = best_exit
+        # Reconstruct path by tracing predecessor pointers backwards to root
         while curr is not None:
             critical_chain.append(curr)
             curr = pred[curr]
@@ -1049,7 +1092,13 @@ class AcademicGraphRouter:
                 "weekly_hours": weekly_h
             }
 
-        # 2. Dependency tracking & scheduling in cohorts
+        # 2. Dependency Tracking & Workload Scheduling via Cohorts:
+        # Instead of naive unconstrained parallel execution (which might dump 15 complex courses simultaneously
+        # on a high schooler), Naavi groups activities into realistic calendar cohorts.
+        # Each cohort respects:
+        #   a) Dependency invariant: remaining_in_degree[v] == 0 (all prerequisites complete).
+        #   b) Concurrency cap: |cohort| <= max_concurrent_activities (default 3 concurrent tasks).
+        #   c) Weekly workload limit: sum(weekly_hours) <= max_weekly_hours (default 25.0 hrs/wk).
         in_degrees = {nid: 0 for nid in graph.nodes}
         adj = graph.adjacency_list
         for nid, neighbors in adj.items():
@@ -1065,6 +1114,7 @@ class AcademicGraphRouter:
         exceeded_concurrency_count = 0
         cohort_idx = 1
 
+        # Retrieve available tasks whose prerequisites have all completed
         def get_ready_nodes() -> List[str]:
             ready = [nid for nid, deg in remaining_in_degree.items() if deg == 0 and nid not in completed_activities]
             return sorted(ready, key=lambda x: graph.nodes[x].step_id)
@@ -1072,6 +1122,7 @@ class AcademicGraphRouter:
         ready_nodes = get_ready_nodes()
 
         while ready_nodes:
+            # Track when concurrency demands exceed student's capacity envelope
             if len(ready_nodes) > constraints.max_concurrent_activities:
                 exceeded_concurrency_count += 1
 
@@ -1079,23 +1130,28 @@ class AcademicGraphRouter:
             cohort_weekly_hours: float = 0.0
             deferred_nodes: List[str] = []
 
+            # Greedily allocate ready tasks to the active cohort
             for nid in ready_nodes:
                 cand_hours = task_info[nid]["weekly_hours"]
                 would_exceed_count = len(current_cohort_nodes) >= constraints.max_concurrent_activities
                 would_exceed_hours = (cohort_weekly_hours + cand_hours) > constraints.max_weekly_hours and len(current_cohort_nodes) > 0
 
+                # If within both concurrency and hours caps, admit activity to current cohort
                 if not would_exceed_count and not would_exceed_hours:
                     current_cohort_nodes.append(nid)
                     cohort_weekly_hours += cand_hours
                 else:
+                    # Defer activity to subsequent cohort to prevent student cognitive burnout
                     deferred_nodes.append(nid)
 
             if not current_cohort_nodes:
-                # If even a single task exceeds max_weekly_hours alone, schedule it as a dedicated cohort
+                # Edge case fallback: if a single heavyweight activity exceeds max_weekly_hours by itself,
+                # schedule it solo as a dedicated cohort so progress never deadlocks.
                 single_nid = ready_nodes[0]
                 current_cohort_nodes = [single_nid]
                 cohort_weekly_hours = task_info[single_nid]["weekly_hours"]
 
+            # Cohort duration is bounded by the longest activity in the cohort
             cohort_duration_weeks = max(task_info[nid]["duration_weeks"] for nid in current_cohort_nodes)
             start_week = current_time_week
             end_week = start_week + cohort_duration_weeks
@@ -1114,6 +1170,7 @@ class AcademicGraphRouter:
             cohort_idx += 1
             current_time_week = end_week
 
+            # Mark all cohort tasks as completed and decrement in-degree for their successors
             for nid in current_cohort_nodes:
                 completed_activities.add(nid)
                 for v in adj.get(nid, []):

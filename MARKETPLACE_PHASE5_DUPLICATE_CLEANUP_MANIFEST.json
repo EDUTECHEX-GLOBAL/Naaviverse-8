@@ -1,0 +1,4476 @@
+{
+  "generatedAt": "2026-11-27T10:32:04.497Z",
+  "mode": "READ_ONLY_DRY_RUN",
+  "collection": "marketplace_items",
+  "totalDocumentsAudited": 2644,
+  "avgDocumentSizeBytes": 512,
+  "summary": {
+    "confirmedExactDuplicateGroups": 176,
+    "confirmedExactDuplicateCandidateCount": 2007,
+    "likelyDuplicateGroups": 1,
+    "likelyDuplicateCandidateCount": 1,
+    "legitimateSeparateOfferingGroups": 30,
+    "insufficientEvidenceGroups": 7,
+    "estimatedExactCleanupSavingsKB": 1004,
+    "estimatedExactCleanupSavingsMB": 0.98
+  },
+  "confirmedExactDuplicates": [
+    {
+      "normalizedName": "uwezo",
+      "canonicalId": "6a60b62a4ec698892dbcb9f6",
+      "candidateIds": [
+        "6a60b86b4ec698892dbcba2e"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "khan academy mentorship program",
+      "canonicalId": "6a685ff1639385f167af4dbe",
+      "candidateIds": [
+        "6a686052639385f167af5286",
+        "6a6860e7639385f167af5755"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1024
+    },
+    {
+      "normalizedName": "coursera mentorship program for data science",
+      "canonicalId": "6a685ff1639385f167af4dbf",
+      "candidateIds": [
+        "6a686052639385f167af5287",
+        "6a6860e7639385f167af5756"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1024
+    },
+    {
+      "normalizedName": "university of michigan online mentorship program",
+      "canonicalId": "6a685ff1639385f167af4dc0",
+      "candidateIds": [
+        "6a686052639385f167af5288",
+        "6a6860e7639385f167af5757"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1024
+    },
+    {
+      "normalizedName": "data science mentorship program by edx",
+      "canonicalId": "6a685ff1639385f167af4dc1",
+      "candidateIds": [
+        "6a686052639385f167af5289",
+        "6a6860e7639385f167af5758"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1024
+    },
+    {
+      "normalizedName": "grade 10 to master s mentorship program by mit",
+      "canonicalId": "6a685ff1639385f167af4dc2",
+      "candidateIds": [
+        "6a686052639385f167af528a",
+        "6a6860e7639385f167af5759"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1024
+    },
+    {
+      "normalizedName": "crash course ap physics",
+      "canonicalId": "6a685ff1639385f167af4dc3",
+      "candidateIds": [
+        "6a686052639385f167af528b",
+        "6a6860e7639385f167af575a"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1024
+    },
+    {
+      "normalizedName": "khan academy computer programming",
+      "canonicalId": "6a685ff1639385f167af4dc4",
+      "candidateIds": [
+        "6a686052639385f167af528c",
+        "6a6860e7639385f167af575b"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1024
+    },
+    {
+      "normalizedName": "coursera data science specialization",
+      "canonicalId": "6a685ff1639385f167af4dc5",
+      "candidateIds": [
+        "6a686052639385f167af528d",
+        "6a6860e7639385f167af575c"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1024
+    },
+    {
+      "normalizedName": "coursera data science specialization",
+      "canonicalId": "6a685ff1639385f167af4dd0",
+      "candidateIds": [
+        "6a686052639385f167af5298",
+        "6a6860e7639385f167af5767"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1024
+    },
+    {
+      "normalizedName": "edx data science essentials",
+      "canonicalId": "6a685ff1639385f167af4dc6",
+      "candidateIds": [
+        "6a686052639385f167af528e",
+        "6a6860e7639385f167af575d"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1024
+    },
+    {
+      "normalizedName": "datacamp data science with python",
+      "canonicalId": "6a685ff1639385f167af4dc7",
+      "candidateIds": [
+        "6a686052639385f167af528f",
+        "6a6860e7639385f167af575e"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1024
+    },
+    {
+      "normalizedName": "university of california berkeley data science specialization",
+      "canonicalId": "6a685ff1639385f167af4dc8",
+      "candidateIds": [
+        "6a686052639385f167af5290",
+        "6a6860e7639385f167af575f"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1024
+    },
+    {
+      "normalizedName": "coursera data science specialization by johns hopkins university",
+      "canonicalId": "6a685ff1639385f167af4dc9",
+      "candidateIds": [
+        "6a686052639385f167af5291",
+        "6a6860e7639385f167af5760"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1024
+    },
+    {
+      "normalizedName": "university of michigan data science bootcamp",
+      "canonicalId": "6a685ff1639385f167af4dca",
+      "candidateIds": [
+        "6a686052639385f167af5292",
+        "6a6860e7639385f167af5761"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1024
+    },
+    {
+      "normalizedName": "edx data science essentials by microsoft",
+      "canonicalId": "6a685ff1639385f167af4dcb",
+      "candidateIds": [
+        "6a686052639385f167af5293",
+        "6a6860e7639385f167af5762"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1024
+    },
+    {
+      "normalizedName": "harvard university data science course",
+      "canonicalId": "6a685ff1639385f167af4dcc",
+      "candidateIds": [
+        "6a686052639385f167af5294",
+        "6a6860e7639385f167af5763"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1024
+    },
+    {
+      "normalizedName": "khan academy official sat prep course",
+      "canonicalId": "6a685ff1639385f167af4dcd",
+      "candidateIds": [
+        "6a686052639385f167af5295",
+        "6a6860e7639385f167af5764"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1024
+    },
+    {
+      "normalizedName": "magoosh official sat practice tests",
+      "canonicalId": "6a685ff1639385f167af4dce",
+      "candidateIds": [
+        "6a686052639385f167af5296",
+        "6a6860e7639385f167af5765"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1024
+    },
+    {
+      "normalizedName": "mit opencourseware mathematics",
+      "canonicalId": "6a685ff1639385f167af4dcf",
+      "candidateIds": [
+        "6a686052639385f167af5297",
+        "6a6860e7639385f167af5766"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1024
+    },
+    {
+      "normalizedName": "edx data science micromasters",
+      "canonicalId": "6a685ff1639385f167af4dd1",
+      "candidateIds": [
+        "6a686052639385f167af5299",
+        "6a6860e7639385f167af5768"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1024
+    },
+    {
+      "normalizedName": "sat group coaching session",
+      "canonicalId": "6a685ff1639385f167af4dd2",
+      "candidateIds": [
+        "6a685ff1639385f167af4dea",
+        "6a685ff1639385f167af4e02",
+        "6a685ff1639385f167af4e1a",
+        "6a685ff1639385f167af4e32",
+        "6a685ff1639385f167af4e4a",
+        "6a685ff1639385f167af4e62",
+        "6a685ff1639385f167af4e7a",
+        "6a685ff1639385f167af4e92",
+        "6a685ff1639385f167af4eaa",
+        "6a685ff1639385f167af4ec2",
+        "6a686052639385f167af529a",
+        "6a686052639385f167af52b2",
+        "6a686052639385f167af52ca",
+        "6a686052639385f167af52e2",
+        "6a686052639385f167af52fa",
+        "6a686052639385f167af5312",
+        "6a686052639385f167af532a",
+        "6a686052639385f167af5342",
+        "6a686052639385f167af535a",
+        "6a686052639385f167af5372",
+        "6a686052639385f167af538a",
+        "6a6860e7639385f167af5769",
+        "6a6860e7639385f167af5781",
+        "6a6860e7639385f167af5799",
+        "6a6860e7639385f167af57b1",
+        "6a6860e7639385f167af57c9",
+        "6a6860e7639385f167af57e1",
+        "6a6860e7639385f167af57f9",
+        "6a6860e7639385f167af5811",
+        "6a6860e7639385f167af5829",
+        "6a6860e7639385f167af5841",
+        "6a6860e7639385f167af5859",
+        "6a6861ec639385f167af5f7e",
+        "6a6861ec639385f167af5f96",
+        "6a6861ec639385f167af5fae",
+        "6a6861ec639385f167af5fc6",
+        "6a6861ec639385f167af5fde",
+        "6a6861ec639385f167af5ff6",
+        "6a6861ec639385f167af600e",
+        "6a6861ec639385f167af6026",
+        "6a6861ec639385f167af603e",
+        "6a6861ec639385f167af6056",
+        "6a6861ec639385f167af606e",
+        "6aa0dac8372d3f23a80b3762",
+        "6aa0dac8372d3f23a80b377a",
+        "6aa0dac8372d3f23a80b3797",
+        "6aa0dac8372d3f23a80b37af",
+        "6aa0dac8372d3f23a80b37c7",
+        "6aa0dac8372d3f23a80b37df",
+        "6aa0dac8372d3f23a80b37f7",
+        "6aa0dac8372d3f23a80b380f",
+        "6aa0dac8372d3f23a80b3827",
+        "6aa0dac8372d3f23a80b383f",
+        "6aa0dac8372d3f23a80b3857",
+        "6aa0dac8372d3f23a80b386f",
+        "6aa0ea17372d3f23a80b3b64",
+        "6aa0ea17372d3f23a80b3b7c",
+        "6aa0ea17372d3f23a80b3b94",
+        "6aa0ea17372d3f23a80b3bac",
+        "6aa0ea17372d3f23a80b3bc4",
+        "6aa0ea17372d3f23a80b3bdc",
+        "6aa0ea17372d3f23a80b3bf4",
+        "6aa0ea17372d3f23a80b3c0c",
+        "6aa0ea17372d3f23a80b3c24",
+        "6aa0ea17372d3f23a80b3c3c",
+        "6aa0ea17372d3f23a80b3c54"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 33792
+    },
+    {
+      "normalizedName": "advanced subject tutoring",
+      "canonicalId": "6a685ff1639385f167af4dd3",
+      "candidateIds": [
+        "6a685ff1639385f167af4deb",
+        "6a685ff1639385f167af4e03",
+        "6a685ff1639385f167af4e1b",
+        "6a685ff1639385f167af4e33",
+        "6a685ff1639385f167af4e4b",
+        "6a685ff1639385f167af4e63",
+        "6a685ff1639385f167af4e7b",
+        "6a685ff1639385f167af4e93",
+        "6a685ff1639385f167af4eab",
+        "6a685ff1639385f167af4ec3",
+        "6a686052639385f167af529b",
+        "6a686052639385f167af52b3",
+        "6a686052639385f167af52cb",
+        "6a686052639385f167af52e3",
+        "6a686052639385f167af52fb",
+        "6a686052639385f167af5313",
+        "6a686052639385f167af532b",
+        "6a686052639385f167af5343",
+        "6a686052639385f167af535b",
+        "6a686052639385f167af5373",
+        "6a686052639385f167af538b",
+        "6a6860e7639385f167af576a",
+        "6a6860e7639385f167af5782",
+        "6a6860e7639385f167af579a",
+        "6a6860e7639385f167af57b2",
+        "6a6860e7639385f167af57ca",
+        "6a6860e7639385f167af57e2",
+        "6a6860e7639385f167af57fa",
+        "6a6860e7639385f167af5812",
+        "6a6860e7639385f167af582a",
+        "6a6860e7639385f167af5842",
+        "6a6860e7639385f167af585a",
+        "6a6861ec639385f167af5f7f",
+        "6a6861ec639385f167af5f97",
+        "6a6861ec639385f167af5faf",
+        "6a6861ec639385f167af5fc7",
+        "6a6861ec639385f167af5fdf",
+        "6a6861ec639385f167af5ff7",
+        "6a6861ec639385f167af600f",
+        "6a6861ec639385f167af6027",
+        "6a6861ec639385f167af603f",
+        "6a6861ec639385f167af6057",
+        "6a6861ec639385f167af606f",
+        "6aa0dac8372d3f23a80b3763",
+        "6aa0dac8372d3f23a80b377b",
+        "6aa0dac8372d3f23a80b3798",
+        "6aa0dac8372d3f23a80b37b0",
+        "6aa0dac8372d3f23a80b37c8",
+        "6aa0dac8372d3f23a80b37e0",
+        "6aa0dac8372d3f23a80b37f8",
+        "6aa0dac8372d3f23a80b3810",
+        "6aa0dac8372d3f23a80b3828",
+        "6aa0dac8372d3f23a80b3840",
+        "6aa0dac8372d3f23a80b3858",
+        "6aa0dac8372d3f23a80b3870",
+        "6aa0ea17372d3f23a80b3b65",
+        "6aa0ea17372d3f23a80b3b7d",
+        "6aa0ea17372d3f23a80b3b95",
+        "6aa0ea17372d3f23a80b3bad",
+        "6aa0ea17372d3f23a80b3bc5",
+        "6aa0ea17372d3f23a80b3bdd",
+        "6aa0ea17372d3f23a80b3bf5",
+        "6aa0ea17372d3f23a80b3c0d",
+        "6aa0ea17372d3f23a80b3c25",
+        "6aa0ea17372d3f23a80b3c3d",
+        "6aa0ea17372d3f23a80b3c55"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 33792
+    },
+    {
+      "normalizedName": "coursera ap computer science",
+      "canonicalId": "6a685ff1639385f167af4dd4",
+      "candidateIds": [
+        "6a685ff1639385f167af4dec",
+        "6a685ff1639385f167af4e04",
+        "6a685ff1639385f167af4e1c",
+        "6a685ff1639385f167af4e34",
+        "6a685ff1639385f167af4e4c",
+        "6a685ff1639385f167af4e64",
+        "6a685ff1639385f167af4e7c",
+        "6a685ff1639385f167af4e94",
+        "6a685ff1639385f167af4eac",
+        "6a685ff1639385f167af4ec4",
+        "6a686052639385f167af529c",
+        "6a686052639385f167af52b4",
+        "6a686052639385f167af52cc",
+        "6a686052639385f167af52e4",
+        "6a686052639385f167af52fc",
+        "6a686052639385f167af5314",
+        "6a686052639385f167af532c",
+        "6a686052639385f167af5344",
+        "6a686052639385f167af535c",
+        "6a686052639385f167af5374",
+        "6a686052639385f167af538c",
+        "6a6860e7639385f167af576b",
+        "6a6860e7639385f167af5783",
+        "6a6860e7639385f167af579b",
+        "6a6860e7639385f167af57b3",
+        "6a6860e7639385f167af57cb",
+        "6a6860e7639385f167af57e3",
+        "6a6860e7639385f167af57fb",
+        "6a6860e7639385f167af5813",
+        "6a6860e7639385f167af582b",
+        "6a6860e7639385f167af5843",
+        "6a6860e7639385f167af585b",
+        "6a6861ec639385f167af5f80",
+        "6a6861ec639385f167af5f98",
+        "6a6861ec639385f167af5fb0",
+        "6a6861ec639385f167af5fc8",
+        "6a6861ec639385f167af5fe0",
+        "6a6861ec639385f167af5ff8",
+        "6a6861ec639385f167af6010",
+        "6a6861ec639385f167af6028",
+        "6a6861ec639385f167af6040",
+        "6a6861ec639385f167af6058",
+        "6a6861ec639385f167af6070",
+        "6aa0dac8372d3f23a80b3764",
+        "6aa0dac8372d3f23a80b3781",
+        "6aa0dac8372d3f23a80b3799",
+        "6aa0dac8372d3f23a80b37b1",
+        "6aa0dac8372d3f23a80b37c9",
+        "6aa0dac8372d3f23a80b37e1",
+        "6aa0dac8372d3f23a80b37f9",
+        "6aa0dac8372d3f23a80b3811",
+        "6aa0dac8372d3f23a80b3829",
+        "6aa0dac8372d3f23a80b3841",
+        "6aa0dac8372d3f23a80b3859",
+        "6aa0dac8372d3f23a80b3871",
+        "6aa0ea17372d3f23a80b3b66",
+        "6aa0ea17372d3f23a80b3b7e",
+        "6aa0ea17372d3f23a80b3b96",
+        "6aa0ea17372d3f23a80b3bae",
+        "6aa0ea17372d3f23a80b3bc6",
+        "6aa0ea17372d3f23a80b3bde",
+        "6aa0ea17372d3f23a80b3bf6",
+        "6aa0ea17372d3f23a80b3c0e",
+        "6aa0ea17372d3f23a80b3c26",
+        "6aa0ea17372d3f23a80b3c3e",
+        "6aa0ea17372d3f23a80b3c56"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 33792
+    },
+    {
+      "normalizedName": "princeton review advanced prep",
+      "canonicalId": "6a685ff1639385f167af4dd5",
+      "candidateIds": [
+        "6a685ff1639385f167af4ded",
+        "6a685ff1639385f167af4e05",
+        "6a685ff1639385f167af4e1d",
+        "6a685ff1639385f167af4e35",
+        "6a685ff1639385f167af4e4d",
+        "6a685ff1639385f167af4e65",
+        "6a685ff1639385f167af4e7d",
+        "6a685ff1639385f167af4e95",
+        "6a685ff1639385f167af4ead",
+        "6a685ff1639385f167af4ec5",
+        "6a686052639385f167af529d",
+        "6a686052639385f167af52b5",
+        "6a686052639385f167af52cd",
+        "6a686052639385f167af52e5",
+        "6a686052639385f167af52fd",
+        "6a686052639385f167af5315",
+        "6a686052639385f167af532d",
+        "6a686052639385f167af5345",
+        "6a686052639385f167af535d",
+        "6a686052639385f167af5375",
+        "6a686052639385f167af538d",
+        "6a6860e7639385f167af576c",
+        "6a6860e7639385f167af5784",
+        "6a6860e7639385f167af579c",
+        "6a6860e7639385f167af57b4",
+        "6a6860e7639385f167af57cc",
+        "6a6860e7639385f167af57e4",
+        "6a6860e7639385f167af57fc",
+        "6a6860e7639385f167af5814",
+        "6a6860e7639385f167af582c",
+        "6a6860e7639385f167af5844",
+        "6a6860e7639385f167af585c",
+        "6a6861ec639385f167af5f81",
+        "6a6861ec639385f167af5f99",
+        "6a6861ec639385f167af5fb1",
+        "6a6861ec639385f167af5fc9",
+        "6a6861ec639385f167af5fe1",
+        "6a6861ec639385f167af5ff9",
+        "6a6861ec639385f167af6011",
+        "6a6861ec639385f167af6029",
+        "6a6861ec639385f167af6041",
+        "6a6861ec639385f167af6059",
+        "6a6861ec639385f167af6071",
+        "6aa0dac8372d3f23a80b3765",
+        "6aa0dac8372d3f23a80b3782",
+        "6aa0dac8372d3f23a80b379a",
+        "6aa0dac8372d3f23a80b37b2",
+        "6aa0dac8372d3f23a80b37ca",
+        "6aa0dac8372d3f23a80b37e2",
+        "6aa0dac8372d3f23a80b37fa",
+        "6aa0dac8372d3f23a80b3812",
+        "6aa0dac8372d3f23a80b382a",
+        "6aa0dac8372d3f23a80b3842",
+        "6aa0dac8372d3f23a80b385a",
+        "6aa0dac8372d3f23a80b3872",
+        "6aa0ea17372d3f23a80b3b67",
+        "6aa0ea17372d3f23a80b3b7f",
+        "6aa0ea17372d3f23a80b3b97",
+        "6aa0ea17372d3f23a80b3baf",
+        "6aa0ea17372d3f23a80b3bc7",
+        "6aa0ea17372d3f23a80b3bdf",
+        "6aa0ea17372d3f23a80b3bf7",
+        "6aa0ea17372d3f23a80b3c0f",
+        "6aa0ea17372d3f23a80b3c27",
+        "6aa0ea17372d3f23a80b3c3f",
+        "6aa0ea17372d3f23a80b3c57"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 33792
+    },
+    {
+      "normalizedName": "iit hyderabad foundation program",
+      "canonicalId": "6a685ff1639385f167af4dd6",
+      "candidateIds": [
+        "6a685ff1639385f167af4dee",
+        "6a685ff1639385f167af4e06",
+        "6a685ff1639385f167af4e1e",
+        "6a685ff1639385f167af4e36",
+        "6a685ff1639385f167af4e4e",
+        "6a685ff1639385f167af4e66",
+        "6a685ff1639385f167af4e7e",
+        "6a685ff1639385f167af4e96",
+        "6a685ff1639385f167af4eae",
+        "6a685ff1639385f167af4ec6",
+        "6a686052639385f167af529e",
+        "6a686052639385f167af52b6",
+        "6a686052639385f167af52ce",
+        "6a686052639385f167af52e6",
+        "6a686052639385f167af52fe",
+        "6a686052639385f167af5316",
+        "6a686052639385f167af532e",
+        "6a686052639385f167af5346",
+        "6a686052639385f167af535e",
+        "6a686052639385f167af5376",
+        "6a686052639385f167af538e",
+        "6a6860e7639385f167af576d",
+        "6a6860e7639385f167af5785",
+        "6a6860e7639385f167af579d",
+        "6a6860e7639385f167af57b5",
+        "6a6860e7639385f167af57cd",
+        "6a6860e7639385f167af57e5",
+        "6a6860e7639385f167af57fd",
+        "6a6860e7639385f167af5815",
+        "6a6860e7639385f167af582d",
+        "6a6860e7639385f167af5845",
+        "6a6860e7639385f167af585d",
+        "6a6861ec639385f167af5f82",
+        "6a6861ec639385f167af5f9a",
+        "6a6861ec639385f167af5fb2",
+        "6a6861ec639385f167af5fca",
+        "6a6861ec639385f167af5fe2",
+        "6a6861ec639385f167af5ffa",
+        "6a6861ec639385f167af6012",
+        "6a6861ec639385f167af602a",
+        "6a6861ec639385f167af6042",
+        "6a6861ec639385f167af605a",
+        "6a6861ec639385f167af6072",
+        "6aa0dac8372d3f23a80b3766",
+        "6aa0dac8372d3f23a80b3783",
+        "6aa0dac8372d3f23a80b379b",
+        "6aa0dac8372d3f23a80b37b3",
+        "6aa0dac8372d3f23a80b37cb",
+        "6aa0dac8372d3f23a80b37e3",
+        "6aa0dac8372d3f23a80b37fb",
+        "6aa0dac8372d3f23a80b3813",
+        "6aa0dac8372d3f23a80b382b",
+        "6aa0dac8372d3f23a80b3843",
+        "6aa0dac8372d3f23a80b385b",
+        "6aa0dac8372d3f23a80b3873",
+        "6aa0ea17372d3f23a80b3b68",
+        "6aa0ea17372d3f23a80b3b80",
+        "6aa0ea17372d3f23a80b3b98",
+        "6aa0ea17372d3f23a80b3bb0",
+        "6aa0ea17372d3f23a80b3bc8",
+        "6aa0ea17372d3f23a80b3be0",
+        "6aa0ea17372d3f23a80b3bf8",
+        "6aa0ea17372d3f23a80b3c10",
+        "6aa0ea17372d3f23a80b3c28",
+        "6aa0ea17372d3f23a80b3c40",
+        "6aa0ea17372d3f23a80b3c58"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 33792
+    },
+    {
+      "normalizedName": "iit hyderabad foundation program",
+      "canonicalId": "6a6896053557024a2db976ac",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c4c"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "bits pilani online certification",
+      "canonicalId": "6a685ff1639385f167af4dd7",
+      "candidateIds": [
+        "6a685ff1639385f167af4def",
+        "6a685ff1639385f167af4e07",
+        "6a685ff1639385f167af4e1f",
+        "6a685ff1639385f167af4e37",
+        "6a685ff1639385f167af4e4f",
+        "6a685ff1639385f167af4e67",
+        "6a685ff1639385f167af4e7f",
+        "6a685ff1639385f167af4e97",
+        "6a685ff1639385f167af4eaf",
+        "6a685ff1639385f167af4ec7",
+        "6a686052639385f167af529f",
+        "6a686052639385f167af52b7",
+        "6a686052639385f167af52cf",
+        "6a686052639385f167af52e7",
+        "6a686052639385f167af52ff",
+        "6a686052639385f167af5317",
+        "6a686052639385f167af532f",
+        "6a686052639385f167af5347",
+        "6a686052639385f167af535f",
+        "6a686052639385f167af5377",
+        "6a686052639385f167af538f",
+        "6a6860e7639385f167af576e",
+        "6a6860e7639385f167af5786",
+        "6a6860e7639385f167af579e",
+        "6a6860e7639385f167af57b6",
+        "6a6860e7639385f167af57ce",
+        "6a6860e7639385f167af57e6",
+        "6a6860e7639385f167af57fe",
+        "6a6860e7639385f167af5816",
+        "6a6860e7639385f167af582e",
+        "6a6860e7639385f167af5846",
+        "6a6860e7639385f167af585e",
+        "6a6861ec639385f167af5f83",
+        "6a6861ec639385f167af5f9b",
+        "6a6861ec639385f167af5fb3",
+        "6a6861ec639385f167af5fcb",
+        "6a6861ec639385f167af5fe3",
+        "6a6861ec639385f167af5ffb",
+        "6a6861ec639385f167af6013",
+        "6a6861ec639385f167af602b",
+        "6a6861ec639385f167af6043",
+        "6a6861ec639385f167af605b",
+        "6a6861ec639385f167af6073",
+        "6aa0dac8372d3f23a80b3767",
+        "6aa0dac8372d3f23a80b3784",
+        "6aa0dac8372d3f23a80b379c",
+        "6aa0dac8372d3f23a80b37b4",
+        "6aa0dac8372d3f23a80b37cc",
+        "6aa0dac8372d3f23a80b37e4",
+        "6aa0dac8372d3f23a80b37fc",
+        "6aa0dac8372d3f23a80b3814",
+        "6aa0dac8372d3f23a80b382c",
+        "6aa0dac8372d3f23a80b3844",
+        "6aa0dac8372d3f23a80b385c",
+        "6aa0dac8372d3f23a80b3874",
+        "6aa0ea17372d3f23a80b3b69",
+        "6aa0ea17372d3f23a80b3b81",
+        "6aa0ea17372d3f23a80b3b99",
+        "6aa0ea17372d3f23a80b3bb1",
+        "6aa0ea17372d3f23a80b3bc9",
+        "6aa0ea17372d3f23a80b3be1",
+        "6aa0ea17372d3f23a80b3bf9",
+        "6aa0ea17372d3f23a80b3c11",
+        "6aa0ea17372d3f23a80b3c29",
+        "6aa0ea17372d3f23a80b3c41",
+        "6aa0ea17372d3f23a80b3c59"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 33792
+    },
+    {
+      "normalizedName": "high school science journal subscription",
+      "canonicalId": "6a685ff1639385f167af4dd8",
+      "candidateIds": [
+        "6a685ff1639385f167af4df0",
+        "6a685ff1639385f167af4e08",
+        "6a685ff1639385f167af4e20",
+        "6a685ff1639385f167af4e38",
+        "6a685ff1639385f167af4e50",
+        "6a685ff1639385f167af4e68",
+        "6a685ff1639385f167af4e80",
+        "6a685ff1639385f167af4e98",
+        "6a685ff1639385f167af4eb0",
+        "6a685ff1639385f167af4ec8",
+        "6a686052639385f167af52a0",
+        "6a686052639385f167af52b8",
+        "6a686052639385f167af52d0",
+        "6a686052639385f167af52e8",
+        "6a686052639385f167af5300",
+        "6a686052639385f167af5318",
+        "6a686052639385f167af5330",
+        "6a686052639385f167af5348",
+        "6a686052639385f167af5360",
+        "6a686052639385f167af5378",
+        "6a686052639385f167af5390",
+        "6a6860e7639385f167af576f",
+        "6a6860e7639385f167af5787",
+        "6a6860e7639385f167af579f",
+        "6a6860e7639385f167af57b7",
+        "6a6860e7639385f167af57cf",
+        "6a6860e7639385f167af57e7",
+        "6a6860e7639385f167af57ff",
+        "6a6860e7639385f167af5817",
+        "6a6860e7639385f167af582f",
+        "6a6860e7639385f167af5847",
+        "6a6860e7639385f167af585f",
+        "6a6861ec639385f167af5f84",
+        "6a6861ec639385f167af5f9c",
+        "6a6861ec639385f167af5fb4",
+        "6a6861ec639385f167af5fcc",
+        "6a6861ec639385f167af5fe4",
+        "6a6861ec639385f167af5ffc",
+        "6a6861ec639385f167af6014",
+        "6a6861ec639385f167af602c",
+        "6a6861ec639385f167af6044",
+        "6a6861ec639385f167af605c",
+        "6a6861ec639385f167af6074",
+        "6aa0dac8372d3f23a80b3768",
+        "6aa0dac8372d3f23a80b3785",
+        "6aa0dac8372d3f23a80b379d",
+        "6aa0dac8372d3f23a80b37b5",
+        "6aa0dac8372d3f23a80b37cd",
+        "6aa0dac8372d3f23a80b37e5",
+        "6aa0dac8372d3f23a80b37fd",
+        "6aa0dac8372d3f23a80b3815",
+        "6aa0dac8372d3f23a80b382d",
+        "6aa0dac8372d3f23a80b3845",
+        "6aa0dac8372d3f23a80b385d",
+        "6aa0dac8372d3f23a80b3875",
+        "6aa0ea17372d3f23a80b3b6a",
+        "6aa0ea17372d3f23a80b3b82",
+        "6aa0ea17372d3f23a80b3b9a",
+        "6aa0ea17372d3f23a80b3bb2",
+        "6aa0ea17372d3f23a80b3bca",
+        "6aa0ea17372d3f23a80b3be2",
+        "6aa0ea17372d3f23a80b3bfa",
+        "6aa0ea17372d3f23a80b3c12",
+        "6aa0ea17372d3f23a80b3c2a",
+        "6aa0ea17372d3f23a80b3c42",
+        "6aa0ea17372d3f23a80b3c5a"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 33792
+    },
+    {
+      "normalizedName": "o reilly student annual book set",
+      "canonicalId": "6a685ff1639385f167af4dd9",
+      "candidateIds": [
+        "6a685ff1639385f167af4df1",
+        "6a685ff1639385f167af4e09",
+        "6a685ff1639385f167af4e21",
+        "6a685ff1639385f167af4e39",
+        "6a685ff1639385f167af4e51",
+        "6a685ff1639385f167af4e69",
+        "6a685ff1639385f167af4e81",
+        "6a685ff1639385f167af4e99",
+        "6a685ff1639385f167af4eb1",
+        "6a685ff1639385f167af4ec9",
+        "6a686052639385f167af52a1",
+        "6a686052639385f167af52b9",
+        "6a686052639385f167af52d1",
+        "6a686052639385f167af52e9",
+        "6a686052639385f167af5301",
+        "6a686052639385f167af5319",
+        "6a686052639385f167af5331",
+        "6a686052639385f167af5349",
+        "6a686052639385f167af5361",
+        "6a686052639385f167af5379",
+        "6a686052639385f167af5391",
+        "6a6860e7639385f167af5770",
+        "6a6860e7639385f167af5788",
+        "6a6860e7639385f167af57a0",
+        "6a6860e7639385f167af57b8",
+        "6a6860e7639385f167af57d0",
+        "6a6860e7639385f167af57e8",
+        "6a6860e7639385f167af5800",
+        "6a6860e7639385f167af5818",
+        "6a6860e7639385f167af5830",
+        "6a6860e7639385f167af5848",
+        "6a6860e7639385f167af5860",
+        "6a6861ec639385f167af5f85",
+        "6a6861ec639385f167af5f9d",
+        "6a6861ec639385f167af5fb5",
+        "6a6861ec639385f167af5fcd",
+        "6a6861ec639385f167af5fe5",
+        "6a6861ec639385f167af5ffd",
+        "6a6861ec639385f167af6015",
+        "6a6861ec639385f167af602d",
+        "6a6861ec639385f167af6045",
+        "6a6861ec639385f167af605d",
+        "6a6861ec639385f167af6075",
+        "6aa0dac8372d3f23a80b3769",
+        "6aa0dac8372d3f23a80b3786",
+        "6aa0dac8372d3f23a80b379e",
+        "6aa0dac8372d3f23a80b37b6",
+        "6aa0dac8372d3f23a80b37ce",
+        "6aa0dac8372d3f23a80b37e6",
+        "6aa0dac8372d3f23a80b37fe",
+        "6aa0dac8372d3f23a80b3816",
+        "6aa0dac8372d3f23a80b382e",
+        "6aa0dac8372d3f23a80b3846",
+        "6aa0dac8372d3f23a80b385e",
+        "6aa0dac8372d3f23a80b3876",
+        "6aa0ea17372d3f23a80b3b6b",
+        "6aa0ea17372d3f23a80b3b83",
+        "6aa0ea17372d3f23a80b3b9b",
+        "6aa0ea17372d3f23a80b3bb3",
+        "6aa0ea17372d3f23a80b3bcb",
+        "6aa0ea17372d3f23a80b3be3",
+        "6aa0ea17372d3f23a80b3bfb",
+        "6aa0ea17372d3f23a80b3c13",
+        "6aa0ea17372d3f23a80b3c2b",
+        "6aa0ea17372d3f23a80b3c43",
+        "6aa0ea17372d3f23a80b3c5b"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 33792
+    },
+    {
+      "normalizedName": "naaviverse academic counsel review",
+      "canonicalId": "6a685ff1639385f167af4dda",
+      "candidateIds": [
+        "6a685ff1639385f167af4df2",
+        "6a685ff1639385f167af4e0a",
+        "6a685ff1639385f167af4e22",
+        "6a685ff1639385f167af4e3a",
+        "6a685ff1639385f167af4e52",
+        "6a685ff1639385f167af4e6a",
+        "6a685ff1639385f167af4e82",
+        "6a685ff1639385f167af4e9a",
+        "6a685ff1639385f167af4eb2",
+        "6a685ff1639385f167af4eca",
+        "6a686052639385f167af52a2",
+        "6a686052639385f167af52ba",
+        "6a686052639385f167af52d2",
+        "6a686052639385f167af52ea",
+        "6a686052639385f167af5302",
+        "6a686052639385f167af531a",
+        "6a686052639385f167af5332",
+        "6a686052639385f167af534a",
+        "6a686052639385f167af5362",
+        "6a686052639385f167af537a",
+        "6a686052639385f167af5392",
+        "6a6860e7639385f167af5771",
+        "6a6860e7639385f167af5789",
+        "6a6860e7639385f167af57a1",
+        "6a6860e7639385f167af57b9",
+        "6a6860e7639385f167af57d1",
+        "6a6860e7639385f167af57e9",
+        "6a6860e7639385f167af5801",
+        "6a6860e7639385f167af5819",
+        "6a6860e7639385f167af5831",
+        "6a6860e7639385f167af5849",
+        "6a6860e7639385f167af5861",
+        "6a6861ec639385f167af5f86",
+        "6a6861ec639385f167af5f9e",
+        "6a6861ec639385f167af5fb6",
+        "6a6861ec639385f167af5fce",
+        "6a6861ec639385f167af5fe6",
+        "6a6861ec639385f167af5ffe",
+        "6a6861ec639385f167af6016",
+        "6a6861ec639385f167af602e",
+        "6a6861ec639385f167af6046",
+        "6a6861ec639385f167af605e",
+        "6a6861ec639385f167af6076",
+        "6aa0dac8372d3f23a80b376a",
+        "6aa0dac8372d3f23a80b3787",
+        "6aa0dac8372d3f23a80b379f",
+        "6aa0dac8372d3f23a80b37b7",
+        "6aa0dac8372d3f23a80b37cf",
+        "6aa0dac8372d3f23a80b37e7",
+        "6aa0dac8372d3f23a80b37ff",
+        "6aa0dac8372d3f23a80b3817",
+        "6aa0dac8372d3f23a80b382f",
+        "6aa0dac8372d3f23a80b3847",
+        "6aa0dac8372d3f23a80b385f",
+        "6aa0dac8372d3f23a80b3877",
+        "6aa0ea17372d3f23a80b3b6c",
+        "6aa0ea17372d3f23a80b3b84",
+        "6aa0ea17372d3f23a80b3b9c",
+        "6aa0ea17372d3f23a80b3bb4",
+        "6aa0ea17372d3f23a80b3bcc",
+        "6aa0ea17372d3f23a80b3be4",
+        "6aa0ea17372d3f23a80b3bfc",
+        "6aa0ea17372d3f23a80b3c14",
+        "6aa0ea17372d3f23a80b3c2c",
+        "6aa0ea17372d3f23a80b3c44",
+        "6aa0ea17372d3f23a80b3c5c"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 33792
+    },
+    {
+      "normalizedName": "elite test prep coaching",
+      "canonicalId": "6a685ff1639385f167af4ddb",
+      "candidateIds": [
+        "6a685ff1639385f167af4df3",
+        "6a685ff1639385f167af4e0b",
+        "6a685ff1639385f167af4e23",
+        "6a685ff1639385f167af4e3b",
+        "6a685ff1639385f167af4e53",
+        "6a685ff1639385f167af4e6b",
+        "6a685ff1639385f167af4e83",
+        "6a685ff1639385f167af4e9b",
+        "6a685ff1639385f167af4eb3",
+        "6a685ff1639385f167af4ecb",
+        "6a686052639385f167af52a3",
+        "6a686052639385f167af52bb",
+        "6a686052639385f167af52d3",
+        "6a686052639385f167af52eb",
+        "6a686052639385f167af5303",
+        "6a686052639385f167af531b",
+        "6a686052639385f167af5333",
+        "6a686052639385f167af534b",
+        "6a686052639385f167af5363",
+        "6a686052639385f167af537b",
+        "6a686052639385f167af5393",
+        "6a6860e7639385f167af5772",
+        "6a6860e7639385f167af578a",
+        "6a6860e7639385f167af57a2",
+        "6a6860e7639385f167af57ba",
+        "6a6860e7639385f167af57d2",
+        "6a6860e7639385f167af57ea",
+        "6a6860e7639385f167af5802",
+        "6a6860e7639385f167af581a",
+        "6a6860e7639385f167af5832",
+        "6a6860e7639385f167af584a",
+        "6a6860e7639385f167af5862",
+        "6a6861ec639385f167af5f87",
+        "6a6861ec639385f167af5f9f",
+        "6a6861ec639385f167af5fb7",
+        "6a6861ec639385f167af5fcf",
+        "6a6861ec639385f167af5fe7",
+        "6a6861ec639385f167af5fff",
+        "6a6861ec639385f167af6017",
+        "6a6861ec639385f167af602f",
+        "6a6861ec639385f167af6047",
+        "6a6861ec639385f167af605f",
+        "6a6861ec639385f167af6077",
+        "6aa0dac8372d3f23a80b376b",
+        "6aa0dac8372d3f23a80b3788",
+        "6aa0dac8372d3f23a80b37a0",
+        "6aa0dac8372d3f23a80b37b8",
+        "6aa0dac8372d3f23a80b37d0",
+        "6aa0dac8372d3f23a80b37e8",
+        "6aa0dac8372d3f23a80b3800",
+        "6aa0dac8372d3f23a80b3818",
+        "6aa0dac8372d3f23a80b3830",
+        "6aa0dac8372d3f23a80b3848",
+        "6aa0dac8372d3f23a80b3860",
+        "6aa0dac8372d3f23a80b3878",
+        "6aa0ea17372d3f23a80b3b6d",
+        "6aa0ea17372d3f23a80b3b85",
+        "6aa0ea17372d3f23a80b3b9d",
+        "6aa0ea17372d3f23a80b3bb5",
+        "6aa0ea17372d3f23a80b3bcd",
+        "6aa0ea17372d3f23a80b3be5",
+        "6aa0ea17372d3f23a80b3bfd",
+        "6aa0ea17372d3f23a80b3c15",
+        "6aa0ea17372d3f23a80b3c2d",
+        "6aa0ea17372d3f23a80b3c45",
+        "6aa0ea17372d3f23a80b3c5d"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 33792
+    },
+    {
+      "normalizedName": "naaviverse expert review plan",
+      "canonicalId": "6a685ff1639385f167af4ddc",
+      "candidateIds": [
+        "6a685ff1639385f167af4df4",
+        "6a685ff1639385f167af4e0c",
+        "6a685ff1639385f167af4e24",
+        "6a685ff1639385f167af4e3c",
+        "6a685ff1639385f167af4e54",
+        "6a685ff1639385f167af4e6c",
+        "6a685ff1639385f167af4e84",
+        "6a685ff1639385f167af4e9c",
+        "6a685ff1639385f167af4eb4",
+        "6a685ff1639385f167af4ecc",
+        "6a686052639385f167af52a4",
+        "6a686052639385f167af52bc",
+        "6a686052639385f167af52d4",
+        "6a686052639385f167af52ec",
+        "6a686052639385f167af5304",
+        "6a686052639385f167af531c",
+        "6a686052639385f167af5334",
+        "6a686052639385f167af534c",
+        "6a686052639385f167af5364",
+        "6a686052639385f167af537c",
+        "6a686052639385f167af5394",
+        "6a6860e7639385f167af5773",
+        "6a6860e7639385f167af578b",
+        "6a6860e7639385f167af57a3",
+        "6a6860e7639385f167af57bb",
+        "6a6860e7639385f167af57d3",
+        "6a6860e7639385f167af57eb",
+        "6a6860e7639385f167af5803",
+        "6a6860e7639385f167af581b",
+        "6a6860e7639385f167af5833",
+        "6a6860e7639385f167af584b",
+        "6a6860e7639385f167af5863",
+        "6a6861ec639385f167af5f88",
+        "6a6861ec639385f167af5fa0",
+        "6a6861ec639385f167af5fb8",
+        "6a6861ec639385f167af5fd0",
+        "6a6861ec639385f167af5fe8",
+        "6a6861ec639385f167af6000",
+        "6a6861ec639385f167af6018",
+        "6a6861ec639385f167af6030",
+        "6a6861ec639385f167af6048",
+        "6a6861ec639385f167af6060",
+        "6a6861ec639385f167af6078",
+        "6aa0dac8372d3f23a80b376c",
+        "6aa0dac8372d3f23a80b3789",
+        "6aa0dac8372d3f23a80b37a1",
+        "6aa0dac8372d3f23a80b37b9",
+        "6aa0dac8372d3f23a80b37d1",
+        "6aa0dac8372d3f23a80b37e9",
+        "6aa0dac8372d3f23a80b3801",
+        "6aa0dac8372d3f23a80b3819",
+        "6aa0dac8372d3f23a80b3831",
+        "6aa0dac8372d3f23a80b3849",
+        "6aa0dac8372d3f23a80b3861",
+        "6aa0dac8372d3f23a80b3879",
+        "6aa0ea17372d3f23a80b3b6e",
+        "6aa0ea17372d3f23a80b3b86",
+        "6aa0ea17372d3f23a80b3b9e",
+        "6aa0ea17372d3f23a80b3bb6",
+        "6aa0ea17372d3f23a80b3bce",
+        "6aa0ea17372d3f23a80b3be6",
+        "6aa0ea17372d3f23a80b3bfe",
+        "6aa0ea17372d3f23a80b3c16",
+        "6aa0ea17372d3f23a80b3c2e",
+        "6aa0ea17372d3f23a80b3c46",
+        "6aa0ea17372d3f23a80b3c5e"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 33792
+    },
+    {
+      "normalizedName": "prepscholar elite prep plan",
+      "canonicalId": "6a685ff1639385f167af4ddd",
+      "candidateIds": [
+        "6a685ff1639385f167af4df5",
+        "6a685ff1639385f167af4e0d",
+        "6a685ff1639385f167af4e25",
+        "6a685ff1639385f167af4e3d",
+        "6a685ff1639385f167af4e55",
+        "6a685ff1639385f167af4e6d",
+        "6a685ff1639385f167af4e85",
+        "6a685ff1639385f167af4e9d",
+        "6a685ff1639385f167af4eb5",
+        "6a685ff1639385f167af4ecd",
+        "6a686052639385f167af52a5",
+        "6a686052639385f167af52bd",
+        "6a686052639385f167af52d5",
+        "6a686052639385f167af52ed",
+        "6a686052639385f167af5305",
+        "6a686052639385f167af531d",
+        "6a686052639385f167af5335",
+        "6a686052639385f167af534d",
+        "6a686052639385f167af5365",
+        "6a686052639385f167af537d",
+        "6a686052639385f167af5395",
+        "6a6860e7639385f167af5774",
+        "6a6860e7639385f167af578c",
+        "6a6860e7639385f167af57a4",
+        "6a6860e7639385f167af57bc",
+        "6a6860e7639385f167af57d4",
+        "6a6860e7639385f167af57ec",
+        "6a6860e7639385f167af5804",
+        "6a6860e7639385f167af581c",
+        "6a6860e7639385f167af5834",
+        "6a6860e7639385f167af584c",
+        "6a6860e7639385f167af5864",
+        "6a6861ec639385f167af5f89",
+        "6a6861ec639385f167af5fa1",
+        "6a6861ec639385f167af5fb9",
+        "6a6861ec639385f167af5fd1",
+        "6a6861ec639385f167af5fe9",
+        "6a6861ec639385f167af6001",
+        "6a6861ec639385f167af6019",
+        "6a6861ec639385f167af6031",
+        "6a6861ec639385f167af6049",
+        "6a6861ec639385f167af6061",
+        "6a6861ec639385f167af6079",
+        "6aa0dac8372d3f23a80b376d",
+        "6aa0dac8372d3f23a80b378a",
+        "6aa0dac8372d3f23a80b37a2",
+        "6aa0dac8372d3f23a80b37ba",
+        "6aa0dac8372d3f23a80b37d2",
+        "6aa0dac8372d3f23a80b37ea",
+        "6aa0dac8372d3f23a80b3802",
+        "6aa0dac8372d3f23a80b381a",
+        "6aa0dac8372d3f23a80b3832",
+        "6aa0dac8372d3f23a80b384a",
+        "6aa0dac8372d3f23a80b3862",
+        "6aa0dac8372d3f23a80b387a",
+        "6aa0ea17372d3f23a80b3b6f",
+        "6aa0ea17372d3f23a80b3b87",
+        "6aa0ea17372d3f23a80b3b9f",
+        "6aa0ea17372d3f23a80b3bb7",
+        "6aa0ea17372d3f23a80b3bcf",
+        "6aa0ea17372d3f23a80b3be7",
+        "6aa0ea17372d3f23a80b3bff",
+        "6aa0ea17372d3f23a80b3c17",
+        "6aa0ea17372d3f23a80b3c2f",
+        "6aa0ea17372d3f23a80b3c47",
+        "6aa0ea17372d3f23a80b3c5f"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 33792
+    },
+    {
+      "normalizedName": "ivy league admissions summit",
+      "canonicalId": "6a685ff1639385f167af4dde",
+      "candidateIds": [
+        "6a685ff1639385f167af4df6",
+        "6a685ff1639385f167af4e0e",
+        "6a685ff1639385f167af4e26",
+        "6a685ff1639385f167af4e3e",
+        "6a685ff1639385f167af4e56",
+        "6a685ff1639385f167af4e6e",
+        "6a685ff1639385f167af4e86",
+        "6a685ff1639385f167af4e9e",
+        "6a685ff1639385f167af4eb6",
+        "6a685ff1639385f167af4ece",
+        "6a686052639385f167af52a6",
+        "6a686052639385f167af52be",
+        "6a686052639385f167af52d6",
+        "6a686052639385f167af52ee",
+        "6a686052639385f167af5306",
+        "6a686052639385f167af531e",
+        "6a686052639385f167af5336",
+        "6a686052639385f167af534e",
+        "6a686052639385f167af5366",
+        "6a686052639385f167af537e",
+        "6a686052639385f167af5396",
+        "6a6860e7639385f167af5775",
+        "6a6860e7639385f167af578d",
+        "6a6860e7639385f167af57a5",
+        "6a6860e7639385f167af57bd",
+        "6a6860e7639385f167af57d5",
+        "6a6860e7639385f167af57ed",
+        "6a6860e7639385f167af5805",
+        "6a6860e7639385f167af581d",
+        "6a6860e7639385f167af5835",
+        "6a6860e7639385f167af584d",
+        "6a6860e7639385f167af5865",
+        "6a6861ec639385f167af5f8a",
+        "6a6861ec639385f167af5fa2",
+        "6a6861ec639385f167af5fba",
+        "6a6861ec639385f167af5fd2",
+        "6a6861ec639385f167af5fea",
+        "6a6861ec639385f167af6002",
+        "6a6861ec639385f167af601a",
+        "6a6861ec639385f167af6032",
+        "6a6861ec639385f167af604a",
+        "6a6861ec639385f167af6062",
+        "6a6861ec639385f167af607a",
+        "6aa0dac8372d3f23a80b376e",
+        "6aa0dac8372d3f23a80b378b",
+        "6aa0dac8372d3f23a80b37a3",
+        "6aa0dac8372d3f23a80b37bb",
+        "6aa0dac8372d3f23a80b37d3",
+        "6aa0dac8372d3f23a80b37eb",
+        "6aa0dac8372d3f23a80b3803",
+        "6aa0dac8372d3f23a80b381b",
+        "6aa0dac8372d3f23a80b3833",
+        "6aa0dac8372d3f23a80b384b",
+        "6aa0dac8372d3f23a80b3863",
+        "6aa0dac8372d3f23a80b387b",
+        "6aa0ea17372d3f23a80b3b70",
+        "6aa0ea17372d3f23a80b3b88",
+        "6aa0ea17372d3f23a80b3ba0",
+        "6aa0ea17372d3f23a80b3bb8",
+        "6aa0ea17372d3f23a80b3bd0",
+        "6aa0ea17372d3f23a80b3be8",
+        "6aa0ea17372d3f23a80b3c00",
+        "6aa0ea17372d3f23a80b3c18",
+        "6aa0ea17372d3f23a80b3c30",
+        "6aa0ea17372d3f23a80b3c48",
+        "6aa0ea17372d3f23a80b3c60"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 33792
+    },
+    {
+      "normalizedName": "columbia high school summer program",
+      "canonicalId": "6a685ff1639385f167af4ddf",
+      "candidateIds": [
+        "6a685ff1639385f167af4df7",
+        "6a685ff1639385f167af4e0f",
+        "6a685ff1639385f167af4e27",
+        "6a685ff1639385f167af4e3f",
+        "6a685ff1639385f167af4e57",
+        "6a685ff1639385f167af4e6f",
+        "6a685ff1639385f167af4e87",
+        "6a685ff1639385f167af4e9f",
+        "6a685ff1639385f167af4eb7",
+        "6a685ff1639385f167af4ecf",
+        "6a686052639385f167af52a7",
+        "6a686052639385f167af52bf",
+        "6a686052639385f167af52d7",
+        "6a686052639385f167af52ef",
+        "6a686052639385f167af5307",
+        "6a686052639385f167af531f",
+        "6a686052639385f167af5337",
+        "6a686052639385f167af534f",
+        "6a686052639385f167af5367",
+        "6a686052639385f167af537f",
+        "6a686052639385f167af5397",
+        "6a6860e7639385f167af5776",
+        "6a6860e7639385f167af578e",
+        "6a6860e7639385f167af57a6",
+        "6a6860e7639385f167af57be",
+        "6a6860e7639385f167af57d6",
+        "6a6860e7639385f167af57ee",
+        "6a6860e7639385f167af5806",
+        "6a6860e7639385f167af581e",
+        "6a6860e7639385f167af5836",
+        "6a6860e7639385f167af584e",
+        "6a6860e7639385f167af5866",
+        "6a6861ec639385f167af5f8b",
+        "6a6861ec639385f167af5fa3",
+        "6a6861ec639385f167af5fbb",
+        "6a6861ec639385f167af5fd3",
+        "6a6861ec639385f167af5feb",
+        "6a6861ec639385f167af6003",
+        "6a6861ec639385f167af601b",
+        "6a6861ec639385f167af6033",
+        "6a6861ec639385f167af604b",
+        "6a6861ec639385f167af6063",
+        "6a6861ec639385f167af607b",
+        "6a6896053557024a2db976b4",
+        "6a7df6fcb19e0eadfb6d6c54",
+        "6aa0dac8372d3f23a80b376f",
+        "6aa0dac8372d3f23a80b378c",
+        "6aa0dac8372d3f23a80b37a4",
+        "6aa0dac8372d3f23a80b37bc",
+        "6aa0dac8372d3f23a80b37d4",
+        "6aa0dac8372d3f23a80b37ec",
+        "6aa0dac8372d3f23a80b3804",
+        "6aa0dac8372d3f23a80b381c",
+        "6aa0dac8372d3f23a80b3834",
+        "6aa0dac8372d3f23a80b384c",
+        "6aa0dac8372d3f23a80b3864",
+        "6aa0dac8372d3f23a80b387c",
+        "6aa0ea17372d3f23a80b3b71",
+        "6aa0ea17372d3f23a80b3b89",
+        "6aa0ea17372d3f23a80b3ba1",
+        "6aa0ea17372d3f23a80b3bb9",
+        "6aa0ea17372d3f23a80b3bd1",
+        "6aa0ea17372d3f23a80b3be9",
+        "6aa0ea17372d3f23a80b3c01",
+        "6aa0ea17372d3f23a80b3c19",
+        "6aa0ea17372d3f23a80b3c31",
+        "6aa0ea17372d3f23a80b3c49",
+        "6aa0ea17372d3f23a80b3c61"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 34816
+    },
+    {
+      "normalizedName": "academic excellence newsletter",
+      "canonicalId": "6a685ff1639385f167af4de0",
+      "candidateIds": [
+        "6a685ff1639385f167af4df8",
+        "6a685ff1639385f167af4e10",
+        "6a685ff1639385f167af4e28",
+        "6a685ff1639385f167af4e40",
+        "6a685ff1639385f167af4e58",
+        "6a685ff1639385f167af4e70",
+        "6a685ff1639385f167af4e88",
+        "6a685ff1639385f167af4ea0",
+        "6a685ff1639385f167af4eb8",
+        "6a685ff1639385f167af4ed0",
+        "6a686052639385f167af52a8",
+        "6a686052639385f167af52c0",
+        "6a686052639385f167af52d8",
+        "6a686052639385f167af52f0",
+        "6a686052639385f167af5308",
+        "6a686052639385f167af5320",
+        "6a686052639385f167af5338",
+        "6a686052639385f167af5350",
+        "6a686052639385f167af5368",
+        "6a686052639385f167af5380",
+        "6a686052639385f167af5398",
+        "6a6860e7639385f167af5777",
+        "6a6860e7639385f167af578f",
+        "6a6860e7639385f167af57a7",
+        "6a6860e7639385f167af57bf",
+        "6a6860e7639385f167af57d7",
+        "6a6860e7639385f167af57ef",
+        "6a6860e7639385f167af5807",
+        "6a6860e7639385f167af581f",
+        "6a6860e7639385f167af5837",
+        "6a6860e7639385f167af584f",
+        "6a6860e7639385f167af5867",
+        "6a6861ec639385f167af5f8c",
+        "6a6861ec639385f167af5fa4",
+        "6a6861ec639385f167af5fbc",
+        "6a6861ec639385f167af5fd4",
+        "6a6861ec639385f167af5fec",
+        "6a6861ec639385f167af6004",
+        "6a6861ec639385f167af601c",
+        "6a6861ec639385f167af6034",
+        "6a6861ec639385f167af604c",
+        "6a6861ec639385f167af6064",
+        "6a6861ec639385f167af607c",
+        "6aa0dac8372d3f23a80b3770",
+        "6aa0dac8372d3f23a80b378d",
+        "6aa0dac8372d3f23a80b37a5",
+        "6aa0dac8372d3f23a80b37bd",
+        "6aa0dac8372d3f23a80b37d5",
+        "6aa0dac8372d3f23a80b37ed",
+        "6aa0dac8372d3f23a80b3805",
+        "6aa0dac8372d3f23a80b381d",
+        "6aa0dac8372d3f23a80b3835",
+        "6aa0dac8372d3f23a80b384d",
+        "6aa0dac8372d3f23a80b3865",
+        "6aa0dac8372d3f23a80b387d",
+        "6aa0ea17372d3f23a80b3b72",
+        "6aa0ea17372d3f23a80b3b8a",
+        "6aa0ea17372d3f23a80b3ba2",
+        "6aa0ea17372d3f23a80b3bba",
+        "6aa0ea17372d3f23a80b3bd2",
+        "6aa0ea17372d3f23a80b3bea",
+        "6aa0ea17372d3f23a80b3c02",
+        "6aa0ea17372d3f23a80b3c1a",
+        "6aa0ea17372d3f23a80b3c32",
+        "6aa0ea17372d3f23a80b3c4a",
+        "6aa0ea17372d3f23a80b3c62"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 33792
+    },
+    {
+      "normalizedName": "ieee spectrum student subscription",
+      "canonicalId": "6a685ff1639385f167af4de1",
+      "candidateIds": [
+        "6a685ff1639385f167af4df9",
+        "6a685ff1639385f167af4e11",
+        "6a685ff1639385f167af4e29",
+        "6a685ff1639385f167af4e41",
+        "6a685ff1639385f167af4e59",
+        "6a685ff1639385f167af4e71",
+        "6a685ff1639385f167af4e89",
+        "6a685ff1639385f167af4ea1",
+        "6a685ff1639385f167af4eb9",
+        "6a685ff1639385f167af4ed1",
+        "6a686052639385f167af52a9",
+        "6a686052639385f167af52c1",
+        "6a686052639385f167af52d9",
+        "6a686052639385f167af52f1",
+        "6a686052639385f167af5309",
+        "6a686052639385f167af5321",
+        "6a686052639385f167af5339",
+        "6a686052639385f167af5351",
+        "6a686052639385f167af5369",
+        "6a686052639385f167af5381",
+        "6a686052639385f167af5399",
+        "6a6860e7639385f167af5778",
+        "6a6860e7639385f167af5790",
+        "6a6860e7639385f167af57a8",
+        "6a6860e7639385f167af57c0",
+        "6a6860e7639385f167af57d8",
+        "6a6860e7639385f167af57f0",
+        "6a6860e7639385f167af5808",
+        "6a6860e7639385f167af5820",
+        "6a6860e7639385f167af5838",
+        "6a6860e7639385f167af5850",
+        "6a6860e7639385f167af5868",
+        "6a6861ec639385f167af5f8d",
+        "6a6861ec639385f167af5fa5",
+        "6a6861ec639385f167af5fbd",
+        "6a6861ec639385f167af5fd5",
+        "6a6861ec639385f167af5fed",
+        "6a6861ec639385f167af6005",
+        "6a6861ec639385f167af601d",
+        "6a6861ec639385f167af6035",
+        "6a6861ec639385f167af604d",
+        "6a6861ec639385f167af6065",
+        "6a6861ec639385f167af607d",
+        "6aa0dac8372d3f23a80b3771",
+        "6aa0dac8372d3f23a80b378e",
+        "6aa0dac8372d3f23a80b37a6",
+        "6aa0dac8372d3f23a80b37be",
+        "6aa0dac8372d3f23a80b37d6",
+        "6aa0dac8372d3f23a80b37ee",
+        "6aa0dac8372d3f23a80b3806",
+        "6aa0dac8372d3f23a80b381e",
+        "6aa0dac8372d3f23a80b3836",
+        "6aa0dac8372d3f23a80b384e",
+        "6aa0dac8372d3f23a80b3866",
+        "6aa0dac8372d3f23a80b387e",
+        "6aa0ea17372d3f23a80b3b73",
+        "6aa0ea17372d3f23a80b3b8b",
+        "6aa0ea17372d3f23a80b3ba3",
+        "6aa0ea17372d3f23a80b3bbb",
+        "6aa0ea17372d3f23a80b3bd3",
+        "6aa0ea17372d3f23a80b3beb",
+        "6aa0ea17372d3f23a80b3c03",
+        "6aa0ea17372d3f23a80b3c1b",
+        "6aa0ea17372d3f23a80b3c33",
+        "6aa0ea17372d3f23a80b3c4b",
+        "6aa0ea17372d3f23a80b3c63"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 33792
+    },
+    {
+      "normalizedName": "peer cohort study group",
+      "canonicalId": "6a685ff1639385f167af4de2",
+      "candidateIds": [
+        "6a685ff1639385f167af4dfa",
+        "6a685ff1639385f167af4e12",
+        "6a685ff1639385f167af4e2a",
+        "6a685ff1639385f167af4e42",
+        "6a685ff1639385f167af4e5a",
+        "6a685ff1639385f167af4e72",
+        "6a685ff1639385f167af4e8a",
+        "6a685ff1639385f167af4ea2",
+        "6a685ff1639385f167af4eba",
+        "6a686052639385f167af52aa",
+        "6a686052639385f167af52c2",
+        "6a686052639385f167af52da",
+        "6a686052639385f167af52f2",
+        "6a686052639385f167af530a",
+        "6a686052639385f167af5322",
+        "6a686052639385f167af533a",
+        "6a686052639385f167af5352",
+        "6a686052639385f167af536a",
+        "6a686052639385f167af5382",
+        "6a6860e7639385f167af5779",
+        "6a6860e7639385f167af5791",
+        "6a6860e7639385f167af57a9",
+        "6a6860e7639385f167af57c1",
+        "6a6860e7639385f167af57d9",
+        "6a6860e7639385f167af57f1",
+        "6a6860e7639385f167af5809",
+        "6a6860e7639385f167af5821",
+        "6a6860e7639385f167af5839",
+        "6a6860e7639385f167af5851",
+        "6a6861ec639385f167af5f76",
+        "6a6861ec639385f167af5f8e",
+        "6a6861ec639385f167af5fa6",
+        "6a6861ec639385f167af5fbe",
+        "6a6861ec639385f167af5fd6",
+        "6a6861ec639385f167af5fee",
+        "6a6861ec639385f167af6006",
+        "6a6861ec639385f167af601e",
+        "6a6861ec639385f167af6036",
+        "6a6861ec639385f167af604e",
+        "6a6861ec639385f167af6066",
+        "6aa0dac8372d3f23a80b375a",
+        "6aa0dac8372d3f23a80b3772",
+        "6aa0dac8372d3f23a80b378f",
+        "6aa0dac8372d3f23a80b37a7",
+        "6aa0dac8372d3f23a80b37bf",
+        "6aa0dac8372d3f23a80b37d7",
+        "6aa0dac8372d3f23a80b37ef",
+        "6aa0dac8372d3f23a80b3807",
+        "6aa0dac8372d3f23a80b381f",
+        "6aa0dac8372d3f23a80b3837",
+        "6aa0dac8372d3f23a80b384f",
+        "6aa0dac8372d3f23a80b3867",
+        "6aa0ea17372d3f23a80b3b5c",
+        "6aa0ea17372d3f23a80b3b74",
+        "6aa0ea17372d3f23a80b3b8c",
+        "6aa0ea17372d3f23a80b3ba4",
+        "6aa0ea17372d3f23a80b3bbc",
+        "6aa0ea17372d3f23a80b3bd4",
+        "6aa0ea17372d3f23a80b3bec",
+        "6aa0ea17372d3f23a80b3c04",
+        "6aa0ea17372d3f23a80b3c1c",
+        "6aa0ea17372d3f23a80b3c34",
+        "6aa0ea17372d3f23a80b3c4c"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 32256
+    },
+    {
+      "normalizedName": "university admissions q a circle",
+      "canonicalId": "6a685ff1639385f167af4de3",
+      "candidateIds": [
+        "6a685ff1639385f167af4dfb",
+        "6a685ff1639385f167af4e13",
+        "6a685ff1639385f167af4e2b",
+        "6a685ff1639385f167af4e43",
+        "6a685ff1639385f167af4e5b",
+        "6a685ff1639385f167af4e73",
+        "6a685ff1639385f167af4e8b",
+        "6a685ff1639385f167af4ea3",
+        "6a685ff1639385f167af4ebb",
+        "6a686052639385f167af52ab",
+        "6a686052639385f167af52c3",
+        "6a686052639385f167af52db",
+        "6a686052639385f167af52f3",
+        "6a686052639385f167af530b",
+        "6a686052639385f167af5323",
+        "6a686052639385f167af533b",
+        "6a686052639385f167af5353",
+        "6a686052639385f167af536b",
+        "6a686052639385f167af5383",
+        "6a6860e7639385f167af577a",
+        "6a6860e7639385f167af5792",
+        "6a6860e7639385f167af57aa",
+        "6a6860e7639385f167af57c2",
+        "6a6860e7639385f167af57da",
+        "6a6860e7639385f167af57f2",
+        "6a6860e7639385f167af580a",
+        "6a6860e7639385f167af5822",
+        "6a6860e7639385f167af583a",
+        "6a6860e7639385f167af5852",
+        "6a6861ec639385f167af5f77",
+        "6a6861ec639385f167af5f8f",
+        "6a6861ec639385f167af5fa7",
+        "6a6861ec639385f167af5fbf",
+        "6a6861ec639385f167af5fd7",
+        "6a6861ec639385f167af5fef",
+        "6a6861ec639385f167af6007",
+        "6a6861ec639385f167af601f",
+        "6a6861ec639385f167af6037",
+        "6a6861ec639385f167af604f",
+        "6a6861ec639385f167af6067",
+        "6aa0dac8372d3f23a80b375b",
+        "6aa0dac8372d3f23a80b3773",
+        "6aa0dac8372d3f23a80b3790",
+        "6aa0dac8372d3f23a80b37a8",
+        "6aa0dac8372d3f23a80b37c0",
+        "6aa0dac8372d3f23a80b37d8",
+        "6aa0dac8372d3f23a80b37f0",
+        "6aa0dac8372d3f23a80b3808",
+        "6aa0dac8372d3f23a80b3820",
+        "6aa0dac8372d3f23a80b3838",
+        "6aa0dac8372d3f23a80b3850",
+        "6aa0dac8372d3f23a80b3868",
+        "6aa0ea17372d3f23a80b3b5d",
+        "6aa0ea17372d3f23a80b3b75",
+        "6aa0ea17372d3f23a80b3b8d",
+        "6aa0ea17372d3f23a80b3ba5",
+        "6aa0ea17372d3f23a80b3bbd",
+        "6aa0ea17372d3f23a80b3bd5",
+        "6aa0ea17372d3f23a80b3bed",
+        "6aa0ea17372d3f23a80b3c05",
+        "6aa0ea17372d3f23a80b3c1d",
+        "6aa0ea17372d3f23a80b3c35",
+        "6aa0ea17372d3f23a80b3c4d"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 32256
+    },
+    {
+      "normalizedName": "khan academy standardized test prep",
+      "canonicalId": "6a685ff1639385f167af4de4",
+      "candidateIds": [
+        "6a685ff1639385f167af4dfc",
+        "6a685ff1639385f167af4e14",
+        "6a685ff1639385f167af4e2c",
+        "6a685ff1639385f167af4e44",
+        "6a685ff1639385f167af4e5c",
+        "6a685ff1639385f167af4e74",
+        "6a685ff1639385f167af4e8c",
+        "6a685ff1639385f167af4ea4",
+        "6a685ff1639385f167af4ebc",
+        "6a686052639385f167af52ac",
+        "6a686052639385f167af52c4",
+        "6a686052639385f167af52dc",
+        "6a686052639385f167af52f4",
+        "6a686052639385f167af530c",
+        "6a686052639385f167af5324",
+        "6a686052639385f167af533c",
+        "6a686052639385f167af5354",
+        "6a686052639385f167af536c",
+        "6a686052639385f167af5384",
+        "6a6860e7639385f167af577b",
+        "6a6860e7639385f167af5793",
+        "6a6860e7639385f167af57ab",
+        "6a6860e7639385f167af57c3",
+        "6a6860e7639385f167af57db",
+        "6a6860e7639385f167af57f3",
+        "6a6860e7639385f167af580b",
+        "6a6860e7639385f167af5823",
+        "6a6860e7639385f167af583b",
+        "6a6860e7639385f167af5853",
+        "6a6861ec639385f167af5f78",
+        "6a6861ec639385f167af5f90",
+        "6a6861ec639385f167af5fa8",
+        "6a6861ec639385f167af5fc0",
+        "6a6861ec639385f167af5fd8",
+        "6a6861ec639385f167af5ff0",
+        "6a6861ec639385f167af6008",
+        "6a6861ec639385f167af6020",
+        "6a6861ec639385f167af6038",
+        "6a6861ec639385f167af6050",
+        "6a6861ec639385f167af6068",
+        "6aa0dac8372d3f23a80b375c",
+        "6aa0dac8372d3f23a80b3774",
+        "6aa0dac8372d3f23a80b3791",
+        "6aa0dac8372d3f23a80b37a9",
+        "6aa0dac8372d3f23a80b37c1",
+        "6aa0dac8372d3f23a80b37d9",
+        "6aa0dac8372d3f23a80b37f1",
+        "6aa0dac8372d3f23a80b3809",
+        "6aa0dac8372d3f23a80b3821",
+        "6aa0dac8372d3f23a80b3839",
+        "6aa0dac8372d3f23a80b3851",
+        "6aa0dac8372d3f23a80b3869",
+        "6aa0ea17372d3f23a80b3b5e",
+        "6aa0ea17372d3f23a80b3b76",
+        "6aa0ea17372d3f23a80b3b8e",
+        "6aa0ea17372d3f23a80b3ba6",
+        "6aa0ea17372d3f23a80b3bbe",
+        "6aa0ea17372d3f23a80b3bd6",
+        "6aa0ea17372d3f23a80b3bee",
+        "6aa0ea17372d3f23a80b3c06",
+        "6aa0ea17372d3f23a80b3c1e",
+        "6aa0ea17372d3f23a80b3c36",
+        "6aa0ea17372d3f23a80b3c4e"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 32256
+    },
+    {
+      "normalizedName": "albert io ap practice modules",
+      "canonicalId": "6a685ff1639385f167af4de5",
+      "candidateIds": [
+        "6a685ff1639385f167af4dfd",
+        "6a685ff1639385f167af4e15",
+        "6a685ff1639385f167af4e2d",
+        "6a685ff1639385f167af4e45",
+        "6a685ff1639385f167af4e5d",
+        "6a685ff1639385f167af4e75",
+        "6a685ff1639385f167af4e8d",
+        "6a685ff1639385f167af4ea5",
+        "6a685ff1639385f167af4ebd",
+        "6a686052639385f167af52ad",
+        "6a686052639385f167af52c5",
+        "6a686052639385f167af52dd",
+        "6a686052639385f167af52f5",
+        "6a686052639385f167af530d",
+        "6a686052639385f167af5325",
+        "6a686052639385f167af533d",
+        "6a686052639385f167af5355",
+        "6a686052639385f167af536d",
+        "6a686052639385f167af5385",
+        "6a6860e7639385f167af577c",
+        "6a6860e7639385f167af5794",
+        "6a6860e7639385f167af57ac",
+        "6a6860e7639385f167af57c4",
+        "6a6860e7639385f167af57dc",
+        "6a6860e7639385f167af57f4",
+        "6a6860e7639385f167af580c",
+        "6a6860e7639385f167af5824",
+        "6a6860e7639385f167af583c",
+        "6a6860e7639385f167af5854",
+        "6a6861ec639385f167af5f79",
+        "6a6861ec639385f167af5f91",
+        "6a6861ec639385f167af5fa9",
+        "6a6861ec639385f167af5fc1",
+        "6a6861ec639385f167af5fd9",
+        "6a6861ec639385f167af5ff1",
+        "6a6861ec639385f167af6009",
+        "6a6861ec639385f167af6021",
+        "6a6861ec639385f167af6039",
+        "6a6861ec639385f167af6051",
+        "6a6861ec639385f167af6069",
+        "6aa0dac8372d3f23a80b375d",
+        "6aa0dac8372d3f23a80b3775",
+        "6aa0dac8372d3f23a80b3792",
+        "6aa0dac8372d3f23a80b37aa",
+        "6aa0dac8372d3f23a80b37c2",
+        "6aa0dac8372d3f23a80b37da",
+        "6aa0dac8372d3f23a80b37f2",
+        "6aa0dac8372d3f23a80b380a",
+        "6aa0dac8372d3f23a80b3822",
+        "6aa0dac8372d3f23a80b383a",
+        "6aa0dac8372d3f23a80b3852",
+        "6aa0dac8372d3f23a80b386a",
+        "6aa0ea17372d3f23a80b3b5f",
+        "6aa0ea17372d3f23a80b3b77",
+        "6aa0ea17372d3f23a80b3b8f",
+        "6aa0ea17372d3f23a80b3ba7",
+        "6aa0ea17372d3f23a80b3bbf",
+        "6aa0ea17372d3f23a80b3bd7",
+        "6aa0ea17372d3f23a80b3bef",
+        "6aa0ea17372d3f23a80b3c07",
+        "6aa0ea17372d3f23a80b3c1f",
+        "6aa0ea17372d3f23a80b3c37",
+        "6aa0ea17372d3f23a80b3c4f"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 32256
+    },
+    {
+      "normalizedName": "mit opencourseware calculus",
+      "canonicalId": "6a685ff1639385f167af4de6",
+      "candidateIds": [
+        "6a685ff1639385f167af4dfe",
+        "6a685ff1639385f167af4e16",
+        "6a685ff1639385f167af4e2e",
+        "6a685ff1639385f167af4e46",
+        "6a685ff1639385f167af4e5e",
+        "6a685ff1639385f167af4e76",
+        "6a685ff1639385f167af4e8e",
+        "6a685ff1639385f167af4ea6",
+        "6a685ff1639385f167af4ebe",
+        "6a686052639385f167af52ae",
+        "6a686052639385f167af52c6",
+        "6a686052639385f167af52de",
+        "6a686052639385f167af52f6",
+        "6a686052639385f167af530e",
+        "6a686052639385f167af5326",
+        "6a686052639385f167af533e",
+        "6a686052639385f167af5356",
+        "6a686052639385f167af536e",
+        "6a686052639385f167af5386",
+        "6a6860e7639385f167af577d",
+        "6a6860e7639385f167af5795",
+        "6a6860e7639385f167af57ad",
+        "6a6860e7639385f167af57c5",
+        "6a6860e7639385f167af57dd",
+        "6a6860e7639385f167af57f5",
+        "6a6860e7639385f167af580d",
+        "6a6860e7639385f167af5825",
+        "6a6860e7639385f167af583d",
+        "6a6860e7639385f167af5855",
+        "6a6861ec639385f167af5f7a",
+        "6a6861ec639385f167af5f92",
+        "6a6861ec639385f167af5faa",
+        "6a6861ec639385f167af5fc2",
+        "6a6861ec639385f167af5fda",
+        "6a6861ec639385f167af5ff2",
+        "6a6861ec639385f167af600a",
+        "6a6861ec639385f167af6022",
+        "6a6861ec639385f167af603a",
+        "6a6861ec639385f167af6052",
+        "6a6861ec639385f167af606a",
+        "6aa0dac8372d3f23a80b375e",
+        "6aa0dac8372d3f23a80b3776",
+        "6aa0dac8372d3f23a80b3793",
+        "6aa0dac8372d3f23a80b37ab",
+        "6aa0dac8372d3f23a80b37c3",
+        "6aa0dac8372d3f23a80b37db",
+        "6aa0dac8372d3f23a80b37f3",
+        "6aa0dac8372d3f23a80b380b",
+        "6aa0dac8372d3f23a80b3823",
+        "6aa0dac8372d3f23a80b383b",
+        "6aa0dac8372d3f23a80b3853",
+        "6aa0dac8372d3f23a80b386b",
+        "6aa0ea17372d3f23a80b3b60",
+        "6aa0ea17372d3f23a80b3b78",
+        "6aa0ea17372d3f23a80b3b90",
+        "6aa0ea17372d3f23a80b3ba8",
+        "6aa0ea17372d3f23a80b3bc0",
+        "6aa0ea17372d3f23a80b3bd8",
+        "6aa0ea17372d3f23a80b3bf0",
+        "6aa0ea17372d3f23a80b3c08",
+        "6aa0ea17372d3f23a80b3c20",
+        "6aa0ea17372d3f23a80b3c38",
+        "6aa0ea17372d3f23a80b3c50"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 32256
+    },
+    {
+      "normalizedName": "stanford online free high school seminars",
+      "canonicalId": "6a685ff1639385f167af4de7",
+      "candidateIds": [
+        "6a685ff1639385f167af4dff",
+        "6a685ff1639385f167af4e17",
+        "6a685ff1639385f167af4e2f",
+        "6a685ff1639385f167af4e47",
+        "6a685ff1639385f167af4e5f",
+        "6a685ff1639385f167af4e77",
+        "6a685ff1639385f167af4e8f",
+        "6a685ff1639385f167af4ea7",
+        "6a685ff1639385f167af4ebf",
+        "6a686052639385f167af52af",
+        "6a686052639385f167af52c7",
+        "6a686052639385f167af52df",
+        "6a686052639385f167af52f7",
+        "6a686052639385f167af530f",
+        "6a686052639385f167af5327",
+        "6a686052639385f167af533f",
+        "6a686052639385f167af5357",
+        "6a686052639385f167af536f",
+        "6a686052639385f167af5387",
+        "6a6860e7639385f167af577e",
+        "6a6860e7639385f167af5796",
+        "6a6860e7639385f167af57ae",
+        "6a6860e7639385f167af57c6",
+        "6a6860e7639385f167af57de",
+        "6a6860e7639385f167af57f6",
+        "6a6860e7639385f167af580e",
+        "6a6860e7639385f167af5826",
+        "6a6860e7639385f167af583e",
+        "6a6860e7639385f167af5856",
+        "6a6861ec639385f167af5f7b",
+        "6a6861ec639385f167af5f93",
+        "6a6861ec639385f167af5fab",
+        "6a6861ec639385f167af5fc3",
+        "6a6861ec639385f167af5fdb",
+        "6a6861ec639385f167af5ff3",
+        "6a6861ec639385f167af600b",
+        "6a6861ec639385f167af6023",
+        "6a6861ec639385f167af603b",
+        "6a6861ec639385f167af6053",
+        "6a6861ec639385f167af606b",
+        "6aa0dac8372d3f23a80b375f",
+        "6aa0dac8372d3f23a80b3777",
+        "6aa0dac8372d3f23a80b3794",
+        "6aa0dac8372d3f23a80b37ac",
+        "6aa0dac8372d3f23a80b37c4",
+        "6aa0dac8372d3f23a80b37dc",
+        "6aa0dac8372d3f23a80b37f4",
+        "6aa0dac8372d3f23a80b380c",
+        "6aa0dac8372d3f23a80b3824",
+        "6aa0dac8372d3f23a80b383c",
+        "6aa0dac8372d3f23a80b3854",
+        "6aa0dac8372d3f23a80b386c",
+        "6aa0ea17372d3f23a80b3b61",
+        "6aa0ea17372d3f23a80b3b79",
+        "6aa0ea17372d3f23a80b3b91",
+        "6aa0ea17372d3f23a80b3ba9",
+        "6aa0ea17372d3f23a80b3bc1",
+        "6aa0ea17372d3f23a80b3bd9",
+        "6aa0ea17372d3f23a80b3bf1",
+        "6aa0ea17372d3f23a80b3c09",
+        "6aa0ea17372d3f23a80b3c21",
+        "6aa0ea17372d3f23a80b3c39",
+        "6aa0ea17372d3f23a80b3c51"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 32256
+    },
+    {
+      "normalizedName": "college board official sat study guide",
+      "canonicalId": "6a685ff1639385f167af4de8",
+      "candidateIds": [
+        "6a685ff1639385f167af4e00",
+        "6a685ff1639385f167af4e18",
+        "6a685ff1639385f167af4e30",
+        "6a685ff1639385f167af4e48",
+        "6a685ff1639385f167af4e60",
+        "6a685ff1639385f167af4e78",
+        "6a685ff1639385f167af4e90",
+        "6a685ff1639385f167af4ea8",
+        "6a685ff1639385f167af4ec0",
+        "6a686052639385f167af52b0",
+        "6a686052639385f167af52c8",
+        "6a686052639385f167af52e0",
+        "6a686052639385f167af52f8",
+        "6a686052639385f167af5310",
+        "6a686052639385f167af5328",
+        "6a686052639385f167af5340",
+        "6a686052639385f167af5358",
+        "6a686052639385f167af5370",
+        "6a686052639385f167af5388",
+        "6a6860e7639385f167af577f",
+        "6a6860e7639385f167af5797",
+        "6a6860e7639385f167af57af",
+        "6a6860e7639385f167af57c7",
+        "6a6860e7639385f167af57df",
+        "6a6860e7639385f167af57f7",
+        "6a6860e7639385f167af580f",
+        "6a6860e7639385f167af5827",
+        "6a6860e7639385f167af583f",
+        "6a6860e7639385f167af5857",
+        "6a6861ec639385f167af5f7c",
+        "6a6861ec639385f167af5f94",
+        "6a6861ec639385f167af5fac",
+        "6a6861ec639385f167af5fc4",
+        "6a6861ec639385f167af5fdc",
+        "6a6861ec639385f167af5ff4",
+        "6a6861ec639385f167af600c",
+        "6a6861ec639385f167af6024",
+        "6a6861ec639385f167af603c",
+        "6a6861ec639385f167af6054",
+        "6a6861ec639385f167af606c",
+        "6aa0dac8372d3f23a80b3760",
+        "6aa0dac8372d3f23a80b3778",
+        "6aa0dac8372d3f23a80b3795",
+        "6aa0dac8372d3f23a80b37ad",
+        "6aa0dac8372d3f23a80b37c5",
+        "6aa0dac8372d3f23a80b37dd",
+        "6aa0dac8372d3f23a80b37f5",
+        "6aa0dac8372d3f23a80b380d",
+        "6aa0dac8372d3f23a80b3825",
+        "6aa0dac8372d3f23a80b383d",
+        "6aa0dac8372d3f23a80b3855",
+        "6aa0dac8372d3f23a80b386d",
+        "6aa0ea17372d3f23a80b3b62",
+        "6aa0ea17372d3f23a80b3b7a",
+        "6aa0ea17372d3f23a80b3b92",
+        "6aa0ea17372d3f23a80b3baa",
+        "6aa0ea17372d3f23a80b3bc2",
+        "6aa0ea17372d3f23a80b3bda",
+        "6aa0ea17372d3f23a80b3bf2",
+        "6aa0ea17372d3f23a80b3c0a",
+        "6aa0ea17372d3f23a80b3c22",
+        "6aa0ea17372d3f23a80b3c3a",
+        "6aa0ea17372d3f23a80b3c52"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 32256
+    },
+    {
+      "normalizedName": "academic excellence open access library",
+      "canonicalId": "6a685ff1639385f167af4de9",
+      "candidateIds": [
+        "6a685ff1639385f167af4e01",
+        "6a685ff1639385f167af4e19",
+        "6a685ff1639385f167af4e31",
+        "6a685ff1639385f167af4e49",
+        "6a685ff1639385f167af4e61",
+        "6a685ff1639385f167af4e79",
+        "6a685ff1639385f167af4e91",
+        "6a685ff1639385f167af4ea9",
+        "6a685ff1639385f167af4ec1",
+        "6a686052639385f167af52b1",
+        "6a686052639385f167af52c9",
+        "6a686052639385f167af52e1",
+        "6a686052639385f167af52f9",
+        "6a686052639385f167af5311",
+        "6a686052639385f167af5329",
+        "6a686052639385f167af5341",
+        "6a686052639385f167af5359",
+        "6a686052639385f167af5371",
+        "6a686052639385f167af5389",
+        "6a6860e7639385f167af5780",
+        "6a6860e7639385f167af5798",
+        "6a6860e7639385f167af57b0",
+        "6a6860e7639385f167af57c8",
+        "6a6860e7639385f167af57e0",
+        "6a6860e7639385f167af57f8",
+        "6a6860e7639385f167af5810",
+        "6a6860e7639385f167af5828",
+        "6a6860e7639385f167af5840",
+        "6a6860e7639385f167af5858",
+        "6a6861ec639385f167af5f7d",
+        "6a6861ec639385f167af5f95",
+        "6a6861ec639385f167af5fad",
+        "6a6861ec639385f167af5fc5",
+        "6a6861ec639385f167af5fdd",
+        "6a6861ec639385f167af5ff5",
+        "6a6861ec639385f167af600d",
+        "6a6861ec639385f167af6025",
+        "6a6861ec639385f167af603d",
+        "6a6861ec639385f167af6055",
+        "6a6861ec639385f167af606d",
+        "6aa0dac8372d3f23a80b3761",
+        "6aa0dac8372d3f23a80b3779",
+        "6aa0dac8372d3f23a80b3796",
+        "6aa0dac8372d3f23a80b37ae",
+        "6aa0dac8372d3f23a80b37c6",
+        "6aa0dac8372d3f23a80b37de",
+        "6aa0dac8372d3f23a80b37f6",
+        "6aa0dac8372d3f23a80b380e",
+        "6aa0dac8372d3f23a80b3826",
+        "6aa0dac8372d3f23a80b383e",
+        "6aa0dac8372d3f23a80b3856",
+        "6aa0dac8372d3f23a80b386e",
+        "6aa0ea17372d3f23a80b3b63",
+        "6aa0ea17372d3f23a80b3b7b",
+        "6aa0ea17372d3f23a80b3b93",
+        "6aa0ea17372d3f23a80b3bab",
+        "6aa0ea17372d3f23a80b3bc3",
+        "6aa0ea17372d3f23a80b3bdb",
+        "6aa0ea17372d3f23a80b3bf3",
+        "6aa0ea17372d3f23a80b3c0b",
+        "6aa0ea17372d3f23a80b3c23",
+        "6aa0ea17372d3f23a80b3c3b",
+        "6aa0ea17372d3f23a80b3c53"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 32256
+    },
+    {
+      "normalizedName": "senior peer stream advisor",
+      "canonicalId": "6a6896053557024a2db97670",
+      "candidateIds": [
+        "6a6896053557024a2db97688",
+        "6a6896053557024a2db976e8",
+        "6a6896053557024a2db97700",
+        "6a7df6fcb19e0eadfb6d6c28",
+        "6a7df6fcb19e0eadfb6d6c88",
+        "6a7df6fcb19e0eadfb6d6ca0"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 3072
+    },
+    {
+      "normalizedName": "curriculum career fit circle",
+      "canonicalId": "6a6896053557024a2db97671",
+      "candidateIds": [
+        "6a6896053557024a2db97689",
+        "6a6896053557024a2db976e9",
+        "6a6896053557024a2db97701",
+        "6a7df6fcb19e0eadfb6d6c29",
+        "6a7df6fcb19e0eadfb6d6c89",
+        "6a7df6fcb19e0eadfb6d6ca1"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 3072
+    },
+    {
+      "normalizedName": "holland riasec psychometric assessment portal",
+      "canonicalId": "6a6896053557024a2db97672",
+      "candidateIds": [
+        "6a6896053557024a2db9768a",
+        "6a6896053557024a2db976ea",
+        "6a6896053557024a2db97702",
+        "6a7df6fcb19e0eadfb6d6c2a",
+        "6a7df6fcb19e0eadfb6d6c8a",
+        "6a7df6fcb19e0eadfb6d6ca2"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 3072
+    },
+    {
+      "normalizedName": "khan academy high school orientation modules",
+      "canonicalId": "6a6896053557024a2db97673",
+      "candidateIds": [
+        "6a6896053557024a2db9768b",
+        "6a6896053557024a2db976eb",
+        "6a6896053557024a2db97703",
+        "6a7df6fcb19e0eadfb6d6c2b",
+        "6a7df6fcb19e0eadfb6d6c8b",
+        "6a7df6fcb19e0eadfb6d6ca3"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 3072
+    },
+    {
+      "normalizedName": "ib diploma cambridge international information bureau",
+      "canonicalId": "6a6896053557024a2db97674",
+      "candidateIds": [
+        "6a6896053557024a2db9768c",
+        "6a6896053557024a2db976ec",
+        "6a6896053557024a2db97704",
+        "6a7df6fcb19e0eadfb6d6c2c",
+        "6a7df6fcb19e0eadfb6d6c8c",
+        "6a7df6fcb19e0eadfb6d6ca4"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 3072
+    },
+    {
+      "normalizedName": "state board cbse academic advisory portal",
+      "canonicalId": "6a6896053557024a2db97675",
+      "candidateIds": [
+        "6a6896053557024a2db9768d",
+        "6a6896053557024a2db976ed",
+        "6a6896053557024a2db97705",
+        "6a7df6fcb19e0eadfb6d6c2d",
+        "6a7df6fcb19e0eadfb6d6c8d",
+        "6a7df6fcb19e0eadfb6d6ca5"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 3072
+    },
+    {
+      "normalizedName": "official high school curriculum stream selection guide",
+      "canonicalId": "6a6896053557024a2db97676",
+      "candidateIds": [
+        "6a6896053557024a2db9768e",
+        "6a6896053557024a2db976ee",
+        "6a6896053557024a2db97706",
+        "6a7df6fcb19e0eadfb6d6c2e",
+        "6a7df6fcb19e0eadfb6d6c8e",
+        "6a7df6fcb19e0eadfb6d6ca6"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 3072
+    },
+    {
+      "normalizedName": "academic streams career pathways directory",
+      "canonicalId": "6a6896053557024a2db97677",
+      "candidateIds": [
+        "6a6896053557024a2db9768f",
+        "6a6896053557024a2db976ef",
+        "6a6896053557024a2db97707",
+        "6a7df6fcb19e0eadfb6d6c2f",
+        "6a7df6fcb19e0eadfb6d6c8f",
+        "6a7df6fcb19e0eadfb6d6ca7"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 3072
+    },
+    {
+      "normalizedName": "psychometric stream diagnostic coaching",
+      "canonicalId": "6a6896053557024a2db97678",
+      "candidateIds": [
+        "6a6896053557024a2db97690",
+        "6a6896053557024a2db976f0",
+        "6a6896053557024a2db97708",
+        "6a7df6fcb19e0eadfb6d6c30",
+        "6a7df6fcb19e0eadfb6d6c90",
+        "6a7df6fcb19e0eadfb6d6ca8"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 3072
+    },
+    {
+      "normalizedName": "subject stream strategy tutor",
+      "canonicalId": "6a6896053557024a2db97679",
+      "candidateIds": [
+        "6a6896053557024a2db97691",
+        "6a6896053557024a2db976f1",
+        "6a6896053557024a2db97709",
+        "6a7df6fcb19e0eadfb6d6c31",
+        "6a7df6fcb19e0eadfb6d6c91",
+        "6a7df6fcb19e0eadfb6d6ca9"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 3072
+    },
+    {
+      "normalizedName": "coursera academic orientation stream prep",
+      "canonicalId": "6a6896053557024a2db9767a",
+      "candidateIds": [
+        "6a6896053557024a2db97692",
+        "6a6896053557024a2db976f2",
+        "6a6896053557024a2db9770a",
+        "6a7df6fcb19e0eadfb6d6c32",
+        "6a7df6fcb19e0eadfb6d6c92",
+        "6a7df6fcb19e0eadfb6d6caa"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 3072
+    },
+    {
+      "normalizedName": "mindler stream selection assessment track",
+      "canonicalId": "6a6896053557024a2db9767b",
+      "candidateIds": [
+        "6a6896053557024a2db97693",
+        "6a6896053557024a2db976f3",
+        "6a6896053557024a2db9770b",
+        "6a7df6fcb19e0eadfb6d6c33",
+        "6a7df6fcb19e0eadfb6d6c93",
+        "6a7df6fcb19e0eadfb6d6cab"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 3072
+    },
+    {
+      "normalizedName": "iit hyderabad academic foundation seminar",
+      "canonicalId": "6a6896053557024a2db9767c",
+      "candidateIds": [
+        "6a6896053557024a2db97694",
+        "6a6896053557024a2db976f4",
+        "6a6896053557024a2db9770c",
+        "6a7df6fcb19e0eadfb6d6c34",
+        "6a7df6fcb19e0eadfb6d6c94",
+        "6a7df6fcb19e0eadfb6d6cac"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 3072
+    },
+    {
+      "normalizedName": "bits pilani high school orientation certificate",
+      "canonicalId": "6a6896053557024a2db9767d",
+      "candidateIds": [
+        "6a6896053557024a2db97695",
+        "6a6896053557024a2db976f5",
+        "6a6896053557024a2db9770d",
+        "6a7df6fcb19e0eadfb6d6c35",
+        "6a7df6fcb19e0eadfb6d6c95",
+        "6a7df6fcb19e0eadfb6d6cad"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 3072
+    },
+    {
+      "normalizedName": "high school stream choice aptitude worksheets",
+      "canonicalId": "6a6896053557024a2db9767e",
+      "candidateIds": [
+        "6a6896053557024a2db97696",
+        "6a6896053557024a2db976f6",
+        "6a6896053557024a2db9770e",
+        "6a7df6fcb19e0eadfb6d6c36",
+        "6a7df6fcb19e0eadfb6d6c96",
+        "6a7df6fcb19e0eadfb6d6cae"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 3072
+    },
+    {
+      "normalizedName": "o reilly high school academic foundation book set",
+      "canonicalId": "6a6896053557024a2db9767f",
+      "candidateIds": [
+        "6a6896053557024a2db97697",
+        "6a6896053557024a2db976f7",
+        "6a6896053557024a2db9770f",
+        "6a7df6fcb19e0eadfb6d6c37",
+        "6a7df6fcb19e0eadfb6d6c97",
+        "6a7df6fcb19e0eadfb6d6caf"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 3072
+    },
+    {
+      "normalizedName": "naaviverse academic stream intake review",
+      "canonicalId": "6a6896053557024a2db97680",
+      "candidateIds": [
+        "6a6896053557024a2db97698",
+        "6a6896053557024a2db976f8",
+        "6a6896053557024a2db97710",
+        "6a7df6fcb19e0eadfb6d6c38",
+        "6a7df6fcb19e0eadfb6d6c98",
+        "6a7df6fcb19e0eadfb6d6cb0"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 3072
+    },
+    {
+      "normalizedName": "elite curriculum college pathway counsel",
+      "canonicalId": "6a6896053557024a2db97681",
+      "candidateIds": [
+        "6a6896053557024a2db97699",
+        "6a6896053557024a2db976f9",
+        "6a6896053557024a2db97711",
+        "6a7df6fcb19e0eadfb6d6c39",
+        "6a7df6fcb19e0eadfb6d6c99",
+        "6a7df6fcb19e0eadfb6d6cb1"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 3072
+    },
+    {
+      "normalizedName": "naaviverse stream diagnostic masterclass",
+      "canonicalId": "6a6896053557024a2db97682",
+      "candidateIds": [
+        "6a6896053557024a2db9769a",
+        "6a6896053557024a2db976fa",
+        "6a6896053557024a2db97712",
+        "6a7df6fcb19e0eadfb6d6c3a",
+        "6a7df6fcb19e0eadfb6d6c9a",
+        "6a7df6fcb19e0eadfb6d6cb2"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 3072
+    },
+    {
+      "normalizedName": "prepscholar academic stream target strategy",
+      "canonicalId": "6a6896053557024a2db97683",
+      "candidateIds": [
+        "6a6896053557024a2db9769b",
+        "6a6896053557024a2db976fb",
+        "6a6896053557024a2db97713",
+        "6a7df6fcb19e0eadfb6d6c3b",
+        "6a7df6fcb19e0eadfb6d6c9b",
+        "6a7df6fcb19e0eadfb6d6cb3"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 3072
+    },
+    {
+      "normalizedName": "ivy league high school curriculum summit",
+      "canonicalId": "6a6896053557024a2db97684",
+      "candidateIds": [
+        "6a6896053557024a2db9769c",
+        "6a6896053557024a2db976fc",
+        "6a6896053557024a2db97714",
+        "6a7df6fcb19e0eadfb6d6c3c",
+        "6a7df6fcb19e0eadfb6d6c9c",
+        "6a7df6fcb19e0eadfb6d6cb4"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 3072
+    },
+    {
+      "normalizedName": "stanford online youth academic symposium",
+      "canonicalId": "6a6896053557024a2db97685",
+      "candidateIds": [
+        "6a6896053557024a2db9769d",
+        "6a6896053557024a2db976fd",
+        "6a6896053557024a2db97715",
+        "6a7df6fcb19e0eadfb6d6c3d",
+        "6a7df6fcb19e0eadfb6d6c9d",
+        "6a7df6fcb19e0eadfb6d6cb5"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 3072
+    },
+    {
+      "normalizedName": "academic streams quarterly digest",
+      "canonicalId": "6a6896053557024a2db97686",
+      "candidateIds": [
+        "6a6896053557024a2db9769e",
+        "6a6896053557024a2db976fe",
+        "6a6896053557024a2db97716",
+        "6a7df6fcb19e0eadfb6d6c3e",
+        "6a7df6fcb19e0eadfb6d6c9e",
+        "6a7df6fcb19e0eadfb6d6cb6"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 3072
+    },
+    {
+      "normalizedName": "international baccalaureate research journal",
+      "canonicalId": "6a6896053557024a2db97687",
+      "candidateIds": [
+        "6a6896053557024a2db9769f",
+        "6a6896053557024a2db976ff",
+        "6a6896053557024a2db97717",
+        "6a7df6fcb19e0eadfb6d6c3f",
+        "6a7df6fcb19e0eadfb6d6c9f",
+        "6a7df6fcb19e0eadfb6d6cb7"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 3072
+    },
+    {
+      "normalizedName": "target school selection ranking advisor",
+      "canonicalId": "6a6896053557024a2db976a0",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c40"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "high school top scorer study circle",
+      "canonicalId": "6a6896053557024a2db976a1",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c41"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "khan academy high school subject prep",
+      "canonicalId": "6a6896053557024a2db976a2",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c42"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "albert io diagnostic practice modules",
+      "canonicalId": "6a6896053557024a2db976a3",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c43"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "state national school boards association",
+      "canonicalId": "6a6896053557024a2db976a4",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c44"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "national open learning directory",
+      "canonicalId": "6a6896053557024a2db976a5",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c45"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "ncert state board solved question papers",
+      "canonicalId": "6a6896053557024a2db976a6",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c46"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "top student study planner note taking guide",
+      "canonicalId": "6a6896053557024a2db976a7",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c47"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "academic target gpa optimization coach",
+      "canonicalId": "6a6896053557024a2db976a8",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c48"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "subject foundation tutor",
+      "canonicalId": "6a6896053557024a2db976a9",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c49"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "byju s vedantu target board test series",
+      "canonicalId": "6a6896053557024a2db976aa",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c4a"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "princeton review high school mastery track",
+      "canonicalId": "6a6896053557024a2db976ab",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c4b"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "bits pilani high school honors certificate",
+      "canonicalId": "6a6896053557024a2db976ad",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c4d"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "high school exam summary booklets",
+      "canonicalId": "6a6896053557024a2db976ae",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c4e"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "o reilly high school stem library",
+      "canonicalId": "6a6896053557024a2db976af",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c4f"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "naaviverse academic safety net audit",
+      "canonicalId": "6a6896053557024a2db976b0",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c50"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "elite high school placement counselor",
+      "canonicalId": "6a6896053557024a2db976b1",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c51"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "naaviverse top scorer exam prep plan",
+      "canonicalId": "6a6896053557024a2db976b2",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c52"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "prepscholar board high school prep",
+      "canonicalId": "6a6896053557024a2db976b3",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c53"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "harvard secondary school summer session",
+      "canonicalId": "6a6896053557024a2db976b5",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c55"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "academic target gpa excellence newsletter",
+      "canonicalId": "6a6896053557024a2db976b6",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c56"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "national secondary education review publication",
+      "canonicalId": "6a6896053557024a2db976b7",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c57"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "university alumni mentorship circle",
+      "canonicalId": "6a6896053557024a2db976b8",
+      "candidateIds": [
+        "6a6896053557024a2db97748",
+        "6a6896053557024a2db97760"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1024
+    },
+    {
+      "normalizedName": "university alumni mentorship circle",
+      "canonicalId": "6a7df6fcb19e0eadfb6d6c58",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6ce8",
+        "6a7df6fcb19e0eadfb6d6d00"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1024
+    },
+    {
+      "normalizedName": "community impact ngo project advisor",
+      "canonicalId": "6a6896053557024a2db976b9",
+      "candidateIds": [
+        "6a6896053557024a2db97749",
+        "6a6896053557024a2db97761",
+        "6a7df6fcb19e0eadfb6d6c59",
+        "6a7df6fcb19e0eadfb6d6ce9",
+        "6a7df6fcb19e0eadfb6d6d01"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 2560
+    },
+    {
+      "normalizedName": "coursera introduction to academic research writing",
+      "canonicalId": "6a6896053557024a2db976ba",
+      "candidateIds": [
+        "6a6896053557024a2db9774a",
+        "6a6896053557024a2db97762",
+        "6a7df6fcb19e0eadfb6d6c5a",
+        "6a7df6fcb19e0eadfb6d6cea",
+        "6a7df6fcb19e0eadfb6d6d02"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 2560
+    },
+    {
+      "normalizedName": "college essay guy application masterclass",
+      "canonicalId": "6a6896053557024a2db976bb",
+      "candidateIds": [
+        "6a6896053557024a2db9774b",
+        "6a6896053557024a2db97763",
+        "6a7df6fcb19e0eadfb6d6c5b",
+        "6a7df6fcb19e0eadfb6d6ceb",
+        "6a7df6fcb19e0eadfb6d6d03"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 2560
+    },
+    {
+      "normalizedName": "toastmasters international youth leadership club",
+      "canonicalId": "6a6896053557024a2db976bc",
+      "candidateIds": [
+        "6a6896053557024a2db9774c",
+        "6a6896053557024a2db97764",
+        "6a7df6fcb19e0eadfb6d6c5c",
+        "6a7df6fcb19e0eadfb6d6cec",
+        "6a7df6fcb19e0eadfb6d6d04"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 2560
+    },
+    {
+      "normalizedName": "local ymca community outreach bureau",
+      "canonicalId": "6a6896053557024a2db976bd",
+      "candidateIds": [
+        "6a6896053557024a2db9774d",
+        "6a6896053557024a2db97765",
+        "6a7df6fcb19e0eadfb6d6c5d",
+        "6a7df6fcb19e0eadfb6d6ced",
+        "6a7df6fcb19e0eadfb6d6d05"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 2560
+    },
+    {
+      "normalizedName": "fiske guide to colleges universities",
+      "canonicalId": "6a6896053557024a2db976be",
+      "candidateIds": [
+        "6a6896053557024a2db9774e",
+        "6a6896053557024a2db97766",
+        "6a7df6fcb19e0eadfb6d6c5e",
+        "6a7df6fcb19e0eadfb6d6cee",
+        "6a7df6fcb19e0eadfb6d6d06"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 2560
+    },
+    {
+      "normalizedName": "high school research publication handbook",
+      "canonicalId": "6a6896053557024a2db976bf",
+      "candidateIds": [
+        "6a6896053557024a2db9774f",
+        "6a6896053557024a2db97767",
+        "6a7df6fcb19e0eadfb6d6c5f",
+        "6a7df6fcb19e0eadfb6d6cef",
+        "6a7df6fcb19e0eadfb6d6d07"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 2560
+    },
+    {
+      "normalizedName": "admissions essay personal statement coach",
+      "canonicalId": "6a6896053557024a2db976c0",
+      "candidateIds": [
+        "6a6896053557024a2db97750",
+        "6a6896053557024a2db97768",
+        "6a7df6fcb19e0eadfb6d6c60",
+        "6a7df6fcb19e0eadfb6d6cf0",
+        "6a7df6fcb19e0eadfb6d6d08"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 2560
+    },
+    {
+      "normalizedName": "academic research paper advisor",
+      "canonicalId": "6a6896053557024a2db976c1",
+      "candidateIds": [
+        "6a6896053557024a2db97751",
+        "6a6896053557024a2db97769",
+        "6a7df6fcb19e0eadfb6d6c61",
+        "6a7df6fcb19e0eadfb6d6cf1",
+        "6a7df6fcb19e0eadfb6d6d09"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 2560
+    },
+    {
+      "normalizedName": "lumiere education research program",
+      "canonicalId": "6a6896053557024a2db976c2",
+      "candidateIds": [
+        "6a6896053557024a2db97752",
+        "6a6896053557024a2db9776a",
+        "6a7df6fcb19e0eadfb6d6c62",
+        "6a7df6fcb19e0eadfb6d6cf2",
+        "6a7df6fcb19e0eadfb6d6d0a"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 2560
+    },
+    {
+      "normalizedName": "polygence independent project track",
+      "canonicalId": "6a6896053557024a2db976c3",
+      "candidateIds": [
+        "6a6896053557024a2db97753",
+        "6a6896053557024a2db9776b",
+        "6a7df6fcb19e0eadfb6d6c63",
+        "6a7df6fcb19e0eadfb6d6cf3",
+        "6a7df6fcb19e0eadfb6d6d0b"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 2560
+    },
+    {
+      "normalizedName": "wharton global youth leadership program",
+      "canonicalId": "6a6896053557024a2db976c4",
+      "candidateIds": [
+        "6a6896053557024a2db97754",
+        "6a6896053557024a2db9776c",
+        "6a7df6fcb19e0eadfb6d6c64",
+        "6a7df6fcb19e0eadfb6d6cf4",
+        "6a7df6fcb19e0eadfb6d6d0c"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 2560
+    },
+    {
+      "normalizedName": "nift design innovation seminar",
+      "canonicalId": "6a6896053557024a2db976c5",
+      "candidateIds": [
+        "6a6896053557024a2db97755",
+        "6a6896053557024a2db9776d",
+        "6a7df6fcb19e0eadfb6d6c65",
+        "6a7df6fcb19e0eadfb6d6cf5",
+        "6a7df6fcb19e0eadfb6d6d0d"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 2560
+    },
+    {
+      "normalizedName": "harvard business review student package",
+      "canonicalId": "6a6896053557024a2db976c6",
+      "candidateIds": [
+        "6a6896053557024a2db97756",
+        "6a6896053557024a2db9776e",
+        "6a7df6fcb19e0eadfb6d6c66",
+        "6a7df6fcb19e0eadfb6d6cf6",
+        "6a7df6fcb19e0eadfb6d6d0e"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 2560
+    },
+    {
+      "normalizedName": "dale carnegie youth leadership book set",
+      "canonicalId": "6a6896053557024a2db976c7",
+      "candidateIds": [
+        "6a6896053557024a2db97757",
+        "6a6896053557024a2db9776f",
+        "6a7df6fcb19e0eadfb6d6c67",
+        "6a7df6fcb19e0eadfb6d6cf7",
+        "6a7df6fcb19e0eadfb6d6d0f"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 2560
+    },
+    {
+      "normalizedName": "naavi counselor profile essay review",
+      "canonicalId": "6a6896053557024a2db976c8",
+      "candidateIds": [
+        "6a6896053557024a2db97758",
+        "6a6896053557024a2db97770",
+        "6a7df6fcb19e0eadfb6d6c68",
+        "6a7df6fcb19e0eadfb6d6cf8",
+        "6a7df6fcb19e0eadfb6d6d10"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 2560
+    },
+    {
+      "normalizedName": "former ivy league admissions officer strategy session",
+      "canonicalId": "6a6896053557024a2db976c9",
+      "candidateIds": [
+        "6a6896053557024a2db97759",
+        "6a6896053557024a2db97771",
+        "6a7df6fcb19e0eadfb6d6c69",
+        "6a7df6fcb19e0eadfb6d6cf9",
+        "6a7df6fcb19e0eadfb6d6d11"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 2560
+    },
+    {
+      "normalizedName": "mindvalley quest for leadership impact",
+      "canonicalId": "6a6896053557024a2db976ca",
+      "candidateIds": [
+        "6a6896053557024a2db9775a",
+        "6a6896053557024a2db97772",
+        "6a7df6fcb19e0eadfb6d6c6a",
+        "6a7df6fcb19e0eadfb6d6cfa",
+        "6a7df6fcb19e0eadfb6d6d12"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 2560
+    },
+    {
+      "normalizedName": "harvard business school online leadership principles",
+      "canonicalId": "6a6896053557024a2db976cb",
+      "candidateIds": [
+        "6a6896053557024a2db9775b",
+        "6a6896053557024a2db97773",
+        "6a7df6fcb19e0eadfb6d6c6b",
+        "6a7df6fcb19e0eadfb6d6cfb",
+        "6a7df6fcb19e0eadfb6d6d13"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 2560
+    },
+    {
+      "normalizedName": "admissions leadership seminar ivy league focus",
+      "canonicalId": "6a6896053557024a2db976cc",
+      "candidateIds": [
+        "6a6896053557024a2db9775c",
+        "6a6896053557024a2db97774",
+        "6a7df6fcb19e0eadfb6d6c6c",
+        "6a7df6fcb19e0eadfb6d6cfc",
+        "6a7df6fcb19e0eadfb6d6d14"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 2560
+    },
+    {
+      "normalizedName": "columbia summer school academic program",
+      "canonicalId": "6a6896053557024a2db976cd",
+      "candidateIds": [
+        "6a6896053557024a2db9775d",
+        "6a6896053557024a2db97775",
+        "6a7df6fcb19e0eadfb6d6c6d",
+        "6a7df6fcb19e0eadfb6d6cfd",
+        "6a7df6fcb19e0eadfb6d6d15"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 2560
+    },
+    {
+      "normalizedName": "admissions research weekly digest",
+      "canonicalId": "6a6896053557024a2db976ce",
+      "candidateIds": [
+        "6a6896053557024a2db9775e",
+        "6a6896053557024a2db97776",
+        "6a7df6fcb19e0eadfb6d6c6e",
+        "6a7df6fcb19e0eadfb6d6cfe",
+        "6a7df6fcb19e0eadfb6d6d16"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 2560
+    },
+    {
+      "normalizedName": "ieee spectrum rotarian youth publication",
+      "canonicalId": "6a6896053557024a2db976cf",
+      "candidateIds": [
+        "6a6896053557024a2db9775f",
+        "6a6896053557024a2db97777",
+        "6a7df6fcb19e0eadfb6d6c6f",
+        "6a7df6fcb19e0eadfb6d6cff",
+        "6a7df6fcb19e0eadfb6d6d17"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 2560
+    },
+    {
+      "normalizedName": "open source community mentor",
+      "canonicalId": "6a6896053557024a2db976d0",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c70"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "github student community lead",
+      "canonicalId": "6a6896053557024a2db976d1",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c71"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "freecodecamp web development coding certification",
+      "canonicalId": "6a6896053557024a2db976d2",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c72"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "forage virtual internship experience",
+      "canonicalId": "6a6896053557024a2db976d3",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c73"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "harvard cs50 introduction to computer science",
+      "canonicalId": "6a6896053557024a2db976d4",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c74"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "mit opencourseware python algorithms",
+      "canonicalId": "6a6896053557024a2db976d5",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c75"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "github developer docs git workflow guide",
+      "canonicalId": "6a6896053557024a2db976d6",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c76"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "mdn web docs developer library",
+      "canonicalId": "6a6896053557024a2db976d7",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c77"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "practical career project coach",
+      "canonicalId": "6a6896053557024a2db976d8",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c78"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "developer code review specialist",
+      "canonicalId": "6a6896053557024a2db976d9",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c79"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "codecademy pro udemy project track",
+      "canonicalId": "6a6896053557024a2db976da",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c7a"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "udemy aws cloud practitioner certification prep",
+      "canonicalId": "6a6896053557024a2db976db",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c7b"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "scaler academy foundational software track",
+      "canonicalId": "6a6896053557024a2db976dc",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c7c"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "coding ninjas full stack web dev program",
+      "canonicalId": "6a6896053557024a2db976dd",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c7d"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "o reilly media technical learning subscription",
+      "canonicalId": "6a6896053557024a2db976de",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c7e"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "system design handbook by alex xu",
+      "canonicalId": "6a6896053557024a2db976df",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c7f"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "naavi tech portfolio review mentorship",
+      "canonicalId": "6a6896053557024a2db976e0",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c80"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "industry software engineer mock interview coach",
+      "canonicalId": "6a6896053557024a2db976e1",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c81"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "udacity nanodegree program",
+      "canonicalId": "6a6896053557024a2db976e2",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c82"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "springboard tech career track",
+      "canonicalId": "6a6896053557024a2db976e3",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c83"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "stanford cpd software foundations certificate",
+      "canonicalId": "6a6896053557024a2db976e4",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c84"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "iiit bangalore software pg diploma",
+      "canonicalId": "6a6896053557024a2db976e5",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c85"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "dev to tech community digest",
+      "canonicalId": "6a6896053557024a2db976e6",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c86"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "ieee software computing magazine",
+      "canonicalId": "6a6896053557024a2db976e7",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c87"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "sat ielts peer study group",
+      "canonicalId": "6a6896053557024a2db97718",
+      "candidateIds": [
+        "6a6896053557024a2db97730",
+        "6a7df6fcb19e0eadfb6d6cb8",
+        "6a7df6fcb19e0eadfb6d6cd0"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1536
+    },
+    {
+      "normalizedName": "test prep strategy advisor",
+      "canonicalId": "6a6896053557024a2db97719",
+      "candidateIds": [
+        "6a6896053557024a2db97731",
+        "6a7df6fcb19e0eadfb6d6cb9",
+        "6a7df6fcb19e0eadfb6d6cd1"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1536
+    },
+    {
+      "normalizedName": "college board official sat practice portal",
+      "canonicalId": "6a6896053557024a2db9771a",
+      "candidateIds": [
+        "6a6896053557024a2db97732",
+        "6a7df6fcb19e0eadfb6d6cba",
+        "6a7df6fcb19e0eadfb6d6cd2"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1536
+    },
+    {
+      "normalizedName": "khan academy official sat prep engine",
+      "canonicalId": "6a6896053557024a2db9771b",
+      "candidateIds": [
+        "6a6896053557024a2db97733",
+        "6a7df6fcb19e0eadfb6d6cbb",
+        "6a7df6fcb19e0eadfb6d6cd3"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1536
+    },
+    {
+      "normalizedName": "ets toefl gre official information center",
+      "canonicalId": "6a6896053557024a2db9771c",
+      "candidateIds": [
+        "6a6896053557024a2db97734",
+        "6a7df6fcb19e0eadfb6d6cbc",
+        "6a7df6fcb19e0eadfb6d6cd4"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1536
+    },
+    {
+      "normalizedName": "british council ielts advisory center",
+      "canonicalId": "6a6896053557024a2db9771d",
+      "candidateIds": [
+        "6a6896053557024a2db97735",
+        "6a7df6fcb19e0eadfb6d6cbd",
+        "6a7df6fcb19e0eadfb6d6cd5"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1536
+    },
+    {
+      "normalizedName": "official digital sat study guide",
+      "canonicalId": "6a6896053557024a2db9771e",
+      "candidateIds": [
+        "6a6896053557024a2db97736",
+        "6a7df6fcb19e0eadfb6d6cbe",
+        "6a7df6fcb19e0eadfb6d6cd6"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1536
+    },
+    {
+      "normalizedName": "ielts academic official practice book",
+      "canonicalId": "6a6896053557024a2db9771f",
+      "candidateIds": [
+        "6a6896053557024a2db97737",
+        "6a7df6fcb19e0eadfb6d6cbf",
+        "6a7df6fcb19e0eadfb6d6cd7"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1536
+    },
+    {
+      "normalizedName": "sat act intensive coaching cohort",
+      "canonicalId": "6a6896053557024a2db97720",
+      "candidateIds": [
+        "6a6896053557024a2db97738",
+        "6a7df6fcb19e0eadfb6d6cc0",
+        "6a7df6fcb19e0eadfb6d6cd8"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1536
+    },
+    {
+      "normalizedName": "english proficiency ielts toefl tutor",
+      "canonicalId": "6a6896053557024a2db97721",
+      "candidateIds": [
+        "6a6896053557024a2db97739",
+        "6a7df6fcb19e0eadfb6d6cc1",
+        "6a7df6fcb19e0eadfb6d6cd9"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1536
+    },
+    {
+      "normalizedName": "princeton review sat act course",
+      "canonicalId": "6a6896053557024a2db97722",
+      "candidateIds": [
+        "6a6896053557024a2db9773a",
+        "6a7df6fcb19e0eadfb6d6cc2",
+        "6a7df6fcb19e0eadfb6d6cda"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1536
+    },
+    {
+      "normalizedName": "magoosh ielts toefl prep track",
+      "canonicalId": "6a6896053557024a2db97723",
+      "candidateIds": [
+        "6a6896053557024a2db9773b",
+        "6a7df6fcb19e0eadfb6d6cc3",
+        "6a7df6fcb19e0eadfb6d6cdb"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1536
+    },
+    {
+      "normalizedName": "kaplan test prep academic institute",
+      "canonicalId": "6a6896053557024a2db97724",
+      "candidateIds": [
+        "6a6896053557024a2db9773c",
+        "6a7df6fcb19e0eadfb6d6cc4",
+        "6a7df6fcb19e0eadfb6d6cdc"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1536
+    },
+    {
+      "normalizedName": "manhattan prep test strategy center",
+      "canonicalId": "6a6896053557024a2db97725",
+      "candidateIds": [
+        "6a6896053557024a2db9773d",
+        "6a7df6fcb19e0eadfb6d6cc5",
+        "6a7df6fcb19e0eadfb6d6cdd"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1536
+    },
+    {
+      "normalizedName": "barron s sat act 1500 vocabulary math set",
+      "canonicalId": "6a6896053557024a2db97726",
+      "candidateIds": [
+        "6a6896053557024a2db9773e",
+        "6a7df6fcb19e0eadfb6d6cc6",
+        "6a7df6fcb19e0eadfb6d6cde"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1536
+    },
+    {
+      "normalizedName": "target test prep digital question bank",
+      "canonicalId": "6a6896053557024a2db97727",
+      "candidateIds": [
+        "6a6896053557024a2db9773f",
+        "6a7df6fcb19e0eadfb6d6cc7",
+        "6a7df6fcb19e0eadfb6d6cdf"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1536
+    },
+    {
+      "normalizedName": "naavi standardized test audit mock review",
+      "canonicalId": "6a6896053557024a2db97728",
+      "candidateIds": [
+        "6a6896053557024a2db97740",
+        "6a7df6fcb19e0eadfb6d6cc8",
+        "6a7df6fcb19e0eadfb6d6ce0"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1536
+    },
+    {
+      "normalizedName": "elite test prep private coach",
+      "canonicalId": "6a6896053557024a2db97729",
+      "candidateIds": [
+        "6a6896053557024a2db97741",
+        "6a7df6fcb19e0eadfb6d6cc9",
+        "6a7df6fcb19e0eadfb6d6ce1"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1536
+    },
+    {
+      "normalizedName": "naaviverse exam masterclass diagnostic",
+      "canonicalId": "6a6896053557024a2db9772a",
+      "candidateIds": [
+        "6a6896053557024a2db97742",
+        "6a7df6fcb19e0eadfb6d6cca",
+        "6a7df6fcb19e0eadfb6d6ce2"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1536
+    },
+    {
+      "normalizedName": "prepscholar sat 1500 guarantee program",
+      "canonicalId": "6a6896053557024a2db9772b",
+      "candidateIds": [
+        "6a6896053557024a2db97743",
+        "6a7df6fcb19e0eadfb6d6ccb",
+        "6a7df6fcb19e0eadfb6d6ce3"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1536
+    },
+    {
+      "normalizedName": "ivy league standardized testing seminar",
+      "canonicalId": "6a6896053557024a2db9772c",
+      "candidateIds": [
+        "6a6896053557024a2db97744",
+        "6a7df6fcb19e0eadfb6d6ccc",
+        "6a7df6fcb19e0eadfb6d6ce4"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1536
+    },
+    {
+      "normalizedName": "cambridge assessment english certification",
+      "canonicalId": "6a6896053557024a2db9772d",
+      "candidateIds": [
+        "6a6896053557024a2db97745",
+        "6a7df6fcb19e0eadfb6d6ccd",
+        "6a7df6fcb19e0eadfb6d6ce5"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1536
+    },
+    {
+      "normalizedName": "test prep strategy digest",
+      "canonicalId": "6a6896053557024a2db9772e",
+      "candidateIds": [
+        "6a6896053557024a2db97746",
+        "6a7df6fcb19e0eadfb6d6cce",
+        "6a7df6fcb19e0eadfb6d6ce6"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1536
+    },
+    {
+      "normalizedName": "international testing insights quarterly",
+      "canonicalId": "6a6896053557024a2db9772f",
+      "candidateIds": [
+        "6a6896053557024a2db97747",
+        "6a7df6fcb19e0eadfb6d6ccf",
+        "6a7df6fcb19e0eadfb6d6ce7"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1536
+    },
+    {
+      "normalizedName": "cmu ai summer program",
+      "canonicalId": "6a9fbff6e90c4ce2f6dce396",
+      "candidateIds": [
+        "6a9fbff6e90c4ce2f6dce3a2",
+        "6a9fbff6e90c4ce2f6dce3ae",
+        "6a9fbff6e90c4ce2f6dce3ba",
+        "6a9fbff6e90c4ce2f6dce3c6"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 2048
+    },
+    {
+      "normalizedName": "academic writing course",
+      "canonicalId": "6a9fbff6e90c4ce2f6dce3a9",
+      "candidateIds": [
+        "6a9fbff6e90c4ce2f6dce3c1"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "cmu research program",
+      "canonicalId": "6a9fbff6e90c4ce2f6dce3aa",
+      "candidateIds": [
+        "6a9fbff6e90c4ce2f6dce3b6"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "cmu research advisor",
+      "canonicalId": "6a9fbff6e90c4ce2f6dce3ac",
+      "candidateIds": [
+        "6a9fbff6e90c4ce2f6dce3b8",
+        "6a9fbff6e90c4ce2f6dce3c4"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1024
+    },
+    {
+      "normalizedName": "advanced research bootcamp",
+      "canonicalId": "6a9fbff6e90c4ce2f6dce3ad",
+      "candidateIds": [
+        "6a9fbff6e90c4ce2f6dce3b9"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "ai research journal",
+      "canonicalId": "6a9fbff6e90c4ce2f6dce3af",
+      "candidateIds": [
+        "6a9fbff6e90c4ce2f6dce3bb",
+        "6a9fbff6e90c4ce2f6dce3c7"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1024
+    },
+    {
+      "normalizedName": "college board",
+      "canonicalId": "6ab6521fef3e62c937a195d1",
+      "candidateIds": [
+        "6b058f0364ad493cc988013e"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "jhu admissions office",
+      "canonicalId": "6a9fbff7e90c4ce2f6dce40b",
+      "candidateIds": [
+        "6a9fbff7e90c4ce2f6dce417"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 512
+    },
+    {
+      "normalizedName": "edx micromasters in data science",
+      "canonicalId": "6aa00077152bea4239f63474",
+      "candidateIds": [
+        "6aa00077152bea4239f6347d",
+        "6aa00077152bea4239f63486",
+        "6aa00077152bea4239f6348f"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1536
+    },
+    {
+      "normalizedName": "mit ocw 6 00 introduction to computer science and programming in python",
+      "canonicalId": "6aa00077152bea4239f63475",
+      "candidateIds": [
+        "6aa00077152bea4239f6347e",
+        "6aa00077152bea4239f63487",
+        "6aa00077152bea4239f63490"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1536
+    },
+    {
+      "normalizedName": "expert diagnostic review",
+      "canonicalId": "6aa00077152bea4239f63478",
+      "candidateIds": [
+        "6aa00077152bea4239f63481",
+        "6aa00077152bea4239f6348a",
+        "6aa00077152bea4239f63493"
+      ],
+      "reason": "Identical normalized name, category, layer, role, price, goal, and features",
+      "differingFields": [
+        "_id",
+        "createdAt/timestamps"
+      ],
+      "estimatedSavingsBytes": 1536
+    }
+  ],
+  "likelyDuplicatesRequiringReview": [
+    {
+      "normalizedName": "university alumni mentorship circle",
+      "canonicalId": "6a6896053557024a2db976b8",
+      "candidateIds": [
+        "6a7df6fcb19e0eadfb6d6c58"
+      ],
+      "reason": "Same name, layer, and price with minor metadata formatting differences",
+      "differingFields": [
+        "goal/features whitespace or formatting"
+      ],
+      "estimatedSavingsBytes": 512
+    }
+  ],
+  "legitimateSeparateOfferings": [
+    {
+      "normalizedName": "edutechex",
+      "recordIds": [
+        "6a60b2824ec698892dbcb7f8",
+        "6a60b3b14ec698892dbcb868",
+        "6a60b42a4ec698892dbcb8a0",
+        "6a60b5f44ec698892dbcb9be",
+        "6a60b9514ec698892dbcbad6",
+        "6a619aa858b0f6e784d1bf6f",
+        "6a619b3958b0f6e784d1bfdf",
+        "6a619f6b58b0f6e784d1cc3d",
+        "6a61a01458b0f6e784d1cce5",
+        "6a61a74a58b0f6e784d1ce03",
+        "6a61a9a158b0f6e784d1cfc9",
+        "6a61ac7640d38d0d794a7965",
+        "6a61ad3040d38d0d794a7a0d"
+      ],
+      "reason": "Distinct service tier (layer), price, or offering description under the same provider/brand name (e.g. Edutechex SAT vs AP vs Tutoring)"
+    },
+    {
+      "normalizedName": "zeera",
+      "recordIds": [
+        "6a60b2d74ec698892dbcb830",
+        "6a60b4674ec698892dbcb8d8"
+      ],
+      "reason": "Distinct service tier (layer), price, or offering description under the same provider/brand name (e.g. Edutechex SAT vs AP vs Tutoring)"
+    },
+    {
+      "normalizedName": "kumon",
+      "recordIds": [
+        "6a619af358b0f6e784d1bfa7",
+        "6a619ba658b0f6e784d1c017"
+      ],
+      "reason": "Distinct service tier (layer), price, or offering description under the same provider/brand name (e.g. Edutechex SAT vs AP vs Tutoring)"
+    },
+    {
+      "normalizedName": "coursera data science specialization",
+      "recordIds": [
+        "6a685ff1639385f167af4dc5",
+        "6a685ff1639385f167af4dd0"
+      ],
+      "reason": "Distinct service tier (layer), price, or offering description under the same provider/brand name (e.g. Edutechex SAT vs AP vs Tutoring)"
+    },
+    {
+      "normalizedName": "iit hyderabad foundation program",
+      "recordIds": [
+        "6a685ff1639385f167af4dd6",
+        "6a6896053557024a2db976ac"
+      ],
+      "reason": "Distinct service tier (layer), price, or offering description under the same provider/brand name (e.g. Edutechex SAT vs AP vs Tutoring)"
+    },
+    {
+      "normalizedName": "coursera university of toronto economics specialization",
+      "recordIds": [
+        "6a7df6fcb19e0eadfb6d6bd1",
+        "6a7df6fcb19e0eadfb6d6bd9",
+        "6a7df6fcb19e0eadfb6d6bf2",
+        "6a7df6fcb19e0eadfb6d6c02"
+      ],
+      "reason": "Distinct service tier (layer), price, or offering description under the same provider/brand name (e.g. Edutechex SAT vs AP vs Tutoring)"
+    },
+    {
+      "normalizedName": "edx micromasters in economics",
+      "recordIds": [
+        "6a7df6fcb19e0eadfb6d6bd4",
+        "6a7df6fcb19e0eadfb6d6bdb",
+        "6a7df6fcb19e0eadfb6d6bf1"
+      ],
+      "reason": "Distinct service tier (layer), price, or offering description under the same provider/brand name (e.g. Edutechex SAT vs AP vs Tutoring)"
+    },
+    {
+      "normalizedName": "mit opencourseware economics",
+      "recordIds": [
+        "6a7df6fcb19e0eadfb6d6bdf",
+        "6a7df6fcb19e0eadfb6d6bf4"
+      ],
+      "reason": "Distinct service tier (layer), price, or offering description under the same provider/brand name (e.g. Edutechex SAT vs AP vs Tutoring)"
+    },
+    {
+      "normalizedName": "khan academy microeconomics course",
+      "recordIds": [
+        "6a7df6fcb19e0eadfb6d6be4",
+        "6a7df6fcb19e0eadfb6d6bf0"
+      ],
+      "reason": "Distinct service tier (layer), price, or offering description under the same provider/brand name (e.g. Edutechex SAT vs AP vs Tutoring)"
+    },
+    {
+      "normalizedName": "economics program requirements and expectations",
+      "recordIds": [
+        "6a7df6fcb19e0eadfb6d6bea",
+        "6a7df6fcb19e0eadfb6d6c0e"
+      ],
+      "reason": "Distinct service tier (layer), price, or offering description under the same provider/brand name (e.g. Edutechex SAT vs AP vs Tutoring)"
+    },
+    {
+      "normalizedName": "university of toronto economics program overview",
+      "recordIds": [
+        "6a7df6fcb19e0eadfb6d6bec",
+        "6a7df6fcb19e0eadfb6d6c09"
+      ],
+      "reason": "Distinct service tier (layer), price, or offering description under the same provider/brand name (e.g. Edutechex SAT vs AP vs Tutoring)"
+    },
+    {
+      "normalizedName": "university of toronto economics mentorship program",
+      "recordIds": [
+        "6a7df6fcb19e0eadfb6d6bfe",
+        "6a7df6fcb19e0eadfb6d6c1b"
+      ],
+      "reason": "Distinct service tier (layer), price, or offering description under the same provider/brand name (e.g. Edutechex SAT vs AP vs Tutoring)"
+    },
+    {
+      "normalizedName": "academic writing coach",
+      "recordIds": [
+        "6a9fbff6e90c4ce2f6dce3a8",
+        "6a9fbff7e90c4ce2f6dce3f5"
+      ],
+      "reason": "Distinct service tier (layer), price, or offering description under the same provider/brand name (e.g. Edutechex SAT vs AP vs Tutoring)"
+    },
+    {
+      "normalizedName": "academic writing course",
+      "recordIds": [
+        "6a9fbff6e90c4ce2f6dce3a9",
+        "6ab6521fef3e62c937a195c3",
+        "6b058f0364ad493cc9880135"
+      ],
+      "reason": "Distinct service tier (layer), price, or offering description under the same provider/brand name (e.g. Edutechex SAT vs AP vs Tutoring)"
+    },
+    {
+      "normalizedName": "the craft of research",
+      "recordIds": [
+        "6a9fbff6e90c4ce2f6dce3ab",
+        "6a9fbff6e90c4ce2f6dce3c3",
+        "6b058f0364ad493cc988011f"
+      ],
+      "reason": "Distinct service tier (layer), price, or offering description under the same provider/brand name (e.g. Edutechex SAT vs AP vs Tutoring)"
+    },
+    {
+      "normalizedName": "kaggle datasets",
+      "recordIds": [
+        "6a9fbff6e90c4ce2f6dce3b1",
+        "6ab6521fef3e62c937a195a6"
+      ],
+      "reason": "Distinct service tier (layer), price, or offering description under the same provider/brand name (e.g. Edutechex SAT vs AP vs Tutoring)"
+    },
+    {
+      "normalizedName": "kaggle",
+      "recordIds": [
+        "6a9fbff6e90c4ce2f6dce3b2",
+        "6a9fbff7e90c4ce2f6dce3eb"
+      ],
+      "reason": "Distinct service tier (layer), price, or offering description under the same provider/brand name (e.g. Edutechex SAT vs AP vs Tutoring)"
+    },
+    {
+      "normalizedName": "python for data analysis",
+      "recordIds": [
+        "6a9fbff6e90c4ce2f6dce3b7",
+        "6a9fbff7e90c4ce2f6dce3f0",
+        "6b058f0364ad493cc9880129",
+        "6b058f0364ad493cc988012b"
+      ],
+      "reason": "Distinct service tier (layer), price, or offering description under the same provider/brand name (e.g. Edutechex SAT vs AP vs Tutoring)"
+    },
+    {
+      "normalizedName": "academic writing mentor",
+      "recordIds": [
+        "6a9fbff6e90c4ce2f6dce3bc",
+        "6b058f0364ad493cc9880130"
+      ],
+      "reason": "Distinct service tier (layer), price, or offering description under the same provider/brand name (e.g. Edutechex SAT vs AP vs Tutoring)"
+    },
+    {
+      "normalizedName": "overleaf",
+      "recordIds": [
+        "6a9fbff6e90c4ce2f6dce3bd",
+        "6a9fbff6e90c4ce2f6dce3be",
+        "6a9fbff7e90c4ce2f6dce3f6"
+      ],
+      "reason": "Distinct service tier (layer), price, or offering description under the same provider/brand name (e.g. Edutechex SAT vs AP vs Tutoring)"
+    },
+    {
+      "normalizedName": "johns hopkins university",
+      "recordIds": [
+        "6a9fbff7e90c4ce2f6dce3df",
+        "6a9fbff7e90c4ce2f6dce40f"
+      ],
+      "reason": "Distinct service tier (layer), price, or offering description under the same provider/brand name (e.g. Edutechex SAT vs AP vs Tutoring)"
+    },
+    {
+      "normalizedName": "data science mentor",
+      "recordIds": [
+        "6a9fbff7e90c4ce2f6dce3e9",
+        "6b058f0364ad493cc9880124"
+      ],
+      "reason": "Distinct service tier (layer), price, or offering description under the same provider/brand name (e.g. Edutechex SAT vs AP vs Tutoring)"
+    },
+    {
+      "normalizedName": "research project coach",
+      "recordIds": [
+        "6a9fbff7e90c4ce2f6dce3ed",
+        "6ab6521fef3e62c937a195c0"
+      ],
+      "reason": "Distinct service tier (layer), price, or offering description under the same provider/brand name (e.g. Edutechex SAT vs AP vs Tutoring)"
+    },
+    {
+      "normalizedName": "latex templates",
+      "recordIds": [
+        "6a9fbff7e90c4ce2f6dce3f8",
+        "6ab6521fef3e62c937a195bc"
+      ],
+      "reason": "Distinct service tier (layer), price, or offering description under the same provider/brand name (e.g. Edutechex SAT vs AP vs Tutoring)"
+    },
+    {
+      "normalizedName": "khan academy sat",
+      "recordIds": [
+        "6a9fbff7e90c4ce2f6dce402",
+        "6b058f0364ad493cc988013d"
+      ],
+      "reason": "Distinct service tier (layer), price, or offering description under the same provider/brand name (e.g. Edutechex SAT vs AP vs Tutoring)"
+    },
+    {
+      "normalizedName": "sat prep guide",
+      "recordIds": [
+        "6a9fbff7e90c4ce2f6dce404",
+        "6ab6521fef3e62c937a195d3"
+      ],
+      "reason": "Distinct service tier (layer), price, or offering description under the same provider/brand name (e.g. Edutechex SAT vs AP vs Tutoring)"
+    },
+    {
+      "normalizedName": "common app",
+      "recordIds": [
+        "6a9fbff7e90c4ce2f6dce40e",
+        "6a9fbff7e90c4ce2f6dce413",
+        "6b058f0364ad493cc9880149",
+        "6b058f0364ad493cc988014e"
+      ],
+      "reason": "Distinct service tier (layer), price, or offering description under the same provider/brand name (e.g. Edutechex SAT vs AP vs Tutoring)"
+    },
+    {
+      "normalizedName": "application checklist",
+      "recordIds": [
+        "6a9fbff7e90c4ce2f6dce410",
+        "6b058f0364ad493cc988014b"
+      ],
+      "reason": "Distinct service tier (layer), price, or offering description under the same provider/brand name (e.g. Edutechex SAT vs AP vs Tutoring)"
+    },
+    {
+      "normalizedName": "khan academy",
+      "recordIds": [
+        "6ab6521fef3e62c937a19591",
+        "6b058f0364ad493cc988010a"
+      ],
+      "reason": "Distinct service tier (layer), price, or offering description under the same provider/brand name (e.g. Edutechex SAT vs AP vs Tutoring)"
+    },
+    {
+      "normalizedName": "jstor",
+      "recordIds": [
+        "6ab6521fef3e62c937a195bb",
+        "6b058f0364ad493cc9880119"
+      ],
+      "reason": "Distinct service tier (layer), price, or offering description under the same provider/brand name (e.g. Edutechex SAT vs AP vs Tutoring)"
+    }
+  ],
+  "insufficientEvidence": [
+    {
+      "normalizedName": "mit opencourseware",
+      "recordIds": [
+        "6a9fbff6e90c4ce2f6dce38e",
+        "6a9fbff7e90c4ce2f6dce3e3",
+        "6a9fbff7e90c4ce2f6dce3ff",
+        "6b058f0364ad493cc988010f"
+      ],
+      "reason": "Same name but one or more records have empty/insufficient description and goal metadata"
+    },
+    {
+      "normalizedName": "data science newsletter",
+      "recordIds": [
+        "6a9fbff6e90c4ce2f6dce3b3",
+        "6b058f0364ad493cc988012f"
+      ],
+      "reason": "Same name but one or more records have empty/insufficient description and goal metadata"
+    },
+    {
+      "normalizedName": "stanford online",
+      "recordIds": [
+        "6a9fbff7e90c4ce2f6dce3f3",
+        "6b058f0364ad493cc9880116"
+      ],
+      "reason": "Same name but one or more records have empty/insufficient description and goal metadata"
+    },
+    {
+      "normalizedName": "academic writing bootcamp",
+      "recordIds": [
+        "6a9fbff7e90c4ce2f6dce3fa",
+        "6b058f0364ad493cc9880121"
+      ],
+      "reason": "Same name but one or more records have empty/insufficient description and goal metadata"
+    },
+    {
+      "normalizedName": "college board",
+      "recordIds": [
+        "6a9fbff7e90c4ce2f6dce403",
+        "6ab6521fef3e62c937a195d1",
+        "6b058f0364ad493cc9880152"
+      ],
+      "reason": "Same name but one or more records have empty/insufficient description and goal metadata"
+    },
+    {
+      "normalizedName": "ets",
+      "recordIds": [
+        "6a9fbff7e90c4ce2f6dce407",
+        "6b058f0364ad493cc9880146"
+      ],
+      "reason": "Same name but one or more records have empty/insufficient description and goal metadata"
+    },
+    {
+      "normalizedName": "marketplace",
+      "recordIds": [
+        "6af6ee75e3f1e7d7462f6f49",
+        "6afaaf380d4a744b7caacf92"
+      ],
+      "reason": "Same name but one or more records have empty/insufficient description and goal metadata"
+    }
+  ]
+}

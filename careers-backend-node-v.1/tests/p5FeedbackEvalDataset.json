@@ -1,0 +1,65 @@
+{
+  "trainFeedbackEvents": [
+    { "resourceId": "s3_mkt_4", "domain": "sat", "category": "vendor", "action": "enroll", "studentEmail": "t1@naavi.ai", "stepId": "s_sat" },
+    { "resourceId": "s3_mkt_4", "domain": "sat", "category": "vendor", "action": "save", "studentEmail": "t2@naavi.ai", "stepId": "s_sat" },
+    { "resourceId": "s3_mkt_4", "domain": "sat", "category": "vendor", "action": "helpful", "studentEmail": "t3@naavi.ai", "stepId": "s_sat" },
+    { "resourceId": "s3_mkt_4", "domain": "sat", "category": "vendor", "action": "helpful", "studentEmail": "t4@naavi.ai", "stepId": "s_sat" },
+    { "resourceId": "s3_mkt_4", "domain": "sat", "category": "vendor", "action": "enroll", "studentEmail": "t5@naavi.ai", "stepId": "s_sat" },
+    { "resourceId": "s3_mkt_4", "domain": "sat", "category": "vendor", "action": "helpful", "studentEmail": "t6@naavi.ai", "stepId": "s_sat" },
+    { "resourceId": "s3_mkt_17", "domain": "sat", "category": "vendor", "action": "save", "studentEmail": "t1@naavi.ai", "stepId": "s_sat" },
+    { "resourceId": "s3_mkt_17", "domain": "sat", "category": "vendor", "action": "helpful", "studentEmail": "t2@naavi.ai", "stepId": "s_sat" },
+    { "resourceId": "s3_mkt_17", "domain": "sat", "category": "vendor", "action": "helpful", "studentEmail": "t3@naavi.ai", "stepId": "s_sat" },
+    { "resourceId": "s3_mkt_17", "domain": "sat", "category": "vendor", "action": "helpful", "studentEmail": "t4@naavi.ai", "stepId": "s_sat" },
+    { "resourceId": "s3_mkt_17", "domain": "sat", "category": "vendor", "action": "enroll", "studentEmail": "t5@naavi.ai", "stepId": "s_sat" },
+    { "resourceId": "s3_mkt_1", "domain": "university_application", "category": "mentor", "action": "enroll", "studentEmail": "t1@naavi.ai", "stepId": "s_adm" },
+    { "resourceId": "s3_mkt_1", "domain": "university_application", "category": "mentor", "action": "helpful", "studentEmail": "t2@naavi.ai", "stepId": "s_adm" },
+    { "resourceId": "s3_mkt_1", "domain": "university_application", "category": "mentor", "action": "save", "studentEmail": "t3@naavi.ai", "stepId": "s_adm" },
+    { "resourceId": "s3_mkt_1", "domain": "university_application", "category": "mentor", "action": "helpful", "studentEmail": "t4@naavi.ai", "stepId": "s_adm" },
+    { "resourceId": "s3_mkt_1", "domain": "university_application", "category": "mentor", "action": "helpful", "studentEmail": "t5@naavi.ai", "stepId": "s_adm" }
+  ],
+  "heldOutQueries": [
+    {
+      "id": "ho_sat_budget",
+      "step": { "title": "Digital SAT Preparation & Adaptive Practice", "subject": "SAT", "description": "SAT Math and Reading drills" },
+      "studentProfile": { "grade": "11", "financialSituation": "0-25L", "budgetMaxUsd": 3000, "learningPreferences": ["adaptive"] },
+      "preferredIds": ["s3_mkt_4", "s3_mkt_17"],
+      "relevantKeywords": ["sat", "standardized test", "test prep"],
+      "engagementSignals": {
+        "s3_mkt_4": { "save": 1, "enroll": 1, "notRelevant": 0 },
+        "s3_mkt_17": { "save": 1, "enroll": 1, "notRelevant": 0 }
+      }
+    },
+    {
+      "id": "ho_adm_ivy",
+      "step": { "title": "Ivy League University Application Strategy", "subject": "University Application", "description": "Former admissions consulting and essays" },
+      "studentProfile": { "grade": "12", "financialSituation": "75L+", "learningPreferences": ["consulting"] },
+      "preferredIds": ["s3_mkt_1", "s3_mkt_2"],
+      "relevantKeywords": ["admission", "application", "consulting", "essay"],
+      "engagementSignals": {
+        "s3_mkt_1": { "save": 1, "enroll": 1, "notRelevant": 0 },
+        "s3_mkt_2": { "save": 1, "enroll": 0, "notRelevant": 0 }
+      }
+    },
+    {
+      "id": "ho_sat_general",
+      "step": { "title": "SAT Exam Mastery & Mock Tests", "subject": "SAT", "description": "Timed practice exams" },
+      "studentProfile": { "grade": "11", "subjectInterests": ["sat"] },
+      "preferredIds": ["s3_mkt_4", "s3_mkt_17"],
+      "relevantKeywords": ["sat", "exam", "test prep"],
+      "engagementSignals": {
+        "s3_mkt_4": { "save": 1, "enroll": 1, "notRelevant": 0 },
+        "s3_mkt_17": { "save": 1, "enroll": 0, "notRelevant": 0 }
+      }
+    },
+    {
+      "id": "ho_adm_general",
+      "step": { "title": "Undergraduate College Application Counseling", "subject": "University Application", "description": "Common App and essay review" },
+      "studentProfile": { "grade": "12", "subjectInterests": ["admissions"] },
+      "preferredIds": ["s3_mkt_1"],
+      "relevantKeywords": ["admission", "application", "counseling", "essay"],
+      "engagementSignals": {
+        "s3_mkt_1": { "save": 1, "enroll": 1, "notRelevant": 0 }
+      }
+    }
+  ]
+}

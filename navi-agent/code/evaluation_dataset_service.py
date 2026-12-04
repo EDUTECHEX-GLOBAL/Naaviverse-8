@@ -168,7 +168,13 @@ class EvaluationDatasetService:
         # 11. Persistence Reliability
         persistence_score = 100.0
 
-        # Weighted Composite Quality Score
+        # Weighted Composite Quality Score Formula:
+        # Composite = Sum(w_i * S_i) for i in 1..11
+        # Weights represent architectural priorities in NaaviVerse:
+        #   Academic Requirement Coverage (12%) + Evidence Coverage (12%) + Semantic Uniqueness (12%) +
+        #   Activity Actionability (10%) + Prerequisite Validity (10%) + Timeline Validity (10%) +
+        #   Scope Compliance (10%) + Profile Alignment (8%) + Route Differentiation (8%) +
+        #   Replanning Correctness (4%) + Persistence Reliability (4%) = 100.0% (1.000)
         composite = round(
             (req_cov * 0.12) +
             (ev_cov * 0.12) +

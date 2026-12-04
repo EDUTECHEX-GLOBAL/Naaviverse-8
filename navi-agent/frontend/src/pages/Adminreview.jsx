@@ -878,11 +878,26 @@ export default function AdminReview() {
     setPdfLoading(false);
   };
 
+  function getAdminHeaders(includeJson = false) {
+    let token = "";
+    try {
+      token = sessionStorage.getItem("nv_auth_token") || "";
+    } catch {
+      token = "";
+    }
+    const headers = {};
+    if (includeJson) headers["Content-Type"] = "application/json";
+    if (token) headers["Authorization"] = `Bearer ${String(token).trim()}`;
+    return headers;
+  }
+
   // ── Queue load ─────────────────────────────────────────────────────────
   async function loadQueue() {
     setLoadingQueue(true); setError("");
     try {
-      const res = await fetch(`${API}/api/admin/paths?status=all`);
+      const res = await fetch(`${API}/api/admin/paths?status=all`, {
+        headers: getAdminHeaders(false),
+      });
       if (!res.ok) throw new Error("Failed to fetch paths");
       const data = await res.json();
       setPathsQueue(withLegacyMarketplaceSectionsForAdmin(data));
@@ -973,7 +988,7 @@ export default function AdminReview() {
       const adminEmail = sessionStorage.getItem("nv_session") || "Admin";
       const res = await fetch(`${API}/api/paths/${selectedPath.id}`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: getAdminHeaders(true),
         body: JSON.stringify({ roadmap_data: updatedRoadmap, status: targetStatus, edited_by: adminEmail })
       });
       if (!res.ok) throw new Error("Failed to update career path");
@@ -1002,7 +1017,7 @@ export default function AdminReview() {
       const adminEmail = sessionStorage.getItem("nv_session") || "Admin";
       const res = await fetch(`${API}/api/admin/${endpoint}`, {
         method,
-        headers: { "Content-Type": "application/json" },
+        headers: getAdminHeaders(true),
         body: JSON.stringify({
           path_id: selectedPath.id,
           alternative_index: editedRoadmap?.alternatives ? activeAltIdx : null,
@@ -1338,7 +1353,7 @@ export default function AdminReview() {
           : editedRoadmap;
       }
       const res = await fetch(`${API}/api/paths/${selectedPath.id}`, {
-        method: "PUT", headers: { "Content-Type": "application/json" },
+        method: "PUT", headers: getAdminHeaders(true),
         body: JSON.stringify({
           roadmap_data: roadmapDataToSubmit,
           status: statusToSet,

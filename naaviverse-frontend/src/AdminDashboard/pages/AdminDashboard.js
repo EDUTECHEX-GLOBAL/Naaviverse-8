@@ -76,6 +76,7 @@ function Sidebar({ sidebarOpen, setSidebarOpen }) {
           <NavItem icon={FaUserPlus} label="Subscribe" path="/admin-dashboard/admin-subscribe" setSidebarOpen={setSidebarOpen} />
           <NavItem icon={FaUsers} label="Visitors" path="/admin-dashboard/admin-visitors" setSidebarOpen={setSidebarOpen} />
           <NavItem icon={FaShieldAlt} label="Observer Quality" path="/admin-dashboard/admin-observer-quality" setSidebarOpen={setSidebarOpen} />
+          <NavItem icon={FaShieldAlt} label="Marketplace Governance" path="/admin-dashboard/admin-marketplace" setSidebarOpen={setSidebarOpen} />
           <div
             className="admin-nav-link admin-nav-link--logout"
             style={{ cursor: 'pointer' }}

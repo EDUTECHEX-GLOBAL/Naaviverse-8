@@ -5,6 +5,7 @@
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "start": "node app.js",
+    "start:staging": "node scripts/start_local_staging_marketplace.js",
     "dev": "nodemon app.js",
     "seed:programs": "node seeds/seed_generated_programs.js",
     "migrate:enrich": "node migrations/enrich_universities.js"
@@ -36,6 +37,7 @@
     "express": "^4.22.1",
     "groq-sdk": "^0.35.0",
     "http-errors": "^2.0.1",
+    "ioredis": "^6.1.0",
     "jsonwebtoken": "^9.0.2",
     "jspdf": "^4.2.1",
     "mongoose": "^7.8.3",

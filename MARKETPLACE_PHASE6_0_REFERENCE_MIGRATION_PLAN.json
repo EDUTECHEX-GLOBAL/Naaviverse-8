@@ -1,0 +1,3149 @@
+{
+  "generatedAt": "2026-11-27T11:12:21.513Z",
+  "mode": "READ_ONLY_PREFLIGHT",
+  "totalCandidateIdsWithReferences": 164,
+  "totalReferencingFieldOccurrences": 167,
+  "referencesByCollectionField": {
+    "marketplace_analytics::service_id": 164,
+    "platformsubscriptions::productId": 1,
+    "payments::productId": 2
+  },
+  "migrationBlockers": [],
+  "executionOrderRequirement": "Must migrate references in marketplace_analytics, payments, and platformsubscriptions BEFORE archiving or deleting any of these 164 candidate IDs.",
+  "mappings": [
+    {
+      "candidateId": "6a60b86b4ec698892dbcba2e",
+      "canonicalId": "6a60b62a4ec698892dbcb9f6",
+      "normalizedName": "uwezo",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a69aae947006643ca4cdd64",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a686052639385f167af5286",
+      "canonicalId": "6a685ff1639385f167af4dbe",
+      "normalizedName": "khan academy mentorship program",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a68606a639385f167af55d9",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a686052639385f167af5287",
+      "canonicalId": "6a685ff1639385f167af4dbf",
+      "normalizedName": "coursera mentorship program for data science",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a68606a639385f167af55e2",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a686052639385f167af5288",
+      "canonicalId": "6a685ff1639385f167af4dc0",
+      "normalizedName": "university of michigan online mentorship program",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a68606a639385f167af55e0",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a686052639385f167af5289",
+      "canonicalId": "6a685ff1639385f167af4dc1",
+      "normalizedName": "data science mentorship program by edx",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a68606a639385f167af55ef",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a686052639385f167af528a",
+      "canonicalId": "6a685ff1639385f167af4dc2",
+      "normalizedName": "grade 10 to master s mentorship program by mit",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a68606a639385f167af55ed",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a686052639385f167af528b",
+      "canonicalId": "6a685ff1639385f167af4dc3",
+      "normalizedName": "crash course ap physics",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a68606a639385f167af55f2",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a686052639385f167af528c",
+      "canonicalId": "6a685ff1639385f167af4dc4",
+      "normalizedName": "khan academy computer programming",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a686069639385f167af559b",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a686052639385f167af528d",
+      "canonicalId": "6a685ff1639385f167af4dc5",
+      "normalizedName": "coursera data science specialization",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a686069639385f167af5599",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a686052639385f167af5298",
+      "canonicalId": "6a685ff1639385f167af4dd0",
+      "normalizedName": "coursera data science specialization",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a68606a639385f167af55d0",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a686052639385f167af528e",
+      "canonicalId": "6a685ff1639385f167af4dc6",
+      "normalizedName": "edx data science essentials",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a686069639385f167af559d",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a686052639385f167af528f",
+      "canonicalId": "6a685ff1639385f167af4dc7",
+      "normalizedName": "datacamp data science with python",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a686069639385f167af55a1",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a686052639385f167af5290",
+      "canonicalId": "6a685ff1639385f167af4dc8",
+      "normalizedName": "university of california berkeley data science specialization",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a686069639385f167af559f",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a686052639385f167af5291",
+      "canonicalId": "6a685ff1639385f167af4dc9",
+      "normalizedName": "coursera data science specialization by johns hopkins university",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a686069639385f167af55a8",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a686052639385f167af5292",
+      "canonicalId": "6a685ff1639385f167af4dca",
+      "normalizedName": "university of michigan data science bootcamp",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a686069639385f167af55b6",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a686052639385f167af5293",
+      "canonicalId": "6a685ff1639385f167af4dcb",
+      "normalizedName": "edx data science essentials by microsoft",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a686069639385f167af55b8",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a686052639385f167af5294",
+      "canonicalId": "6a685ff1639385f167af4dcc",
+      "normalizedName": "harvard university data science course",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a686069639385f167af55bb",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a686052639385f167af5295",
+      "canonicalId": "6a685ff1639385f167af4dcd",
+      "normalizedName": "khan academy official sat prep course",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a686069639385f167af55bf",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a686052639385f167af5296",
+      "canonicalId": "6a685ff1639385f167af4dce",
+      "normalizedName": "magoosh official sat practice tests",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a686069639385f167af55bd",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a686052639385f167af5297",
+      "canonicalId": "6a685ff1639385f167af4dcf",
+      "normalizedName": "mit opencourseware mathematics",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a686069639385f167af55c8",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a686052639385f167af5299",
+      "canonicalId": "6a685ff1639385f167af4dd1",
+      "normalizedName": "edx data science micromasters",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a68606a639385f167af55d4",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a686052639385f167af529a",
+      "canonicalId": "6a685ff1639385f167af4dd2",
+      "normalizedName": "sat group coaching session",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a68607c639385f167af565a",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a6861ec639385f167af5f7e",
+      "canonicalId": "6a685ff1639385f167af4dd2",
+      "normalizedName": "sat group coaching session",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a68620d639385f167af62e7",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a6861ec639385f167af5f96",
+      "canonicalId": "6a685ff1639385f167af4dd2",
+      "normalizedName": "sat group coaching session",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a686241639385f167af644c",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3b64",
+      "canonicalId": "6a685ff1639385f167af4dd2",
+      "normalizedName": "sat group coaching session",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6aa92245465e2135c0f24358",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3b7c",
+      "canonicalId": "6a685ff1639385f167af4dd2",
+      "normalizedName": "sat group coaching session",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad9f5b16d38e85a31d8d1ba",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3bdc",
+      "canonicalId": "6a685ff1639385f167af4dd2",
+      "normalizedName": "sat group coaching session",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad60534d0f0c26cfe300788",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3c0c",
+      "canonicalId": "6a685ff1639385f167af4dd2",
+      "normalizedName": "sat group coaching session",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6adb0ce80cd88f2fd8b330d7",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a686052639385f167af529b",
+      "canonicalId": "6a685ff1639385f167af4dd3",
+      "normalizedName": "advanced subject tutoring",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a68607c639385f167af5652",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a6861ec639385f167af5f7f",
+      "canonicalId": "6a685ff1639385f167af4dd3",
+      "normalizedName": "advanced subject tutoring",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a68620d639385f167af62ed",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a6861ec639385f167af5f97",
+      "canonicalId": "6a685ff1639385f167af4dd3",
+      "normalizedName": "advanced subject tutoring",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a686241639385f167af6452",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3b65",
+      "canonicalId": "6a685ff1639385f167af4dd3",
+      "normalizedName": "advanced subject tutoring",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6aa92245465e2135c0f2434f",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3b7d",
+      "canonicalId": "6a685ff1639385f167af4dd3",
+      "normalizedName": "advanced subject tutoring",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad9f5b16d38e85a31d8d1ad",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3bdd",
+      "canonicalId": "6a685ff1639385f167af4dd3",
+      "normalizedName": "advanced subject tutoring",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad60534d0f0c26cfe300786",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3c0d",
+      "canonicalId": "6a685ff1639385f167af4dd3",
+      "normalizedName": "advanced subject tutoring",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6adb0ce80cd88f2fd8b330d5",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a686052639385f167af529c",
+      "canonicalId": "6a685ff1639385f167af4dd4",
+      "normalizedName": "coursera ap computer science",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a68607c639385f167af5654",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a6861ec639385f167af5f80",
+      "canonicalId": "6a685ff1639385f167af4dd4",
+      "normalizedName": "coursera ap computer science",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a68620d639385f167af62eb",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a6861ec639385f167af5f98",
+      "canonicalId": "6a685ff1639385f167af4dd4",
+      "normalizedName": "coursera ap computer science",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a686241639385f167af644e",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3b66",
+      "canonicalId": "6a685ff1639385f167af4dd4",
+      "normalizedName": "coursera ap computer science",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6aa92245465e2135c0f24356",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3b7e",
+      "canonicalId": "6a685ff1639385f167af4dd4",
+      "normalizedName": "coursera ap computer science",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad9f5b16d38e85a31d8d1b4",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3bde",
+      "canonicalId": "6a685ff1639385f167af4dd4",
+      "normalizedName": "coursera ap computer science",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad60534d0f0c26cfe30077e",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3c0e",
+      "canonicalId": "6a685ff1639385f167af4dd4",
+      "normalizedName": "coursera ap computer science",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6adb0ce80cd88f2fd8b330db",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a686052639385f167af529d",
+      "canonicalId": "6a685ff1639385f167af4dd5",
+      "normalizedName": "princeton review advanced prep",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a68607c639385f167af5658",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a6861ec639385f167af5f81",
+      "canonicalId": "6a685ff1639385f167af4dd5",
+      "normalizedName": "princeton review advanced prep",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a68620d639385f167af62e9",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a6861ec639385f167af5f99",
+      "canonicalId": "6a685ff1639385f167af4dd5",
+      "normalizedName": "princeton review advanced prep",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a686241639385f167af6454",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3b67",
+      "canonicalId": "6a685ff1639385f167af4dd5",
+      "normalizedName": "princeton review advanced prep",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 3,
+      "phase51ReferenceCount": 3,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "platformsubscriptions",
+          "docId": "6ad9fce73de863c2a2e4dbb2",
+          "field": "productId",
+          "valueType": "string"
+        },
+        {
+          "collection": "payments",
+          "docId": "6ad9fcc86d38e85a31d8d28e",
+          "field": "productId",
+          "valueType": "string"
+        },
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6aa92245465e2135c0f24345",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3b7f",
+      "canonicalId": "6a685ff1639385f167af4dd5",
+      "normalizedName": "princeton review advanced prep",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad9f5b16d38e85a31d8d1ab",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3bdf",
+      "canonicalId": "6a685ff1639385f167af4dd5",
+      "normalizedName": "princeton review advanced prep",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad60534d0f0c26cfe300784",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3c0f",
+      "canonicalId": "6a685ff1639385f167af4dd5",
+      "normalizedName": "princeton review advanced prep",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6adb0ce80cd88f2fd8b330d9",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a686052639385f167af529e",
+      "canonicalId": "6a685ff1639385f167af4dd6",
+      "normalizedName": "iit hyderabad foundation program",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a68607c639385f167af5656",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a6861ec639385f167af5f82",
+      "canonicalId": "6a685ff1639385f167af4dd6",
+      "normalizedName": "iit hyderabad foundation program",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a68620d639385f167af62ef",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a6861ec639385f167af5f9a",
+      "canonicalId": "6a685ff1639385f167af4dd6",
+      "normalizedName": "iit hyderabad foundation program",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a686241639385f167af6450",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3b68",
+      "canonicalId": "6a685ff1639385f167af4dd6",
+      "normalizedName": "iit hyderabad foundation program",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6aa92245465e2135c0f2433f",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3b80",
+      "canonicalId": "6a685ff1639385f167af4dd6",
+      "normalizedName": "iit hyderabad foundation program",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad9f5b16d38e85a31d8d1c2",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3be0",
+      "canonicalId": "6a685ff1639385f167af4dd6",
+      "normalizedName": "iit hyderabad foundation program",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad60534d0f0c26cfe300794",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3c10",
+      "canonicalId": "6a685ff1639385f167af4dd6",
+      "normalizedName": "iit hyderabad foundation program",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6adb0ce80cd88f2fd8b330ed",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a686052639385f167af529f",
+      "canonicalId": "6a685ff1639385f167af4dd7",
+      "normalizedName": "bits pilani online certification",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a68607c639385f167af5666",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a6861ec639385f167af5f83",
+      "canonicalId": "6a685ff1639385f167af4dd7",
+      "normalizedName": "bits pilani online certification",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a68620e639385f167af62fe",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a6861ec639385f167af5f9b",
+      "canonicalId": "6a685ff1639385f167af4dd7",
+      "normalizedName": "bits pilani online certification",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a686242639385f167af6463",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3b69",
+      "canonicalId": "6a685ff1639385f167af4dd7",
+      "normalizedName": "bits pilani online certification",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6aa92245465e2135c0f24341",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3b81",
+      "canonicalId": "6a685ff1639385f167af4dd7",
+      "normalizedName": "bits pilani online certification",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad9f5b16d38e85a31d8d1af",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3be1",
+      "canonicalId": "6a685ff1639385f167af4dd7",
+      "normalizedName": "bits pilani online certification",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad60534d0f0c26cfe300780",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3c11",
+      "canonicalId": "6a685ff1639385f167af4dd7",
+      "normalizedName": "bits pilani online certification",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6adb0ce80cd88f2fd8b330df",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a686052639385f167af52a0",
+      "canonicalId": "6a685ff1639385f167af4dd8",
+      "normalizedName": "high school science journal subscription",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a68607c639385f167af5668",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a6861ec639385f167af5f84",
+      "canonicalId": "6a685ff1639385f167af4dd8",
+      "normalizedName": "high school science journal subscription",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a68620e639385f167af62fb",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a6861ec639385f167af5f9c",
+      "canonicalId": "6a685ff1639385f167af4dd8",
+      "normalizedName": "high school science journal subscription",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a686242639385f167af6461",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3b6a",
+      "canonicalId": "6a685ff1639385f167af4dd8",
+      "normalizedName": "high school science journal subscription",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6aa92245465e2135c0f24347",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3b82",
+      "canonicalId": "6a685ff1639385f167af4dd8",
+      "normalizedName": "high school science journal subscription",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad9f5b16d38e85a31d8d1b1",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3be2",
+      "canonicalId": "6a685ff1639385f167af4dd8",
+      "normalizedName": "high school science journal subscription",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad60534d0f0c26cfe300782",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3c12",
+      "canonicalId": "6a685ff1639385f167af4dd8",
+      "normalizedName": "high school science journal subscription",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6adb0ce80cd88f2fd8b330eb",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a686052639385f167af52a1",
+      "canonicalId": "6a685ff1639385f167af4dd9",
+      "normalizedName": "o reilly student annual book set",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a68607c639385f167af566c",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a6861ec639385f167af5f85",
+      "canonicalId": "6a685ff1639385f167af4dd9",
+      "normalizedName": "o reilly student annual book set",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a68620e639385f167af6302",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a6861ec639385f167af5f9d",
+      "canonicalId": "6a685ff1639385f167af4dd9",
+      "normalizedName": "o reilly student annual book set",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a686242639385f167af6465",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3b6b",
+      "canonicalId": "6a685ff1639385f167af4dd9",
+      "normalizedName": "o reilly student annual book set",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6aa92245465e2135c0f24343",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3b83",
+      "canonicalId": "6a685ff1639385f167af4dd9",
+      "normalizedName": "o reilly student annual book set",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad9f5b16d38e85a31d8d1c4",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3be3",
+      "canonicalId": "6a685ff1639385f167af4dd9",
+      "normalizedName": "o reilly student annual book set",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad60534d0f0c26cfe300796",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3c13",
+      "canonicalId": "6a685ff1639385f167af4dd9",
+      "normalizedName": "o reilly student annual book set",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6adb0ce80cd88f2fd8b330dd",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a686052639385f167af52a2",
+      "canonicalId": "6a685ff1639385f167af4dda",
+      "normalizedName": "naaviverse academic counsel review",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a686089639385f167af56aa",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a6861ec639385f167af5f86",
+      "canonicalId": "6a685ff1639385f167af4dda",
+      "normalizedName": "naaviverse academic counsel review",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a686219639385f167af6348",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3b6c",
+      "canonicalId": "6a685ff1639385f167af4dda",
+      "normalizedName": "naaviverse academic counsel review",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6abdf57f2f1a87bb205824b8",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a686052639385f167af52a3",
+      "canonicalId": "6a685ff1639385f167af4ddb",
+      "normalizedName": "elite test prep coaching",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a686089639385f167af56a8",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a6861ec639385f167af5f87",
+      "canonicalId": "6a685ff1639385f167af4ddb",
+      "normalizedName": "elite test prep coaching",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a686219639385f167af634c",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3b6d",
+      "canonicalId": "6a685ff1639385f167af4ddb",
+      "normalizedName": "elite test prep coaching",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6abdf57f2f1a87bb205824c0",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a686052639385f167af52a4",
+      "canonicalId": "6a685ff1639385f167af4ddc",
+      "normalizedName": "naaviverse expert review plan",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a686089639385f167af56ac",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a6861ec639385f167af5f88",
+      "canonicalId": "6a685ff1639385f167af4ddc",
+      "normalizedName": "naaviverse expert review plan",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a686219639385f167af635a",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3b6e",
+      "canonicalId": "6a685ff1639385f167af4ddc",
+      "normalizedName": "naaviverse expert review plan",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6abdf57f2f1a87bb205824be",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a686052639385f167af52a5",
+      "canonicalId": "6a685ff1639385f167af4ddd",
+      "normalizedName": "prepscholar elite prep plan",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a686088639385f167af5697",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a6861ec639385f167af5f89",
+      "canonicalId": "6a685ff1639385f167af4ddd",
+      "normalizedName": "prepscholar elite prep plan",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a686219639385f167af635e",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3b6f",
+      "canonicalId": "6a685ff1639385f167af4ddd",
+      "normalizedName": "prepscholar elite prep plan",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6abdf57f2f1a87bb205824b6",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a686052639385f167af52a6",
+      "canonicalId": "6a685ff1639385f167af4dde",
+      "normalizedName": "ivy league admissions summit",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a686089639385f167af569d",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a6861ec639385f167af5f8a",
+      "canonicalId": "6a685ff1639385f167af4dde",
+      "normalizedName": "ivy league admissions summit",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a686219639385f167af634a",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3b70",
+      "canonicalId": "6a685ff1639385f167af4dde",
+      "normalizedName": "ivy league admissions summit",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6abdf57f2f1a87bb205824ca",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a686052639385f167af52a7",
+      "canonicalId": "6a685ff1639385f167af4ddf",
+      "normalizedName": "columbia high school summer program",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a686089639385f167af56ae",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a6861ec639385f167af5f8b",
+      "canonicalId": "6a685ff1639385f167af4ddf",
+      "normalizedName": "columbia high school summer program",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a686219639385f167af634e",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3b71",
+      "canonicalId": "6a685ff1639385f167af4ddf",
+      "normalizedName": "columbia high school summer program",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6abdf57f2f1a87bb205824ba",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a686052639385f167af52a8",
+      "canonicalId": "6a685ff1639385f167af4de0",
+      "normalizedName": "academic excellence newsletter",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a68606a639385f167af55dc",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a6861ec639385f167af5f8c",
+      "canonicalId": "6a685ff1639385f167af4de0",
+      "normalizedName": "academic excellence newsletter",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a6861fe639385f167af6283",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a6861ec639385f167af5fa4",
+      "canonicalId": "6a685ff1639385f167af4de0",
+      "normalizedName": "academic excellence newsletter",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a686231639385f167af63eb",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3b72",
+      "canonicalId": "6a685ff1639385f167af4de0",
+      "normalizedName": "academic excellence newsletter",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6aa921f6465e2135c0f2423b",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3b8a",
+      "canonicalId": "6a685ff1639385f167af4de0",
+      "normalizedName": "academic excellence newsletter",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad9fd0b6d38e85a31d8d2ad",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3bea",
+      "canonicalId": "6a685ff1639385f167af4de0",
+      "normalizedName": "academic excellence newsletter",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad6050fd0f0c26cfe300708",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3c02",
+      "canonicalId": "6a685ff1639385f167af4de0",
+      "normalizedName": "academic excellence newsletter",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad604a9d0f0c26cfe300395",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a686052639385f167af52a9",
+      "canonicalId": "6a685ff1639385f167af4de1",
+      "normalizedName": "ieee spectrum student subscription",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a686088639385f167af5695",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a6861ec639385f167af5f8d",
+      "canonicalId": "6a685ff1639385f167af4de1",
+      "normalizedName": "ieee spectrum student subscription",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a686219639385f167af6350",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3b73",
+      "canonicalId": "6a685ff1639385f167af4de1",
+      "normalizedName": "ieee spectrum student subscription",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6abdf57f2f1a87bb205824bc",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a6861ec639385f167af5f76",
+      "canonicalId": "6a685ff1639385f167af4de2",
+      "normalizedName": "peer cohort study group",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a6861fe639385f167af627d",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a6861ec639385f167af5f8e",
+      "canonicalId": "6a685ff1639385f167af4de2",
+      "normalizedName": "peer cohort study group",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a686231639385f167af63e9",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3b5c",
+      "canonicalId": "6a685ff1639385f167af4de2",
+      "normalizedName": "peer cohort study group",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6aa921f6465e2135c0f24230",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3b74",
+      "canonicalId": "6a685ff1639385f167af4de2",
+      "normalizedName": "peer cohort study group",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad9fd0b6d38e85a31d8d2c3",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3bd4",
+      "canonicalId": "6a685ff1639385f167af4de2",
+      "normalizedName": "peer cohort study group",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad6050ed0f0c26cfe3006ef",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3bec",
+      "canonicalId": "6a685ff1639385f167af4de2",
+      "normalizedName": "peer cohort study group",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad604a8d0f0c26cfe30037c",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a6861ec639385f167af5f77",
+      "canonicalId": "6a685ff1639385f167af4de3",
+      "normalizedName": "university admissions q a circle",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a6861fe639385f167af627f",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a6861ec639385f167af5f8f",
+      "canonicalId": "6a685ff1639385f167af4de3",
+      "normalizedName": "university admissions q a circle",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a686231639385f167af63f1",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3b5d",
+      "canonicalId": "6a685ff1639385f167af4de3",
+      "normalizedName": "university admissions q a circle",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6aa921f6465e2135c0f24232",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3b75",
+      "canonicalId": "6a685ff1639385f167af4de3",
+      "normalizedName": "university admissions q a circle",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad9fd0b6d38e85a31d8d2b3",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3bd5",
+      "canonicalId": "6a685ff1639385f167af4de3",
+      "normalizedName": "university admissions q a circle",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad6050fd0f0c26cfe3006f7",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3bed",
+      "canonicalId": "6a685ff1639385f167af4de3",
+      "normalizedName": "university admissions q a circle",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad604a8d0f0c26cfe30037a",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a6861ec639385f167af5f78",
+      "canonicalId": "6a685ff1639385f167af4de4",
+      "normalizedName": "khan academy standardized test prep",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a6861fe639385f167af6281",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a6861ec639385f167af5f90",
+      "canonicalId": "6a685ff1639385f167af4de4",
+      "normalizedName": "khan academy standardized test prep",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a686231639385f167af63fb",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3b5e",
+      "canonicalId": "6a685ff1639385f167af4de4",
+      "normalizedName": "khan academy standardized test prep",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6aa921f6465e2135c0f24236",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3b76",
+      "canonicalId": "6a685ff1639385f167af4de4",
+      "normalizedName": "khan academy standardized test prep",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad9fd0b6d38e85a31d8d2af",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3bd6",
+      "canonicalId": "6a685ff1639385f167af4de4",
+      "normalizedName": "khan academy standardized test prep",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad6050fd0f0c26cfe30070c",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3bee",
+      "canonicalId": "6a685ff1639385f167af4de4",
+      "normalizedName": "khan academy standardized test prep",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad604a9d0f0c26cfe300397",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a6861ec639385f167af5f79",
+      "canonicalId": "6a685ff1639385f167af4de5",
+      "normalizedName": "albert io ap practice modules",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a6861fe639385f167af6286",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a6861ec639385f167af5f91",
+      "canonicalId": "6a685ff1639385f167af4de5",
+      "normalizedName": "albert io ap practice modules",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a686231639385f167af63fd",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3b5f",
+      "canonicalId": "6a685ff1639385f167af4de5",
+      "normalizedName": "albert io ap practice modules",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6aa921f6465e2135c0f24234",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3b77",
+      "canonicalId": "6a685ff1639385f167af4de5",
+      "normalizedName": "albert io ap practice modules",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad9fd0b6d38e85a31d8d2c5",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3bd7",
+      "canonicalId": "6a685ff1639385f167af4de5",
+      "normalizedName": "albert io ap practice modules",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad6050ed0f0c26cfe3006f1",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3bef",
+      "canonicalId": "6a685ff1639385f167af4de5",
+      "normalizedName": "albert io ap practice modules",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad604a8d0f0c26cfe30037e",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a6861ec639385f167af5f7a",
+      "canonicalId": "6a685ff1639385f167af4de6",
+      "normalizedName": "mit opencourseware calculus",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a6861fe639385f167af6297",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a6861ec639385f167af5f92",
+      "canonicalId": "6a685ff1639385f167af4de6",
+      "normalizedName": "mit opencourseware calculus",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a686231639385f167af6409",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3b60",
+      "canonicalId": "6a685ff1639385f167af4de6",
+      "normalizedName": "mit opencourseware calculus",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6aa921f6465e2135c0f24249",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3b78",
+      "canonicalId": "6a685ff1639385f167af4de6",
+      "normalizedName": "mit opencourseware calculus",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad9fd0b6d38e85a31d8d2b5",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3bd8",
+      "canonicalId": "6a685ff1639385f167af4de6",
+      "normalizedName": "mit opencourseware calculus",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad6050fd0f0c26cfe3006f5",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3bf0",
+      "canonicalId": "6a685ff1639385f167af4de6",
+      "normalizedName": "mit opencourseware calculus",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad604a9d0f0c26cfe300399",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a6861ec639385f167af5f7b",
+      "canonicalId": "6a685ff1639385f167af4de7",
+      "normalizedName": "stanford online free high school seminars",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a6861fe639385f167af629b",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a6861ec639385f167af5f93",
+      "canonicalId": "6a685ff1639385f167af4de7",
+      "normalizedName": "stanford online free high school seminars",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a686231639385f167af6405",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3b61",
+      "canonicalId": "6a685ff1639385f167af4de7",
+      "normalizedName": "stanford online free high school seminars",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6aa921f6465e2135c0f2424b",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3b79",
+      "canonicalId": "6a685ff1639385f167af4de7",
+      "normalizedName": "stanford online free high school seminars",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 2,
+      "phase51ReferenceCount": 2,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "payments",
+          "docId": "6ad9fd266d38e85a31d8d31a",
+          "field": "productId",
+          "valueType": "string"
+        },
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad9fd0b6d38e85a31d8d2b1",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3bd9",
+      "canonicalId": "6a685ff1639385f167af4de7",
+      "normalizedName": "stanford online free high school seminars",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad6050ed0f0c26cfe3006ed",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3bf1",
+      "canonicalId": "6a685ff1639385f167af4de7",
+      "normalizedName": "stanford online free high school seminars",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad604a8d0f0c26cfe300386",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a6861ec639385f167af5f7c",
+      "canonicalId": "6a685ff1639385f167af4de8",
+      "normalizedName": "college board official sat study guide",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a6861fe639385f167af6295",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a6861ec639385f167af5f94",
+      "canonicalId": "6a685ff1639385f167af4de8",
+      "normalizedName": "college board official sat study guide",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a686231639385f167af6407",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3b62",
+      "canonicalId": "6a685ff1639385f167af4de8",
+      "normalizedName": "college board official sat study guide",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6aa921f6465e2135c0f24239",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3b7a",
+      "canonicalId": "6a685ff1639385f167af4de8",
+      "normalizedName": "college board official sat study guide",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad9fd0b6d38e85a31d8d2ab",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3bda",
+      "canonicalId": "6a685ff1639385f167af4de8",
+      "normalizedName": "college board official sat study guide",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad6050fd0f0c26cfe30070a",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3bf2",
+      "canonicalId": "6a685ff1639385f167af4de8",
+      "normalizedName": "college board official sat study guide",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad604a8d0f0c26cfe300388",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a6861ec639385f167af5f7d",
+      "canonicalId": "6a685ff1639385f167af4de9",
+      "normalizedName": "academic excellence open access library",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a6861fe639385f167af6299",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a6861ec639385f167af5f95",
+      "canonicalId": "6a685ff1639385f167af4de9",
+      "normalizedName": "academic excellence open access library",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6a686231639385f167af640f",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3b63",
+      "canonicalId": "6a685ff1639385f167af4de9",
+      "normalizedName": "academic excellence open access library",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6aa921f6465e2135c0f2424d",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3b7b",
+      "canonicalId": "6a685ff1639385f167af4de9",
+      "normalizedName": "academic excellence open access library",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad9fd0b6d38e85a31d8d2c7",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3bdb",
+      "canonicalId": "6a685ff1639385f167af4de9",
+      "normalizedName": "academic excellence open access library",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad6050ed0f0c26cfe3006f3",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa0ea17372d3f23a80b3bf3",
+      "canonicalId": "6a685ff1639385f167af4de9",
+      "normalizedName": "academic excellence open access library",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad604a8d0f0c26cfe30038a",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a7df6fcb19e0eadfb6d6ca0",
+      "canonicalId": "6a6896053557024a2db97670",
+      "normalizedName": "senior peer stream advisor",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad9eceacbaa32bc042e3ec7",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a7df6fcb19e0eadfb6d6ca1",
+      "canonicalId": "6a6896053557024a2db97671",
+      "normalizedName": "curriculum career fit circle",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad9eceacbaa32bc042e3ecd",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a7df6fcb19e0eadfb6d6ca2",
+      "canonicalId": "6a6896053557024a2db97672",
+      "normalizedName": "holland riasec psychometric assessment portal",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad9eceacbaa32bc042e3ecb",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a7df6fcb19e0eadfb6d6ca3",
+      "canonicalId": "6a6896053557024a2db97673",
+      "normalizedName": "khan academy high school orientation modules",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad9eceacbaa32bc042e3edd",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a7df6fcb19e0eadfb6d6ca4",
+      "canonicalId": "6a6896053557024a2db97674",
+      "normalizedName": "ib diploma cambridge international information bureau",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad9eceacbaa32bc042e3edf",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a7df6fcb19e0eadfb6d6ca5",
+      "canonicalId": "6a6896053557024a2db97675",
+      "normalizedName": "state board cbse academic advisory portal",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad9eceacbaa32bc042e3ec5",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a7df6fcb19e0eadfb6d6ca6",
+      "canonicalId": "6a6896053557024a2db97676",
+      "normalizedName": "official high school curriculum stream selection guide",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad9eceacbaa32bc042e3edb",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a7df6fcb19e0eadfb6d6ca7",
+      "canonicalId": "6a6896053557024a2db97677",
+      "normalizedName": "academic streams career pathways directory",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad9eceacbaa32bc042e3ec9",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6a7df6fcb19e0eadfb6d6cb6",
+      "canonicalId": "6a6896053557024a2db97686",
+      "normalizedName": "academic streams quarterly digest",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6ad9eceacbaa32bc042e3ec3",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa00077152bea4239f6347d",
+      "canonicalId": "6aa00077152bea4239f63474",
+      "normalizedName": "edx micromasters in data science",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6aa000b0dbf12f3bd19eb90c",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    },
+    {
+      "candidateId": "6aa00077152bea4239f6347e",
+      "canonicalId": "6aa00077152bea4239f63475",
+      "normalizedName": "mit ocw 6 00 introduction to computer science and programming in python",
+      "canonicalExists": true,
+      "canonicalActive": true,
+      "payloadMatchesCanonical": true,
+      "liveReferenceCount": 1,
+      "phase51ReferenceCount": 1,
+      "safeToMigrateAndThenDelete": true,
+      "referencingDocuments": [
+        {
+          "collection": "marketplace_analytics",
+          "docId": "6aa000b0dbf12f3bd19eb90e",
+          "field": "service_id",
+          "valueType": "ObjectId"
+        }
+      ]
+    }
+  ]
+}

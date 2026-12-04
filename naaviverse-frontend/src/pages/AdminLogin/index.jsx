@@ -65,6 +65,9 @@ const AdminLogin = () => {
 
             if (response.status === 200) {
                 localStorage.setItem("adminuser", JSON.stringify({ email }));
+                if (response.data?.token) {
+                    localStorage.setItem("adminToken", response.data.token);
+                }
                 navigate('/admin/dashboard/accountants');
             }
         } catch (error) {

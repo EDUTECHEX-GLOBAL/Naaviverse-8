@@ -217,7 +217,9 @@ export default function StudentProgressDashboard({
       setShowMarketplaceModal(true);
       setMarketplaceFilter("all");
       const titleParam = encodeURIComponent(actTitle);
-      const res = await fetch(`/api/marketplace/recommendations/${pathId}/${targetId}?title=${titleParam}`);
+      const catParam = encodeURIComponent(profile?.activeSegment || "academic");
+      const subParam = encodeURIComponent(profile?.subSegment || "");
+      const res = await fetch(`/api/marketplace/recommendations/${pathId}/${targetId}?title=${titleParam}&view=macro&budget_tier=free&content_category=${catParam}&sub_segment=${subParam}`);
       if (res.ok) {
         const data = await res.json();
         setMarketplaceData({

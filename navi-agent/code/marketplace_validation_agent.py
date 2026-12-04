@@ -132,7 +132,9 @@ class MarketplaceValidationAgent:
             if provider_type in ["official_exam_body", "government_consular", "university_portal"]:
                 official_count += 1
 
-            # ── 1. URL VALIDITY & SOURCE RELIABILITY ──
+            # ── 1. HTTPS SECURITY & DOMAIN INTEGRITY AUDIT ──
+            # In Naavi's trust framework, every student resource link must be secure HTTPS and verified.
+            # Hallucinated or placeholder domains (e.g. 'example.com', 'dummy.edu') are flagged as CRITICAL.
             if not url or not url.startswith("https://"):
                 issues.append(AgentIssue(
                     severity=IssueSeverity.CRITICAL,
@@ -158,6 +160,8 @@ class MarketplaceValidationAgent:
                     ))
 
             # ── 2. PRICE & RATING INTEGRITY (ANTI-FABRICATION) ──
+            # Prevents AI hallucination of review ratings (>5.0 or <1.0) and contradictory pricing
+            # (e.g. marked is_free=True while carrying a positive dollar amount).
             if rating < 1.0 or rating > 5.0:
                 issues.append(AgentIssue(
                     severity=IssueSeverity.CRITICAL,

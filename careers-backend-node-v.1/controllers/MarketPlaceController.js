@@ -3,12 +3,87 @@ const marketplaceModel = require("../models/MarketplaceModel");
 const stepModel = require("../models/StepsModel");
 const {
   getRankedMarketplaceItems,
-  trackMarketplaceEvent,
   recalculateAllMarketplaceScores,
 } = require("../services/MarketplaceRankingService");
+const {
+  enqueueAnalyticsEvent,
+  claimEvent,
+  processClaimedEvent,
+  inspectPermanentlyFailedEvents,
+  replayPermanentlyFailedEvent,
+} = require("../services/MarketplaceEventBufferService");
+const { s3MarketplaceService } = require("../services/S3MarketplaceService");
+const { ragMarketplaceService } = require("../services/RagMarketplaceService");
+const { ragTelemetryService } = require("../services/RagTelemetryService");
+const { sharedCacheService } = require("../services/SharedCacheService");
+const { marketplaceIntelligenceService } = require("../services/MarketplaceIntelligenceService");
+const { marketplaceAdminIntelligenceService } = require("../services/MarketplaceAdminIntelligenceService");
+const { marketplaceTransactionService } = require("../services/MarketplaceTransactionService");
+const { partnerManagementService } = require("../services/PartnerManagementService");
 
 // [OK] Activity logging
 const { logEvent } = require("./ActivityController");
+
+// ─────────────────────────────────────────────────────────────────────────────
+// HELPER — load & filter S3 Excel Marketplace items safely (no mock fallback)
+// ─────────────────────────────────────────────────────────────────────────────
+async function loadS3MarketplaceItems({ layer, category, partner_email } = {}) {
+  try {
+    const { items, metadata } = await s3MarketplaceService.getMarketplaceDataset();
+    let filtered = items;
+
+    if (partner_email && String(partner_email).trim()) {
+      // S3 directory records do not belong to a specific registered partner email
+      filtered = [];
+    }
+    if (layer) {
+      const targetLayer = String(layer).toLowerCase().trim();
+      filtered = filtered.filter((i) => (i.layer || "macro").toLowerCase() === targetLayer);
+    }
+    if (category && category !== "all") {
+      const targetCat = String(category).toLowerCase().trim();
+      filtered = filtered.filter(
+        (i) => (i.category || i.role || "").toLowerCase() === targetCat
+      );
+    }
+
+    return { items: filtered, metadata, error: null };
+  } catch (err) {
+    console.error(`[S3Marketplace] Unable to load dataset (${err.code || "ERROR"}): ${err.message}`);
+    return {
+      items: [],
+      metadata: null,
+      error: {
+        code: err.code || "S3_ERROR",
+        message: err.message,
+        statusCode: err.statusCode || 503,
+      },
+    };
+  }
+}
+
+function mergeMarketplaceItems(primaryItems = [], s3Items = []) {
+  const merged = [...primaryItems];
+  const seenIds = new Set(primaryItems.map((i) => String(i._id)));
+  const seenNames = new Set(
+    primaryItems.map(
+      (i) => `${(i.name || "").toLowerCase().trim()}_${(i.layer || "macro").toLowerCase().trim()}_${(i.category || i.role || "").toLowerCase().trim()}`
+    )
+  );
+
+  for (const item of s3Items) {
+    const idKey = String(item._id);
+    const nameKey = `${(item.name || "").toLowerCase().trim()}_${(item.layer || "macro").toLowerCase().trim()}_${(item.category || item.role || "").toLowerCase().trim()}`;
+    if (seenIds.has(idKey) || seenNames.has(nameKey)) {
+      continue;
+    }
+    seenIds.add(idKey);
+    seenNames.add(nameKey);
+    merged.push(item);
+  }
+
+  return merged;
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // HELPER — fetch partner display info from email
@@ -65,16 +140,17 @@ const addMarketplaceItem = async (req, res) => {
     if (partner_email) {
       const { displayName, partnerType } = await getPartnerInfo(partner_email);
       logEvent({
-        role:        "partner",
-        email:       partner_email,
+        role: "partner",
+        email: partner_email,
         displayName,
         partnerType,
-        eventType:   "listing",
-        title:       `Marketplace Listing Added: ${name || "New Item"}`,
-        desc:        `Added "${name || "New Item"}" (${layer} · ${access || "free"}) to marketplace`,
+        eventType: "listing",
+        title: `Marketplace Listing Added: ${name || "New Item"}`,
+        desc: `Added "${name || "New Item"}" (${layer} · ${access || "free"}) to marketplace`,
       }).catch(err => console.error("logEvent addMarketplaceItem error:", err));
     }
 
+    invalidateDbMarketplaceCache();
     return res.json({ status: true, data: item });
   } catch (error) {
     console.error("addMarketplaceItem error:", error);
@@ -209,7 +285,7 @@ const getMarketplaceItemsByStep = async (req, res) => {
                     layer: (refItem.layer || lay).toLowerCase(),
                   });
                 }
-              } catch (_) {}
+              } catch (_) { }
             }
           } else if (typeof entry === "object" && entry.name && String(entry.name).trim()) {
             // Embedded marketplace item object (saved from partner step modal)
@@ -257,13 +333,17 @@ const getMarketplaceItemsByStep = async (req, res) => {
       }
     }
 
-    // 3. Filter by layer if specific layer query is passed
-    let finalItems = combined;
+    // 3. Enrich with S3 Excel Marketplace items (respecting layer & category)
+    const s3Result = await loadS3MarketplaceItems({ layer, category });
+    const mergedItems = mergeMarketplaceItems(combined, s3Result.items);
+
+    // 4. Filter by layer if specific layer query is passed
+    let finalItems = mergedItems;
     if (layer) {
       finalItems = finalItems.filter((i) => (i.layer || "macro").toLowerCase() === layer.toLowerCase());
     }
 
-    // 4. Filter by category if requested
+    // 5. Filter by category if requested
     if (category && category !== "all") {
       finalItems = finalItems.filter(
         (i) => (i.category || i.role || "").toLowerCase() === category.toLowerCase()
@@ -277,7 +357,12 @@ const getMarketplaceItemsByStep = async (req, res) => {
     };
 
     const ranked = await getRankedMarketplaceItems(finalItems, userContext);
-    return res.json({ status: true, data: ranked });
+    return res.json({
+      status: true,
+      data: ranked,
+      ...(s3Result.metadata ? { datasetMetadata: s3Result.metadata } : {}),
+      ...(s3Result.error ? { s3Error: s3Result.error } : {}),
+    });
   } catch (err) {
     console.error("getMarketplaceItemsByStep error:", err);
     res.status(500).json({ status: false, message: err.message });
@@ -293,8 +378,34 @@ const getAllMarketplaceItems = async (req, res) => {
     if (req.query.layer) filter.layer = req.query.layer;
     if (req.query.category) filter.category = req.query.category;
     if (req.query.partner_email) filter.partner_email = req.query.partner_email.trim();
-    const items = await getRankedMarketplaceItems(filter);
-    res.json({ status: true, data: items });
+
+    const [dbItems, s3Result] = await Promise.all([
+      marketplaceModel.find(filter).lean(),
+      loadS3MarketplaceItems({
+        layer: req.query.layer,
+        category: req.query.category,
+        partner_email: req.query.partner_email,
+      }),
+    ]);
+
+    if (s3Result.error && dbItems.length === 0 && !req.query.partner_email) {
+      return res.status(s3Result.error.statusCode || 503).json({
+        status: false,
+        message: s3Result.error.message,
+        code: s3Result.error.code,
+      });
+    }
+
+    const merged = mergeMarketplaceItems(dbItems, s3Result.items);
+    const items = await getRankedMarketplaceItems(merged, {
+      searchQuery: req.query.searchQ || req.query.intent || "",
+    });
+    res.json({
+      status: true,
+      data: items,
+      ...(s3Result.metadata ? { datasetMetadata: s3Result.metadata } : {}),
+      ...(s3Result.error ? { s3Error: s3Result.error } : {}),
+    });
   } catch (err) {
     console.error("getAllMarketplaceItems error:", err);
     res.status(500).json({ status: false, message: err.message });
@@ -324,16 +435,17 @@ const linkMarketplaceToStep = async (req, res) => {
       const { displayName, partnerType } = await getPartnerInfo(updated.partner_email);
       const action = step_id ? "Linked to Step" : "Unlinked from Step";
       logEvent({
-        role:        "partner",
-        email:       updated.partner_email,
+        role: "partner",
+        email: updated.partner_email,
         displayName,
         partnerType,
-        eventType:   "listing",
-        title:       `Marketplace Item ${action}: ${updated.name || "Item"}`,
-        desc:        `"${updated.name || "Item"}" ${step_id ? "linked to a step" : "unlinked from step"}`,
+        eventType: "listing",
+        title: `Marketplace Item ${action}: ${updated.name || "Item"}`,
+        desc: `"${updated.name || "Item"}" ${step_id ? "linked to a step" : "unlinked from step"}`,
       }).catch(err => console.error("logEvent linkMarketplaceToStep error:", err));
     }
 
+    invalidateDbMarketplaceCache();
     return res.json({ status: true, data: updated });
   } catch (error) {
     console.error("linkMarketplaceToStep error:", error);
@@ -349,53 +461,54 @@ const updateMarketplaceItem = async (req, res) => {
   try {
     const { id } = req.params;
     const updateData = req.body;
-    
+
     // Remove fields that shouldn't be updated
     delete updateData._id;
     delete updateData.createdAt;
     delete updateData.updatedAt;
     delete updateData.__v;
-    
+
     // Find the original item before update for logging
     const originalItem = await marketplaceModel.findById(id);
     if (!originalItem) {
-      return res.status(404).json({ 
-        status: false, 
-        message: "Marketplace item not found" 
+      return res.status(404).json({
+        status: false,
+        message: "Marketplace item not found"
       });
     }
-    
+
     // Update the item
     const updatedItem = await marketplaceModel.findByIdAndUpdate(
       id,
       { $set: updateData },
       { new: true, runValidators: true }
     );
-    
+
     // [OK] Log marketplace listing updated
     if (updatedItem?.partner_email) {
       const { displayName, partnerType } = await getPartnerInfo(updatedItem.partner_email);
       logEvent({
-        role:        "partner",
-        email:       updatedItem.partner_email,
+        role: "partner",
+        email: updatedItem.partner_email,
         displayName,
         partnerType,
-        eventType:   "listing",
-        title:       `Marketplace Listing Updated: ${updatedItem.name || "Item"}`,
-        desc:        `Updated "${updatedItem.name || "Item"}" (${updatedItem.layer} · ${updatedItem.access || "free"}) in marketplace`,
+        eventType: "listing",
+        title: `Marketplace Listing Updated: ${updatedItem.name || "Item"}`,
+        desc: `Updated "${updatedItem.name || "Item"}" (${updatedItem.layer} · ${updatedItem.access || "free"}) in marketplace`,
       }).catch(err => console.error("logEvent updateMarketplaceItem error:", err));
     }
-    
-    return res.json({ 
-      status: true, 
+
+    invalidateDbMarketplaceCache();
+    return res.json({
+      status: true,
       message: "Item updated successfully",
-      data: updatedItem 
+      data: updatedItem
     });
   } catch (error) {
     console.error("updateMarketplaceItem error:", error);
-    res.status(500).json({ 
-      status: false, 
-      message: error.message 
+    res.status(500).json({
+      status: false,
+      message: error.message
     });
   }
 };
@@ -414,8 +527,30 @@ const getMarketplaceRankings = async (req, res) => {
       stepId: req.query.step_id || "",
     };
 
-    const items = await getRankedMarketplaceItems(filter, userContext);
-    return res.json({ status: true, data: items });
+    const [dbItems, s3Result] = await Promise.all([
+      marketplaceModel.find(filter).lean(),
+      loadS3MarketplaceItems({
+        layer: req.query.layer,
+        category: req.query.category,
+      }),
+    ]);
+
+    if (s3Result.error && dbItems.length === 0) {
+      return res.status(s3Result.error.statusCode || 503).json({
+        status: false,
+        message: s3Result.error.message,
+        code: s3Result.error.code,
+      });
+    }
+
+    const merged = mergeMarketplaceItems(dbItems, s3Result.items);
+    const items = await getRankedMarketplaceItems(merged, userContext);
+    return res.json({
+      status: true,
+      data: items,
+      ...(s3Result.metadata ? { datasetMetadata: s3Result.metadata } : {}),
+      ...(s3Result.error ? { s3Error: s3Result.error } : {}),
+    });
   } catch (err) {
     console.error("getMarketplaceRankings error:", err);
     return res.status(500).json({ status: false, message: err.message });
@@ -433,7 +568,7 @@ const getMarketplaceItemScoreBreakdown = async (req, res) => {
     const MarketplaceAnalytics = require("../models/MarketplaceAnalyticsModel");
     const { calculateMarketplaceScore } = require("../services/MarketplaceRankingService");
     const analytics = await MarketplaceAnalytics.findOne({ service_id: id }).lean();
-    
+
     const userContext = {
       searchQuery: req.query.searchQ || "",
       pathId: req.query.path_id || item.path_id || "",
@@ -473,6 +608,10 @@ const updateMarketplaceAnalytics = async (req, res) => {
       value,
       rating,
       partner_email,
+      idempotencyKey,
+      actorId,
+      tenantId,
+      asyncBuffer,
     } = req.body;
 
     const itemId = service_id || serviceId || marketplaceItemId;
@@ -483,20 +622,68 @@ const updateMarketplaceAnalytics = async (req, res) => {
       });
     }
 
-    const analytics = await trackMarketplaceEvent({
+    const resolvedIdemKey = idempotencyKey || req.headers["x-idempotency-key"] || null;
+    const clientKeyProvided = Boolean(resolvedIdemKey && String(resolvedIdemKey).trim());
+    const enqueued = await enqueueAnalyticsEvent({
+      idempotencyKey: resolvedIdemKey,
       serviceId: itemId,
       action,
       value,
       rating,
       partnerEmail: partner_email,
+      actorId: actorId || req.user?.email || "",
+      tenantId: tenantId || "naavi-mock",
     });
 
-    if (!analytics) {
-      return res.status(404).json({ status: false, message: "Marketplace item not found" });
+    if (!enqueued.accepted) {
+      return res.status(enqueued.statusCode).json({
+        status: enqueued.statusCode === 200,
+        code: enqueued.reason,
+        eventId: enqueued.eventId,
+        duplicate: enqueued.statusCode === 200,
+        retrySafe: true,
+        idempotencyKeySource: "client_supplied",
+      });
     }
 
-    return res.json({ status: true, data: analytics });
+    const retrySafetyMeta = clientKeyProvided
+      ? {
+          retrySafe: true,
+          idempotencyKeySource: "client_supplied",
+        }
+      : {
+          retrySafe: false,
+          idempotencyKeySource: "server_generated",
+          warning: "No client idempotencyKey provided; retries of this request are not deduplicated.",
+        };
+
+    const bufferOnly =
+      asyncBuffer === true ||
+      process.env.NAAVI_EVENT_BUFFER_MODE === "true" ||
+      process.env.NAAVI_EVENT_WORKER_ENABLED === "true";
+
+    if (bufferOnly) {
+      return res.status(202).json({
+        status: true,
+        buffered: true,
+        eventId: enqueued.eventId,
+        ...retrySafetyMeta,
+        data: { status: "PENDING", eventId: enqueued.eventId },
+      });
+    }
+
+    const claimed = await claimEvent({ eventId: enqueued.eventId, workerId: "api_inline_worker" });
+    const processed = await processClaimedEvent(claimed);
+    return res.json({
+      status: true,
+      eventId: enqueued.eventId,
+      ...retrySafetyMeta,
+      data: processed,
+    });
   } catch (err) {
+    if (err && /Marketplace item not found|Invalid serviceId/i.test(err.message)) {
+      return res.status(404).json({ status: false, message: err.message });
+    }
     console.error("updateMarketplaceAnalytics error:", err);
     return res.status(500).json({ status: false, message: err.message });
   }
@@ -517,6 +704,23 @@ const recalculateMarketplaceRankings = async (req, res) => {
 const getMarketplaceItemById = async (req, res) => {
   try {
     const { id } = req.params;
+
+    if (String(id).startsWith("s3_mkt_")) {
+      try {
+        const s3Item = await s3MarketplaceService.getItemById(id);
+        if (!s3Item) {
+          return res.status(404).json({ status: false, message: "Marketplace item not found" });
+        }
+        return res.json({ status: true, data: s3Item });
+      } catch (err) {
+        return res.status(err.statusCode || 503).json({
+          status: false,
+          message: err.message,
+          code: err.code || "S3_ERROR",
+        });
+      }
+    }
+
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({ status: false, message: "Invalid ID format" });
     }
@@ -524,7 +728,7 @@ const getMarketplaceItemById = async (req, res) => {
     if (!item) {
       return res.status(404).json({ status: false, message: "Marketplace item not found" });
     }
-    
+
     // Enrich with dynamic checkoutType based on registered partner
     const Partner = require("../models/PartnerModel");
     if (item.partner_email) {
@@ -541,7 +745,7 @@ const getMarketplaceItemById = async (req, res) => {
     } else {
       item.checkoutType = "internal";
     }
-    
+
     return res.json({ status: true, data: item });
   } catch (err) {
     console.error("getMarketplaceItemById error:", err);
@@ -623,7 +827,7 @@ const getAllPurchases = async (req, res) => {
       const initials = clientName.split(" ").map(w => w[0]).join("").slice(0, 2).toUpperCase() || "U";
       const dt = new Date(p.date || p.createdAt);
       const isToday = new Date().toDateString() === dt.toDateString();
-      const formattedDate = isToday 
+      const formattedDate = isToday
         ? `Today, ${dt.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`
         : dt.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
@@ -654,7 +858,7 @@ const getAllPurchases = async (req, res) => {
       const initials = user.slice(0, 2).toUpperCase();
       const dt = new Date(p.createdAt);
       const isToday = new Date().toDateString() === dt.toDateString();
-      const formattedDate = isToday 
+      const formattedDate = isToday
         ? `Today, ${dt.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`
         : dt.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
@@ -710,6 +914,1484 @@ const getAllPurchases = async (req, res) => {
   }
 };
 
+// GET /api/marketplace/s3/status
+const getS3MarketplaceStatus = async (req, res) => {
+  try {
+    const status = s3MarketplaceService.getCacheStatus();
+    return res.json({ status: true, data: status });
+  } catch (err) {
+    console.error("getS3MarketplaceStatus error:", err);
+    return res.status(500).json({ status: false, message: err.message });
+  }
+};
+
+// POST /api/marketplace/s3/refresh
+const refreshS3Marketplace = async (req, res) => {
+  try {
+    const { items, metadata } = await s3MarketplaceService.refreshMarketplaceDataset();
+    return res.json({
+      status: true,
+      message: `Refreshed ${items.length} Marketplace records from S3`,
+      data: {
+        count: items.length,
+        metadata,
+      },
+    });
+  } catch (err) {
+    console.error(`refreshS3Marketplace error (${err.code || "ERROR"}):`, err.message);
+    return res.status(err.statusCode || 503).json({
+      status: false,
+      message: err.message,
+      code: err.code || "S3_ERROR",
+    });
+  }
+};
+
+const DB_MARKETPLACE_CACHE_TTL_MS = Number(process.env.DB_MARKETPLACE_CACHE_TTL_MS) || 60 * 1000;
+const dbMarketplaceCache = new Map();
+const DB_MARKETPLACE_PROJECTION =
+  "_id name role category layer access cost goal outcomes duration features discount partner_email step_id path_id status createdAt updatedAt";
+
+function invalidateDbMarketplaceCache() {
+  dbMarketplaceCache.clear();
+  sharedCacheService.delPrefix("db_mkt:").catch(() => { });
+}
+
+async function loadCachedDbMarketplaceItems(layer = "") {
+  const cacheKey = layer ? String(layer).toLowerCase().trim() : "all";
+  const sharedKey = `db_mkt:${cacheKey}`;
+  const cached = dbMarketplaceCache.get(cacheKey);
+  const now = Date.now();
+  if (cached && now - cached.cachedAtMs < DB_MARKETPLACE_CACHE_TTL_MS) {
+    return { items: cached.items, dbSignature: cached.signature, cacheHit: true };
+  }
+
+  if (sharedCacheService.getMode() === "redis") {
+    const shared = await sharedCacheService.get(sharedKey);
+    if (shared && Array.isArray(shared.items)) {
+      dbMarketplaceCache.set(cacheKey, { ...shared, cachedAtMs: now });
+      return { items: shared.items, dbSignature: shared.signature, cacheHit: true };
+    }
+  }
+
+  const dbFilter = { status: "active" };
+  if (layer) dbFilter.layer = cacheKey;
+
+  let query = marketplaceModel.find(dbFilter);
+  if (typeof query.select === "function") {
+    query = query.select(DB_MARKETPLACE_PROJECTION);
+  }
+  const items = await query.lean();
+
+  let maxUpdatedMs = 0;
+  for (const it of items) {
+    const ts = it.updatedAt ? new Date(it.updatedAt).getTime() : 0;
+    if (ts > maxUpdatedMs) maxUpdatedMs = ts;
+  }
+  const signature = `${items.length}:${maxUpdatedMs}`;
+
+  dbMarketplaceCache.set(cacheKey, {
+    items,
+    signature,
+    cachedAtMs: now,
+  });
+  if (sharedCacheService.getMode() === "redis") {
+    await sharedCacheService.set(sharedKey, { items, signature }, DB_MARKETPLACE_CACHE_TTL_MS);
+  }
+
+  return { items, dbSignature: signature, cacheHit: false };
+}
+
+function normalizeContentCategory(rawCat = "") {
+  const c = String(rawCat || "").toLowerCase().trim();
+  if (!c) return "academic";
+  if (c.includes("job") || c.includes("career")) return "jobs";
+  if (c.includes("non_academic") || c.includes("non-academic") || c.includes("mental") || c.includes("counsel") || c.includes("wellbeing")) return "non_academic";
+  if (c.includes("school") || c.includes("k12") || c.includes("k-12")) return "school_k12";
+  if (c.includes("academ") || c.includes("research")) return "academic";
+  return c;
+}
+
+function normalizePartnerCategory(rawPartnerCat = "") {
+  const p = String(rawPartnerCat || "").toLowerCase().trim();
+  if (!p || p === "all") return "";
+  if (p.startsWith("mentor")) return "mentor";
+  if (p.startsWith("vendor")) return "vendor";
+  if (p.startsWith("institut")) return "institution";
+  if (p.startsWith("distribut")) return "distributor";
+  return p;
+}
+
+function parseNumericCost(rawCost) {
+  if (rawCost === null || rawCost === undefined || rawCost === "") return null;
+  if (typeof rawCost === "number") return Number.isFinite(rawCost) ? rawCost : null;
+  const s = String(rawCost).trim().toLowerCase();
+  if (!s || s === "na" || s === "n/a" || s === "tbd" || s === "unknown") return null;
+  if (s === "free" || s === "0" || s === "₹0" || s === "$0" || s === "100% free") return 0;
+  const match = s.match(/(\d[\d,]*(?:\.\d+)?)/);
+  if (!match) return null;
+  const n = Number(match[1].replace(/,/g, ""));
+  return Number.isFinite(n) ? n : null;
+}
+
+function inferCurrencyFromRaw(rawValue, context = {}) {
+  if (rawValue === null || rawValue === undefined || typeof rawValue === "number") return null;
+  const s = String(rawValue).trim();
+  if (!s) return null;
+  // Prefer explicit currency codes and unambiguous symbols
+  if (/(?:^|\s)(?:C\$|CAD)\b/i.test(s)) return "CAD";
+  if (/(?:^|\s)(?:A\$|AUD)\b/i.test(s)) return "AUD";
+  if (/(?:^|\s)(?:S\$|SGD)\b/i.test(s)) return "SGD";
+  if (/(?:^|\s)(?:HK\$|HKD)\b/i.test(s)) return "HKD";
+  if (/(?:^|\s)(?:NZ\$|NZD)\b/i.test(s)) return "NZD";
+  if (/₹|\bINR\b|\bRs\.?\b/i.test(s)) return "INR";
+  if (/€|\bEUR\b/i.test(s)) return "EUR";
+  if (/£|\bGBP\b/i.test(s)) return "GBP";
+  if (/\bUSD\b/i.test(s) || /(?:^|[^A-Za-z])US\$\s*\d/i.test(s)) {
+    return "USD";
+  }
+  // Bare "$" is ambiguous unless reliable US dataset-level country/region context is present
+  if (/(?:^|[^A-Za-z])\$\s*\d/.test(s)) {
+    const country = String(context.country || "").trim().toLowerCase();
+    const region = String(context.region || context.usRegion || "").trim().toLowerCase();
+    const isUsSource =
+      ["us", "usa", "united states", "united states of america"].includes(country) ||
+      ["us", "usa", "united states"].includes(region);
+    if (isUsSource) return "USD";
+    return null;
+  }
+  return null;
+}
+
+function resolvePriceAndCurrency(rawCost, rawPrice, explicitCurrency, context = {}) {
+  const rawValue = rawCost !== undefined && rawCost !== null && String(rawCost).trim() !== ""
+    ? rawCost
+    : (rawPrice !== undefined && rawPrice !== null && String(rawPrice).trim() !== "" ? rawPrice : null);
+  const numericCost = parseNumericCost(rawValue);
+
+  const cleanExplicit = explicitCurrency !== undefined && explicitCurrency !== null
+    ? String(explicitCurrency).trim().toUpperCase()
+    : "";
+  const hasExplicit = Boolean(cleanExplicit) && !["NA", "N/A", "NULL", "UNDEFINED", "UNKNOWN"].includes(cleanExplicit);
+  const currency = hasExplicit ? cleanExplicit : inferCurrencyFromRaw(rawValue, context);
+
+  let costDisplay = "Price unavailable";
+  let currencyUnknown = false;
+  if (numericCost === 0) {
+    costDisplay = "Free";
+  } else if (numericCost !== null) {
+    if (currency) {
+      costDisplay = `${currency} ${numericCost}`;
+    } else {
+      currencyUnknown = true;
+      costDisplay = `${numericCost} (currency unspecified)`;
+    }
+  }
+
+  return {
+    price: numericCost,
+    currency,
+    currencyUnknown,
+    costDisplay,
+    rawPrice: rawValue !== null && rawValue !== undefined ? String(rawValue) : null,
+  };
+}
+
+function normalizeResourceName(rawName = "") {
+  return String(rawName || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function isRepeatedCandidateEligible(candidate, minRelevanceScore = 40) {
+  if (!candidate || candidate.relevanceScore === null || candidate.relevanceScore === undefined) {
+    return false;
+  }
+  const numericScore = Number(candidate.relevanceScore);
+  return Number.isFinite(numericScore) && numericScore >= minRelevanceScore;
+}
+
+function getPriceThresholdConfig() {
+  const warnings = [];
+  const parsePos = (envKey) => {
+    const raw = process.env[envKey];
+    if (raw === undefined || String(raw).trim() === "") {
+      warnings.push(`${envKey} is not configured`);
+      return null;
+    }
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n <= 0) {
+      warnings.push(`${envKey} has invalid value '${raw}'`);
+      return null;
+    }
+    return n;
+  };
+  return {
+    microMaxInr: parsePos("NAAVI_MICRO_MAX_PRICE_INR"),
+    microMaxUsd: parsePos("NAAVI_MICRO_MAX_PRICE_USD"),
+    nanoMinInr: parsePos("NAAVI_NANO_MIN_PRICE_INR"),
+    nanoMinUsd: parsePos("NAAVI_NANO_MIN_PRICE_USD"),
+    warnings,
+  };
+}
+
+function matchesViewTier(item, view, budgetTier, thresholdCfg = null) {
+  const v = String(view || "macro").toLowerCase().trim();
+  const explicitLayer = String(item.layer || "").toLowerCase().trim();
+  if (["macro", "micro", "nano"].includes(explicitLayer) && explicitLayer !== v) {
+    return false;
+  }
+  if (item.source_type === "generated") {
+    const expectedCredits = v === "macro" ? 0 : v === "micro" ? 2 : v === "nano" ? 4 : null;
+    if (expectedCredits === null) return false;
+    return Number(item.creditCost ?? expectedCredits) === expectedCredits && item.url === null;
+  }
+  const priceInfo = resolvePriceAndCurrency(item.cost, item.price, item.currency);
+  const numericCost = priceInfo.price;
+  const accessLower = String(item.access || item.cost_display || "").toLowerCase();
+  const isExplicitFree = numericCost === 0 || accessLower === "free" || accessLower.includes("100% free");
+  const currency = priceInfo.currency;
+  const cfg = thresholdCfg || getPriceThresholdConfig();
+
+  if (v === "macro" || budgetTier === "free") {
+    // Macro: free resources or generated guidance; never paid or unknown price
+    if (numericCost !== null && numericCost > 0) return false;
+    return isExplicitFree || item.source_type === "generated";
+  }
+
+  if (v === "micro") {
+    // Micro: affordable paid resources; currency-aware threshold (never compare INR vs USD)
+    if (isExplicitFree) return false;
+    const maxForCurrency = currency === "USD" ? cfg.microMaxUsd : currency === "INR" ? cfg.microMaxInr : null;
+    if (maxForCurrency !== null && numericCost !== null && numericCost > maxForCurrency) {
+      return false;
+    }
+    return numericCost === null || numericCost > 0;
+  }
+
+  if (v === "nano") {
+    // Nano: premium resources & 1-on-1 mentorship/advising; currency-aware threshold
+    if (isExplicitFree) return false;
+    const roleCat = normalizePartnerCategory(item.category || item.role || "");
+    const isOneOnOne = roleCat === "mentor" || /1-on-1|1:1|mentorship|advis|coaching/i.test(`${item.name || ""} ${item.description || ""}`);
+    const minForCurrency = currency === "USD" ? cfg.nanoMinUsd : currency === "INR" ? cfg.nanoMinInr : null;
+    if (minForCurrency !== null && numericCost !== null) {
+      return numericCost >= minForCurrency || isOneOnOne;
+    }
+    return isOneOnOne || (numericCost !== null && numericCost > 0);
+  }
+
+  return true;
+}
+
+function extractStudentGrade(stepContext = {}) {
+  const raw = `${stepContext.grade || ""} ${stepContext.stage || ""} ${stepContext.stepTitle || ""}`.toLowerCase();
+  const m = raw.match(/(?:class|grade)\s*(\d{1,2})/);
+  if (m) return Number(m[1]);
+  if (/\bmiddle school\b/.test(raw)) return 7;
+  return null;
+}
+
+function buildCandidateText(item = {}) {
+  const metaGradeFocus = String(item.gradeFocus || item.metadata?.["Grade Focus"] || "");
+  const metaServices = String(item.metadata?.["Services Offered"] || "");
+  const metaNotes = String(item.metadata?.["Notes & Description"] || "");
+  const structuredDomain = String(item.domain || item.subject || item.category || "");
+  return `${item.name || item.title || ""} ${item.description || item.goal || ""} ${item.features || ""} ${item.outcomes || ""} ${structuredDomain} ${metaGradeFocus} ${metaServices} ${metaNotes}`.toLowerCase();
+}
+
+function buildStepText(stepContext = {}) {
+  return `${stepContext.stepTitle || ""} ${stepContext.stepDescription || ""} ${stepContext.subject || ""} ${stepContext.curriculum || ""} ${stepContext.grade || ""} ${stepContext.stage || ""} ${stepContext.goal || ""}`.toLowerCase();
+}
+
+function evaluateCategoryAndSubSegment(item, contentCategory, subSegment = "", stepContext = {}) {
+  const stepText = buildStepText(stepContext);
+  const hay = buildCandidateText(item);
+  const titleLower = String(item.name || item.title || "").toLowerCase();
+  const subSeg = String(subSegment || "").toLowerCase().trim();
+
+  const isDataScienceOrAnalytics = /\b(data science|data analytics|machine learning|deep learning|business analytics)\b/.test(hay);
+  const isUsCollegePrep = /\b(sat|act|bluebook|common app|us admissions|university admissions|college admissions|college prep|university rankings|f-1 visa|sevis|ds-160|ivy league)\b/.test(hay);
+  const isStrictAcademic = /\b(cbse|ncert|ap physics|ap calculus|sat|act|ielts|toefl|usaco|university admissions|college prep|gpa|academic target)\b/.test(hay);
+  const isJobCareerItem = /\b(resume|cv|mock interview|job seeker|career prep|ats|software engineer mock|placement)\b/.test(hay);
+
+  if (contentCategory === "jobs") {
+    if (isUsCollegePrep && !/\b(college|university|admissions|sat|act)\b/.test(stepText)) {
+      return { allowed: false, reason: "wrong_content_category" };
+    }
+    if (isStrictAcademic && !/\b(career|job|interview|resume|software|engineer|data|portfolio)\b/.test(hay)) {
+      return { allowed: false, reason: "wrong_content_category" };
+    }
+    if (/\b(high school|class \d+|grade \d+|ncert|cbse|middle school|k-12)\b/.test(hay) && !/\b(high school|k-12)\b/.test(stepText)) {
+      return { allowed: false, reason: "wrong_content_category" };
+    }
+    if ((subSeg === "career_prep" || subSeg === "interview_prep") && /\b(university rankings|application writing club|craft of research)\b/.test(titleLower)) {
+      return { allowed: false, reason: "wrong_sub_segment" };
+    }
+    return { allowed: true, reason: null };
+  }
+
+  if (contentCategory === "non_academic") {
+    const isWellnessStep = subSeg === "mental_health" || /\b(stress|anxiety|burnout|mental health|counselling|counseling|wellness|wellbeing|mindfulness|emotional)\b/.test(stepText);
+    const isGrowthStep = subSeg === "personal_growth" || /\b(confidence|motivation|leadership|public speaking|communication|habit)\b/.test(stepText);
+    const hasWellnessEvidence = /\b(stress|anxiety|burnout|mental health|mental wellbeing|wellbeing|wellness|mindfulness|meditation|coping|emotional|counselling|counseling|therapy|relaxation|resilience)\b/.test(hay);
+    const hasGrowthEvidence = /\b(confidence|motivation|leadership|public speaking|communication|mindset|resilience|personal growth|self-esteem)\b/.test(hay);
+
+    if (isWellnessStep && !hasWellnessEvidence) {
+      const isAcademicOrTech = isStrictAcademic || isDataScienceOrAnalytics || /\b(study circle|orientation|open access library|economics|forage|logistics|supply chain|software|coding|math|physics|nift|design)\b/.test(hay);
+      return { allowed: false, reason: isAcademicOrTech ? "wrong_content_category" : "wrong_sub_segment" };
+    }
+    if (isGrowthStep && !hasGrowthEvidence && !hasWellnessEvidence) {
+      return { allowed: false, reason: "wrong_sub_segment" };
+    }
+    if (isStrictAcademic && !/\b(gpa|question paper|ncert|cbse|syllabus|board exam)\b/.test(stepText)) {
+      return { allowed: false, reason: "wrong_content_category" };
+    }
+    const isUnrelatedTechnicalOrOpsItem = /\b(logistics|inventory|supply chain|warehouse|accounting|erp|devops|kubernetes|docker)\b/.test(hay);
+    if ((isWellnessStep || isGrowthStep) && isUnrelatedTechnicalOrOpsItem) {
+      return { allowed: false, reason: "wrong_content_category" };
+    }
+    return { allowed: true, reason: null };
+  }
+
+  if (contentCategory === "school_k12") {
+    if (isDataScienceOrAnalytics && !/\b(data science|machine learning|analytics)\b/.test(stepText)) {
+      return { allowed: false, reason: "wrong_content_category" };
+    }
+    if (isUsCollegePrep && !/\b(sat|act|college|university|admissions|abroad)\b/.test(stepText)) {
+      return { allowed: false, reason: "wrong_content_category" };
+    }
+    if (isJobCareerItem && !/\b(career|job|resume|interview)\b/.test(stepText)) {
+      return { allowed: false, reason: "wrong_content_category" };
+    }
+    const isUniversityAiOrCs = /\b(cmu|carnegie mellon|mit|stanford|harvard|ai online|artificial intelligence|machine learning|economist's guide to economics)\b/.test(hay);
+    if (isUniversityAiOrCs && !/\b(ai|artificial intelligence|machine learning|college|university|economics)\b/.test(stepText)) {
+      return { allowed: false, reason: "wrong_content_category" };
+    }
+    const isCompetitiveEntrancePrep = /\b(jee|neet|neet-ug|iit-jee|aiims)\b/.test(hay);
+    if (isCompetitiveEntrancePrep && !/\b(jee|neet|neet-ug|iit-jee|aiims)\b/.test(stepText)) {
+      return { allowed: false, reason: "wrong_content_category" };
+    }
+    return { allowed: true, reason: null };
+  }
+
+  if (contentCategory === "academic") {
+    const isStudyAbroadOrUndergrad = subSeg === "study_abroad" || subSeg === "undergrad" || /\b(bachelor|undergraduate|university admission|college admission|common app)\b/.test(stepText);
+    if (isStudyAbroadOrUndergrad && /\b(resume coach|job seeker|mock interview coach|middle school|grade [1-8]|class [1-8])\b/.test(hay)) {
+      return { allowed: false, reason: "wrong_sub_segment" };
+    }
+    if (/\b(resume preparation|job seeker|ats resume|salary negotiation)\b/.test(hay) && !/\b(career|job|resume|internship)\b/.test(stepText)) {
+      return { allowed: false, reason: "wrong_content_category" };
+    }
+    return { allowed: true, reason: null };
+  }
+
+  return { allowed: true, reason: null };
+}
+
+function evaluateGradeAndStage(item, stepContext = {}, contentCategory = "academic") {
+  const stepText = buildStepText(stepContext);
+  const hay = buildCandidateText(item);
+  const metaGradeFocus = String(item.gradeFocus || item.duration || item.metadata?.["Grade Focus"] || "").toLowerCase();
+  const hasExplicitGradeMeta = Boolean(metaGradeFocus.trim()) || /\b(class \d+|grade \d+|k-12|middle school|high school|undergraduate|university|college-level|graduate|phd)\b/.test(hay);
+  const gradeMetadataMissing = !hasExplicitGradeMeta;
+
+  const studentGrade = extractStudentGrade(stepContext);
+  const isSchoolLevel = contentCategory === "school_k12" || (studentGrade !== null && studentGrade <= 10);
+  const itemIsUniversityOrGrad = /\b(linear algebra done right|university-level|undergraduate|college-level|graduate|phd|doctoral|stanford cpd)\b/.test(hay) ||
+    (/\b(calculus|ap physics|ap calculus|ap chemistry)\b/.test(hay) && !/\b(ap |calculus|linear algebra)\b/.test(stepText));
+
+  if (isSchoolLevel && itemIsUniversityOrGrad) {
+    return { allowed: false, reason: "grade_or_stage_mismatch", gradeMetadataMissing };
+  }
+  if (studentGrade !== null && studentGrade <= 8) {
+    if (/\b(ap |sat|act|gre|gmat|college prep)\b/.test(hay) && !/\b(ap |sat|act)\b/.test(stepText)) {
+      return { allowed: false, reason: "grade_or_stage_mismatch", gradeMetadataMissing };
+    }
+  }
+  const stepWantsUndergrad = /\b(bachelor|undergraduate|university admission|college admission)\b/.test(stepText);
+  if (stepWantsUndergrad && /\b(middle school|class [1-8]\b|grade [1-8]\b)\b/.test(hay)) {
+    return { allowed: false, reason: "grade_or_stage_mismatch", gradeMetadataMissing };
+  }
+
+  return { allowed: true, reason: null, gradeMetadataMissing };
+}
+
+function evaluateTopicRelevance(item, stepContext = {}) {
+  const stepText = buildStepText(stepContext);
+  const titleLower = String(item.name || item.title || "").toLowerCase();
+  const hay = buildCandidateText(item);
+  const matchedSignals = [];
+
+  // 1. Data Science / Analytics must not match school Science / Physics steps
+  const stepIsNaturalScience = /\b(force|pressure|laws of motion|mechanics|physics|chemistry|biology|optics|thermodynamics)\b/.test(stepText) &&
+    !/\b(data science|machine learning|analytics)\b/.test(stepText);
+  if (stepIsNaturalScience && /\b(data science|data analytics|machine learning|business analytics)\b/.test(hay)) {
+    return { allowed: false, reason: "unrelated_topic", tier: null, matchedSignals };
+  }
+
+  // 2. Quadratic / Linear Equations / SAT Math must not match Linear Algebra, Calculus, or generic Readiness Assessments
+  const stepIsSchoolAlgebra = /\b(quadratic|linear equations|polynomials|factorization|discriminant|sat)\b/.test(stepText) &&
+    !/\b(calculus|linear algebra)\b/.test(stepText);
+  if (stepIsSchoolAlgebra) {
+    if (/\b(linear algebra|calculus|differential equations|real analysis)\b/.test(hay)) {
+      return { allowed: false, reason: "unrelated_topic", tier: null, matchedSignals };
+    }
+    if (/\breadiness assessment\b/.test(titleLower) && !/\b(quadratic|algebra|linear equations|class 10|cbse)\b/.test(hay)) {
+      return { allowed: false, reason: "unrelated_topic", tier: null, matchedSignals };
+    }
+  }
+
+  // 3. School subject alignment (Bio/Chem/Science vs Math/Physics)
+  const stepWantsMath = /\b(math|mathematics|algebra|geometry|calculus|trigonometry|quadratic|linear equations)\b/.test(stepText);
+  const stepWantsPhysics = /\b(physics|mechanics|force|pressure|laws of motion|electromagnetism)\b/.test(stepText);
+  const itemHasMath = /\b(math|mathematics|algebra|geometry|calculus|trigonometry|quadratic)\b/.test(hay);
+  const itemHasPhysics = /\b(physics|mechanics|force|pressure|newton|motion|electromagnetism)\b/.test(hay);
+  if (stepWantsPhysics && !stepWantsMath && !itemHasPhysics && itemHasMath) {
+    return { allowed: false, reason: "subject_mismatch", tier: null, matchedSignals };
+  }
+  if (stepWantsMath && !stepWantsPhysics && !itemHasMath && itemHasPhysics) {
+    return { allowed: false, reason: "subject_mismatch", tier: null, matchedSignals };
+  }
+
+  // 4. Resume Preparation (jobs) must not match University Rankings, College Admissions, or generic Research Writing
+  const stepIsResume = /\b(resume|cv)\b/.test(stepText);
+  if (stepIsResume) {
+    if (/\b(university rankings|college rankings|common app|university admissions|college admissions|application writing|sat|act|craft of research)\b/.test(hay)) {
+      return { allowed: false, reason: "unrelated_topic", tier: null, matchedSignals };
+    }
+    const resumeSignals = ["resume", "cv", "ats", "portfolio", "software", "developer", "engineer", "coding", "interview", "career", "github", "project"].filter((kw) => hay.includes(kw));
+    if (resumeSignals.length === 0) {
+      return { allowed: false, reason: "unrelated_topic", tier: null, matchedSignals };
+    }
+    matchedSignals.push(...resumeSignals.slice(0, 4));
+  }
+
+  // 5. Exam Stress / Burnout / Mental Wellbeing must have genuine wellbeing signals
+  const stepIsMentalWellbeing = /\b(stress|anxiety|burnout|mental health|mental wellbeing|wellbeing|mindfulness)\b/.test(stepText);
+  if (stepIsMentalWellbeing) {
+    const mhSignals = ["stress", "anxiety", "burnout", "mental", "wellbeing", "wellness", "mindfulness", "meditation", "counselling", "counseling", "resilience", "emotional", "relaxation"].filter((kw) => hay.includes(kw));
+    if (mhSignals.length === 0) {
+      return { allowed: false, reason: "unrelated_topic", tier: null, matchedSignals };
+    }
+    matchedSignals.push(...mhSignals.slice(0, 4));
+  }
+
+  // 5b. Exam mutual-exclusion (SAT vs IELTS vs TOEFL, JEE vs NEET)
+  const stepIsSat = /\bsat\b/.test(stepText) && !/\b(ielts|toefl)\b/.test(stepText);
+  const stepIsIelts = /\bielts\b/.test(stepText) && !/\b(toefl|sat)\b/.test(stepText);
+  const stepIsToefl = /\btoefl\b/.test(stepText) && !/\b(ielts|sat)\b/.test(stepText);
+  if (stepIsSat && /\b(ielts|toefl)\b/.test(hay) && !/\bsat\b/.test(hay)) {
+    return { allowed: false, reason: "unrelated_topic", tier: null, matchedSignals };
+  }
+  if (stepIsIelts && /\b(toefl|sat)\b/.test(hay) && !/\bielts\b/.test(hay)) {
+    return { allowed: false, reason: "unrelated_topic", tier: null, matchedSignals };
+  }
+  if (stepIsToefl && /\b(ielts|sat)\b/.test(hay) && !/\btoefl\b/.test(hay)) {
+    return { allowed: false, reason: "unrelated_topic", tier: null, matchedSignals };
+  }
+
+  const stepIsJee = /\bjee\b/.test(stepText) && !/\bneet\b/.test(stepText);
+  const stepIsNeet = /\bneet\b/.test(stepText) && !/\bjee\b/.test(stepText);
+  if (stepIsJee && /\b(neet|mbbs|medical entrance)\b/.test(hay) && !/\bjee\b/.test(hay)) {
+    return { allowed: false, reason: "unrelated_topic", tier: null, matchedSignals };
+  }
+  if (stepIsNeet && /\b(jee|iit jee|jee main|jee advanced)\b/.test(hay) && !/\bneet\b/.test(hay)) {
+    return { allowed: false, reason: "unrelated_topic", tier: null, matchedSignals };
+  }
+
+  // 5c. Board / Curriculum isolation (CBSE, ICSE, IB, IGCSE, State Board)
+  const boards = [
+    { key: "cbse", re: /\bcbse\b/ },
+    { key: "icse", re: /\bicse\b/ },
+    { key: "ib", re: /\b(?:ib|international baccalaureate)\b/ },
+    { key: "igcse", re: /\bigcse\b/ },
+    { key: "state_board", re: /\bstate board\b/ },
+  ];
+  const stepBoards = boards.filter((b) => b.re.test(stepText)).map((b) => b.key);
+  if (stepBoards.length > 0) {
+    const itemBoards = boards.filter((b) => b.re.test(hay)).map((b) => b.key);
+    if (itemBoards.length > 0 && !itemBoards.some((b) => stepBoards.includes(b))) {
+      return { allowed: false, reason: "subject_mismatch", tier: null, matchedSignals };
+    }
+  }
+
+  // 6. Determine relevance tier & evidence
+  const stepTokens = String(stepContext.stepTitle || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter((t) => t.length >= 4 && !["class", "grade", "cbse", "ncert", "preparation", "prep", "step", "student"].includes(t));
+
+  for (const tok of stepTokens) {
+    if (hay.includes(tok) && !matchedSignals.includes(tok)) {
+      matchedSignals.push(tok);
+    }
+  }
+
+  const exactPhraseMatch = stepContext.stepTitle && hay.includes(String(stepContext.stepTitle).toLowerCase());
+  const tier = exactPhraseMatch || matchedSignals.length >= 3
+    ? "exact_topic"
+    : matchedSignals.length >= 1
+      ? "closely_related"
+      : "broad_subject";
+
+  return { allowed: true, reason: null, tier, matchedSignals: matchedSignals.slice(0, 5) };
+}
+
+function passesContentCategoryIsolation(item, contentCategory, stepContext = {}) {
+  const catCheck = evaluateCategoryAndSubSegment(item, contentCategory, stepContext.subSegment || "", stepContext);
+  if (!catCheck.allowed) return false;
+  const gradeCheck = evaluateGradeAndStage(item, stepContext, contentCategory);
+  if (!gradeCheck.allowed) return false;
+  const topicCheck = evaluateTopicRelevance(item, stepContext);
+  if (!topicCheck.allowed) return false;
+  return true;
+}
+
+// POST /api/marketplace/recommendations/internal-step (Service-to-Service from Python Path Engine)
+const getInternalStepRecommendations = async (req, res) => {
+  const tStart = Date.now();
+  try {
+    const body = req.body || {};
+    const stepTitle = String(body.stepTitle || body.title || "").trim();
+    const stepDescription = String(body.stepDescription || body.description || "").trim();
+    if (!stepTitle && !stepDescription) {
+      return res.status(400).json({ status: false, message: "stepTitle or stepDescription is required" });
+    }
+
+    const contentCategory = normalizeContentCategory(body.contentCategory || body.content_category || "academic");
+    const subSegment = String(body.subSegment || body.sub_segment || "").trim();
+    const partnerCategory = normalizePartnerCategory(body.partnerCategory || body.category || "");
+    const view = String(body.view || body.layer || "macro").toLowerCase().trim();
+    const budgetTier = String(body.budgetTier || body.budget_tier || (view === "macro" ? "free" : view === "micro" ? "low_cost" : "premium")).toLowerCase().trim();
+    const limit = Math.max(1, Math.min(Number(body.limit) || 6, 20));
+    const excludeSet = new Set(Array.isArray(body.excludeIds) ? body.excludeIds.map((id) => String(id)) : []);
+    const thresholdCfg = getPriceThresholdConfig();
+
+    const { items: dbItems, dbSignature, cacheHit: mongoCacheHit } = await loadCachedDbMarketplaceItems(view);
+
+    const ragPayload = {
+        step: {
+          _id: body.stepId || undefined,
+          title: stepTitle,
+          description: stepDescription,
+          subject: body.subject || "",
+          examType: body.examType || body.exam || "",
+          curriculum: body.curriculum || "",
+          grade: body.grade || body.stage || "",
+          goal: body.goal || "",
+          destination: body.destination || "",
+          domain: body.domain || "",
+        },
+      studentProfile: {
+        activeSegment: contentCategory,
+        subSegment,
+        budgetTier,
+        curriculum: body.curriculum || "",
+        grade: body.grade || body.stage || "",
+      },
+      layer: view,
+      limit,
+      topK: Math.min(120, Math.max(limit * 15, 80)),
+      allowExternal: false, // Phase 6.6.3: run dataset filtering first, then orchestrate fallback if needed
+    };
+
+    const ragResult = await ragMarketplaceService.recommendForStep(
+      ragPayload,
+      { dbItems, dbSignature, mongoCacheHit, allowExternal: false }
+    );
+
+    const stepCtx = {
+      stepTitle,
+      stepDescription,
+      subject: body.subject || "",
+      curriculum: body.curriculum || "",
+      grade: body.grade || "",
+      stage: body.stage || "",
+      goal: body.goal || "",
+      subSegment,
+    };
+    const seenIds = new Set();
+    const seenNormalizedKeys = new Set();
+    const seenUrls = new Set();
+    const freshCandidates = [];
+    const retrievedList = Array.isArray(ragResult.recommendations) ? ragResult.recommendations : [];
+    const rejectionReasonCounts = {};
+    const rejectedSample = [];
+    const acceptedEvidence = [];
+    let missingGradeMetadataCount = 0;
+
+    const recordRejection = (itemName, reason) => {
+      rejectionReasonCounts[reason] = (rejectionReasonCounts[reason] || 0) + 1;
+      if (rejectedSample.length < 30) {
+        rejectedSample.push({ name: itemName || "Unknown", reason });
+      }
+    };
+
+    const evaluateAndAddCandidate = (raw, sourceOverride = null) => {
+      const id = String(raw.resourceId || raw._id || raw.id || "");
+      const itemName = raw.title || raw.name || raw.role || "Marketplace Resource";
+      if (!id || seenIds.has(id)) {
+        recordRejection(itemName, "duplicate");
+        return false;
+      }
+
+      const rawSource = String(sourceOverride || raw.source || raw.resourceSource || "").toLowerCase();
+      const source_type = rawSource === "verified_external" || rawSource === "external"
+        ? "external"
+        : rawSource === "generated"
+          ? "generated"
+          : "dataset";
+      const dataset_source = source_type === "dataset" ? (rawSource.includes("s3") ? "s3" : "mongodb") : null;
+
+      if (source_type === "generated" && !["macro", "micro", "nano"].includes(view)) {
+        recordRejection(itemName, "view_or_price_ineligible");
+        return false;
+      }
+
+      const catEval = evaluateCategoryAndSubSegment(raw, contentCategory, subSegment, stepCtx);
+      if (!catEval.allowed) {
+        recordRejection(itemName, catEval.reason);
+        return false;
+      }
+
+      const gradeEval = evaluateGradeAndStage(raw, stepCtx, contentCategory);
+      if (!gradeEval.allowed) {
+        recordRejection(itemName, gradeEval.reason);
+        return false;
+      }
+      if (gradeEval.gradeMetadataMissing) missingGradeMetadataCount += 1;
+
+      const topicEval = evaluateTopicRelevance(raw, stepCtx);
+      if (!topicEval.allowed) {
+        recordRejection(itemName, topicEval.reason);
+        return false;
+      }
+
+      const itemPartnerCat = source_type === "generated"
+        ? null
+        : normalizePartnerCategory(raw.category || raw.role || "resource");
+      if (source_type !== "generated" && partnerCategory && itemPartnerCat && itemPartnerCat !== partnerCategory) {
+        recordRejection(itemName, "partner_category_mismatch");
+        return false;
+      }
+
+      const genCreditCost = view === "macro" ? 0 : view === "micro" ? 2 : 4;
+      const genCostDisplay = view === "macro" ? "Free" : `${genCreditCost} Naavi Credits`;
+      const priceInfo = source_type === "generated"
+        ? { price: view === "macro" ? 0 : null, rawPrice: view === "macro" ? "0" : genCostDisplay, costDisplay: genCostDisplay, currency: null, currencyUnknown: false }
+        : resolvePriceAndCurrency(raw.cost, raw.price, raw.currency, {
+          source: dataset_source || rawSource,
+          country: raw.country,
+          region: raw.region || raw.usRegion || raw.metadata?.["US Region"],
+        });
+      const rawUrl = source_type === "generated" ? null : (raw.external_url || raw.url || raw.website || null);
+      const validUrl = rawUrl && /^https?:\/\//i.test(String(rawUrl).trim()) ? String(rawUrl).trim() : null;
+      const normUrl = validUrl ? validUrl.replace(/\/+$/, "").toLowerCase() : null;
+
+      if (excludeSet.has(id)) {
+        recordRejection(itemName, "excluded");
+        return false;
+      }
+      if (normUrl && seenUrls.has(normUrl)) {
+        recordRejection(itemName, "duplicate");
+        return false;
+      }
+
+      const normNameKey = `${normalizeResourceName(itemName)}::${itemPartnerCat || source_type}`;
+      if (seenNormalizedKeys.has(normNameKey)) {
+        recordRejection(itemName, "duplicate");
+        return false;
+      }
+
+      const relScore = raw.relevanceScore ?? raw.naaviScore ?? null;
+
+      const candidate = {
+        id,
+        resourceId: id,
+        name: itemName,
+        description: raw.description || raw.goal || "",
+        learningOutcome: raw.learningOutcome || null,
+        actionableSteps: Array.isArray(raw.actionableSteps) ? raw.actionableSteps : null,
+        safetyNote: raw.safetyNote || null,
+        partnerCategory: itemPartnerCat,
+        contentCategory,
+        view,
+        layer: raw.layer || raw.metadata?.layer || null,
+        budgetTier,
+        price: priceInfo.price,
+        creditCost: source_type === "generated" ? genCreditCost : null,
+        rawPrice: priceInfo.rawPrice,
+        costDisplay: priceInfo.costDisplay,
+        currency: priceInfo.currency,
+        currencyUnknown: priceInfo.currencyUnknown,
+        url: validUrl,
+        providerName: source_type === "generated" ? null : (raw.provider || raw.partnerName || raw.organization || null),
+        source_type,
+        dataset_source,
+        verified: source_type === "external" ? Boolean(raw.verified) : source_type === "dataset",
+        verificationStatus: raw.verificationStatus || null,
+        generatedAt: raw.generatedAt || null,
+        generationModel: raw.generationModel || null,
+        stepContextUsed: raw.stepContextUsed || null,
+        relevanceScore: relScore,
+        matchTier: raw.matchTier || "acceptable",
+        whyRecommended: raw.reasons || (raw.explanation ? [raw.explanation] : (raw.learningOutcome ? [raw.learningOutcome] : [])),
+        reusedAcrossSteps: false,
+        dedupStatus: "fresh",
+      };
+
+      if (!matchesViewTier(candidate, view, budgetTier, thresholdCfg)) {
+        recordRejection(itemName, "view_or_price_ineligible");
+        return false;
+      }
+
+      seenIds.add(id);
+      seenNormalizedKeys.add(normNameKey);
+      if (normUrl) seenUrls.add(normUrl);
+      freshCandidates.push(candidate);
+      acceptedEvidence.push({
+        id,
+        name: itemName,
+        source_type,
+        topicTier: topicEval.tier,
+        matchedSignals: topicEval.matchedSignals,
+        gradeMetadataMissing: gradeEval.gradeMetadataMissing,
+      });
+      return true;
+    };
+
+    for (const raw of retrievedList) {
+      evaluateAndAddCandidate(raw);
+    }
+
+    const datasetAcceptedCount = freshCandidates.length;
+    const datasetRejectedCount = Object.values(rejectionReasonCounts).reduce((a, b) => a + b, 0);
+
+    // Phase 6.6.3 Step 4-5: Verified External Fallback when dataset results are insufficient
+    let externalAttempted = false;
+    let externalStatus = "not_needed";
+    let externalDiscovered = 0;
+    let externalVerifiedCount = 0;
+    let externalRejectedCount = 0;
+    let externalRejectionReasons = {};
+    const allowExternal = body.allowExternal !== false;
+
+    const ragStepCtx = ragMarketplaceService.extractStepContext
+      ? ragMarketplaceService.extractStepContext(ragPayload)
+      : { ...stepCtx, title: stepTitle, description: stepDescription, layer: view, detectedDomains: [] };
+    ragStepCtx.contentCategory = contentCategory;
+    ragStepCtx.subSegment = subSegment;
+    ragStepCtx.stage = body.stage || "";
+
+    if (freshCandidates.length < limit && allowExternal) {
+      externalAttempted = true;
+      const hasGroq = typeof ragMarketplaceService._getGroqClient === "function" ? Boolean(ragMarketplaceService._getGroqClient()) : true;
+      if (!hasGroq) {
+        externalStatus = "external_provider_unavailable";
+      } else {
+        const extBudgetMs = Math.max(500, Number(body.externalVerifyBudgetMs ?? process.env.RAG_EXTERNAL_VERIFY_BUDGET_MS ?? 4500));
+        const extTelemetry = {};
+        let extTimer = null;
+        try {
+          const timeoutPromise = new Promise((resolve) => {
+            extTimer = setTimeout(() => resolve({ timedOut: true, items: [] }), extBudgetMs);
+          });
+          const extCall = ragMarketplaceService
+            .retrieveVerifiedExternalResources(ragStepCtx, Math.min(4, limit - freshCandidates.length), extTelemetry)
+            .then((items) => ({ timedOut: false, items: Array.isArray(items) ? items : [] }));
+          const extRace = await Promise.race([extCall, timeoutPromise]);
+          externalDiscovered = extTelemetry.externalDiscoveredCount || extRace.items.length;
+          externalRejectionReasons = extTelemetry.externalRejectionReasons || {};
+          if (extRace.timedOut) {
+            externalStatus = "external_timeout";
+          } else {
+            let addedExt = 0;
+            for (const extRaw of extRace.items) {
+              if (freshCandidates.length >= limit) break;
+              if (evaluateAndAddCandidate(extRaw, "verified_external")) {
+                addedExt += 1;
+              } else {
+                externalRejectedCount += 1;
+              }
+            }
+            externalVerifiedCount = addedExt;
+            externalRejectedCount += Object.values(externalRejectionReasons).reduce((a, b) => a + b, 0);
+            externalStatus = addedExt > 0 ? "external_ok" : "external_no_verified_matches";
+          }
+        } catch (extErr) {
+          externalStatus = "external_error";
+        } finally {
+          if (extTimer) clearTimeout(extTimer);
+        }
+      }
+    }
+
+    // Phase 6.6.5: Step-Specific Naavi AI-Generated Fallback across Macro (Free), Micro (2 Credits), Nano (4 Credits)
+    let generationAttempted = false;
+    let generationStatus = "not_needed";
+    let generatedCount = 0;
+    let generationFailureReason = null;
+    let generationMetrics = { ms: 0, retries: 0, timedOut: false, partialPreserved: false, model: null };
+    const allowGenerated = body.allowGenerated !== false;
+    const targetGeneratedCount = 2;
+
+    if (allowGenerated) {
+      if (!["macro", "micro", "nano"].includes(view)) {
+        generationStatus = "invalid_view_for_generation";
+      } else {
+        generationAttempted = true;
+        try {
+          const genRes = await ragMarketplaceService.generateStepSpecificResources(ragStepCtx, {
+            view,
+            count: Math.min(targetGeneratedCount, limit),
+            timeoutMs: Number(body.generationTimeoutMs ?? process.env.RAG_GENERATION_TIMEOUT_MS ?? 7000),
+          });
+          generationStatus = genRes.status || "generation_failed";
+          generationFailureReason = genRes.reason || null;
+          generationMetrics = {
+            ms: genRes.ms || 0,
+            retries: genRes.retries || 0,
+            timedOut: Boolean(genRes.timedOut),
+            partialPreserved: Boolean(genRes.partialPreserved),
+            model: genRes.model || null,
+          };
+          for (const genRaw of genRes.items || []) {
+            if (generatedCount >= targetGeneratedCount) break;
+            if (evaluateAndAddCandidate(genRaw, "generated")) {
+              generatedCount += 1;
+            }
+          }
+        } catch (_) {
+          generationStatus = "generation_failed";
+          generationFailureReason = "Unexpected generation error.";
+        }
+      }
+    }
+
+    // Balance final slice up to `limit` while preserving verified dataset/external first
+    // and retaining up to 2 Naavi AI-generated resources when available
+    const nonGenCandidates = freshCandidates.filter((r) => r.source_type !== "generated");
+    const genCandidates = freshCandidates.filter((r) => r.source_type === "generated").slice(0, 2);
+    let filtered;
+    if (genCandidates.length > 0 && nonGenCandidates.length + genCandidates.length > limit) {
+      const nonGenCap = Math.max(2, limit - genCandidates.length);
+      filtered = [...nonGenCandidates.slice(0, nonGenCap), ...genCandidates].slice(0, limit);
+    } else {
+      filtered = freshCandidates.slice(0, limit);
+    }
+    const totalRejectedCount = Object.values(rejectionReasonCounts).reduce((a, b) => a + b, 0);
+    const finalCounts = {
+      total: filtered.length,
+      dataset: filtered.filter((r) => r.source_type === "dataset").length,
+      external: filtered.filter((r) => r.source_type === "external").length,
+      generated: filtered.filter((r) => r.source_type === "generated").length,
+    };
+
+    let fallbackStatus = "no_verified_resources_available";
+    if (finalCounts.dataset > 0 && finalCounts.external === 0 && finalCounts.generated === 0) {
+      fallbackStatus = "dataset_covered";
+    } else if (finalCounts.external > 0 && finalCounts.generated === 0) {
+      fallbackStatus = finalCounts.dataset > 0 ? "partially_covered" : "external_fallback_used";
+    } else if (finalCounts.generated > 0) {
+      fallbackStatus = "generated_fallback_used";
+    } else if (generationStatus === "generation_unavailable") {
+      fallbackStatus = "generation_unavailable";
+    } else if (externalStatus === "external_provider_unavailable") {
+      fallbackStatus = "external_provider_unavailable";
+    }
+
+    const totalElapsedMs = Date.now() - tStart;
+    const diagnostics = {
+      retrievedCount: retrievedList.length,
+      datasetRetrievedCount: retrievedList.length,
+      datasetAcceptedCount,
+      datasetRejectedCount,
+      datasetSufficient: datasetAcceptedCount >= limit,
+      acceptedCount: freshCandidates.length,
+      returnedCount: filtered.length,
+      rejectedCount: totalRejectedCount,
+      rejectionReasonCounts,
+      rejectedSample,
+      acceptedEvidence: acceptedEvidence.slice(0, limit),
+      missingGradeMetadataCount,
+      coverageStatus: filtered.length > 0 ? (missingGradeMetadataCount > 0 ? "covered_with_missing_grade_metadata" : "covered") : "no_verified_resources_available",
+      externalAttempted,
+      externalStatus,
+      externalDiscovered,
+      externalVerified: externalVerifiedCount,
+      externalRejected: externalRejectedCount,
+      externalRejectionReasons,
+      generationAttempted,
+      generationStatus,
+      generationFailureReason,
+      generationMetrics,
+      generatedCount,
+      finalCountsBySource: finalCounts,
+      coverageSummary: {
+        datasetCount: finalCounts.dataset,
+        generatedCount: finalCounts.generated,
+        externalCount: finalCounts.external,
+        datasetTarget: 2,
+        generatedTarget: 2,
+        datasetTargetMet: finalCounts.dataset >= 2,
+        generatedTargetMet: finalCounts.generated >= 2,
+        coverageTargetMet: finalCounts.dataset >= 2 && finalCounts.generated >= 2,
+      },
+      pullStats: ragResult.pullStats || null,
+      fallbackStatus,
+      totalElapsedMs,
+    };
+    console.info(`[MarketplaceDiagnostics] step="${stepTitle}" cat=${contentCategory} view=${view} fallback=${fallbackStatus} ds=${finalCounts.dataset} ext=${finalCounts.external} gen=${finalCounts.generated} ms=${totalElapsedMs}`);
+
+    return res.json({
+      status: true,
+      pathId: body.pathId || null,
+      stepId: body.stepId || null,
+      contentCategory,
+      subSegment,
+      view,
+      budgetTier,
+      recommendations: filtered,
+      counts: finalCounts,
+      emptyReason: filtered.length === 0 ? `No verified ${view} resources matched this ${contentCategory} step.` : null,
+      thresholdConfigStatus: {
+        microMaxInrConfigured: thresholdCfg.microMaxInr !== null,
+        microMaxUsdConfigured: thresholdCfg.microMaxUsd !== null,
+        nanoMinInrConfigured: thresholdCfg.nanoMinInr !== null,
+        nanoMinUsdConfigured: thresholdCfg.nanoMinUsd !== null,
+        warnings: thresholdCfg.warnings,
+      },
+      diagnostics,
+    });
+  } catch (err) {
+    console.error("getInternalStepRecommendations error:", err);
+    return res.status(500).json({ status: false, message: "Internal recommendation error" });
+  }
+};
+
+// POST /api/marketplace/recommendations/step
+const getSmartStepRecommendations = async (req, res) => {
+  try {
+    const body = req.body || {};
+    const step = body.step || body;
+    const profile = body.studentProfile || body.profile || {};
+    const layer = String(body.layer || step.layer || "macro").toLowerCase().trim();
+    const stepId = String(step._id || step.step_id || body.stepId || "").trim();
+    const email = String(body.email || profile.email || "").trim();
+
+    // Preserve Macro / Micro / Nano layer access restrictions
+    if (layer && layer !== "macro") {
+      const unlocked = email && stepId ? await isLayerUnlockedForUser(email, stepId, layer) : false;
+      if (!unlocked) {
+        return res.json({
+          status: true,
+          layerLocked: true,
+          layer,
+          recommendations: [],
+          data: [],
+          counts: { total: 0, s3: 0, mongodb: 0, verifiedExternal: 0 },
+          noReliableMatches: false,
+          message: `Layer "${layer}" requires subscription or step unlock.`,
+        });
+      }
+    }
+
+    // Fetch active MongoDB marketplace items via short-TTL cache & projection
+    const { items: dbItems, dbSignature, cacheHit: mongoCacheHit } = await loadCachedDbMarketplaceItems(layer);
+
+    const result = await ragMarketplaceService.recommendForStep(body, {
+      dbItems,
+      dbSignature,
+      mongoCacheHit,
+    });
+
+    return res.json({
+      status: true,
+      layerLocked: false,
+      ...result,
+      data: result.recommendations,
+    });
+  } catch (err) {
+    console.error("getSmartStepRecommendations error:", err);
+    return res.status(500).json({ status: false, message: err.message });
+  }
+};
+
+// POST /api/marketplace/recommendations/pathway
+const getPathwayMarketplaceRecommendations = async (req, res) => {
+  try {
+    const body = req.body || {};
+    const pathId = String(body.pathId || "").trim();
+    const layer = String(body.layer || "macro").toLowerCase().trim();
+    const email = String(body.email || body.studentProfile?.email || req.user?.email || "").trim();
+
+    let studentProfile = body.studentProfile || body.profile || {};
+    let steps = Array.isArray(body.steps) ? body.steps : null;
+
+    // Load real Path & career_steps from MongoDB if pathId is given and steps aren't provided
+    if (!steps && pathId) {
+      if (!mongoose.Types.ObjectId.isValid(pathId)) {
+        return res.status(400).json({ status: false, message: "Invalid pathId format" });
+      }
+      const PathModel = require("../models/PathModel");
+      const pathDoc = await PathModel.findById(pathId).lean();
+      if (!pathDoc) {
+        return res.status(404).json({ status: false, message: "Pathway not found" });
+      }
+
+      const stepIds = Array.isArray(pathDoc.the_ids)
+        ? pathDoc.the_ids.map((t) => t.step_id).filter(Boolean)
+        : [];
+      const dbSteps = stepIds.length > 0
+        ? await stepModel.find({ _id: { $in: stepIds }, status: "active" }).lean()
+        : await stepModel.find({ path_id: pathDoc._id, status: "active" }).sort({ step_order: 1 }).lean();
+
+      steps = dbSteps;
+      if (!studentProfile.grade && pathDoc.current_coordinates?.grade?.[0]) {
+        studentProfile = {
+          grade: pathDoc.current_coordinates.grade[0],
+          curriculum: pathDoc.current_coordinates.curriculum?.[0] || "",
+          goal: pathDoc.feature_coordinates?.destination_degree || pathDoc.nameOfPath || "",
+          ...studentProfile,
+        };
+      }
+    }
+
+    if (!Array.isArray(steps) || steps.length === 0) {
+      return res.json({
+        status: true,
+        pathId: pathId || null,
+        layer,
+        stepResults: [],
+        summary: {
+          totalSteps: 0,
+          stepsWithRecommendations: 0,
+          emptySteps: 0,
+          totalRecommendations: 0,
+          crossStepDuplicates: 0,
+          externalStepsCount: 0,
+          totalPathwayMs: 0,
+        },
+      });
+    }
+
+    // Enforce Macro / Micro / Nano layer access restrictions per step
+    const gatedSteps = [];
+    for (const s of steps) {
+      if (layer !== "macro") {
+        const sid = String(s._id || s.step_id || "").trim();
+        const unlocked = email && sid ? await isLayerUnlockedForUser(email, sid, layer) : false;
+        if (!unlocked) {
+          gatedSteps.push({ ...s, layerLocked: true });
+          continue;
+        }
+      }
+      gatedSteps.push(s);
+    }
+
+    const { items: dbItems, dbSignature, cacheHit: mongoCacheHit } = await loadCachedDbMarketplaceItems(layer);
+    const result = await ragMarketplaceService.recommendForPathway(
+      { ...body, pathId, steps: gatedSteps, studentProfile, layer },
+      { dbItems, dbSignature, mongoCacheHit }
+    );
+
+    return res.json({
+      status: true,
+      ...result,
+    });
+  } catch (err) {
+    console.error("getPathwayMarketplaceRecommendations error:", err);
+    return res.status(500).json({ status: false, message: err.message });
+  }
+};
+
+// GET /api/marketplace/rag/telemetry
+const getRagTelemetry = async (req, res) => {
+  try {
+    return res.json({
+      status: true,
+      cacheMode: sharedCacheService.getMode(),
+      summary: ragTelemetryService.getSummary(),
+      recent: ragTelemetryService.getRecentEvents(req.query.limit || 20),
+    });
+  } catch (err) {
+    console.error("getRagTelemetry error:", err);
+    return res.status(500).json({ status: false, message: err.message });
+  }
+};
+
+// GET /api/marketplace/intelligence/history (Student-scoped)
+const getStudentRecommendationHistory = async (req, res) => {
+  try {
+    const authEmail = String(req.user?.email || "").trim().toLowerCase();
+    const requestedEmail = String(req.query.email || "").trim().toLowerCase();
+
+    if (!authEmail) {
+      return res.status(401).json({ status: false, message: "Authenticated student email required" });
+    }
+    if (requestedEmail && requestedEmail !== authEmail) {
+      return res.status(403).json({ status: false, message: "Forbidden: cannot access another student's history" });
+    }
+
+    const history = marketplaceIntelligenceService.getStudentHistory(authEmail, {
+      pathId: req.query.pathId || null,
+      stepId: req.query.stepId || null,
+      limit: req.query.limit || 50,
+    });
+
+    return res.json({ status: true, data: history });
+  } catch (err) {
+    console.error("getStudentRecommendationHistory error:", err);
+    return res.status(500).json({ status: false, message: err.message });
+  }
+};
+
+// GET /api/marketplace/intelligence/analytics (Admin-only)
+const getMarketplaceIntelligenceAnalytics = async (req, res) => {
+  try {
+    const summary = marketplaceIntelligenceService.getMarketplaceAnalyticsSummary();
+    return res.json({ status: true, data: summary });
+  } catch (err) {
+    console.error("getMarketplaceIntelligenceAnalytics error:", err);
+    return res.status(500).json({ status: false, message: err.message });
+  }
+};
+
+// GET /api/marketplace/super-admin/overview (Super Admin only)
+const getSuperAdminMarketplaceOverview = async (req, res) => {
+  try {
+    const data = await marketplaceAdminIntelligenceService.getSuperAdminOverview(req.query || {});
+    return res.json({ status: true, data });
+  } catch (err) {
+    console.error("getSuperAdminMarketplaceOverview error:", err);
+    return res.status(500).json({ status: false, message: err.message });
+  }
+};
+
+// GET /api/marketplace/path-engine/curation (Path Engine Admin / Admin)
+const getPathEngineCurationInsights = async (req, res) => {
+  try {
+    const data = await marketplaceAdminIntelligenceService.getPathEngineCurationInsights(req.query || {});
+    return res.json({ status: true, data });
+  } catch (err) {
+    console.error("getPathEngineCurationInsights error:", err);
+    return res.status(500).json({ status: false, message: err.message });
+  }
+};
+
+// GET /api/marketplace/partner-intelligence/performance (Partner-scoped)
+const getPartnerOwnPerformance = async (req, res) => {
+  try {
+    const requestedPartnerId = String(req.query.partnerId || "").trim();
+    if (requestedPartnerId && req.partner?.partnerId && requestedPartnerId !== req.partner.partnerId) {
+      return res.status(403).json({ status: false, message: "Forbidden: cannot access another partner's performance" });
+    }
+    const data = await marketplaceAdminIntelligenceService.getPartnerPerformance(req.partner, req.query || {});
+    return res.json({ status: true, data });
+  } catch (err) {
+    console.error("getPartnerOwnPerformance error:", err);
+    return res.status(500).json({ status: false, message: err.message });
+  }
+};
+
+// POST /api/marketplace/admin/lifecycle/:id
+const adminTransitionResourceLifecycle = async (req, res) => {
+  try {
+    const updated = await marketplaceAdminIntelligenceService.transitionResourceLifecycle({
+      resourceId: req.params.id,
+      action: req.body?.action,
+      targetStatus: req.body?.targetStatus,
+      comment: req.body?.comment || "",
+      expiresAt: req.body?.expiresAt || null,
+      actorEmail: req.adminEmail || "admin",
+      actorRole: req.adminRole || "admin",
+      isPartnerOwner: false,
+    });
+    invalidateDbMarketplaceCache();
+    return res.json({ status: true, data: updated });
+  } catch (err) {
+    return res.status(err.statusCode || 500).json({ status: false, message: err.message });
+  }
+};
+
+// POST /api/marketplace/partner-intelligence/lifecycle/:id
+const partnerTransitionOwnResourceLifecycle = async (req, res) => {
+  try {
+    const updated = await marketplaceAdminIntelligenceService.transitionResourceLifecycle({
+      resourceId: req.params.id,
+      action: req.body?.action,
+      targetStatus: req.body?.targetStatus,
+      comment: req.body?.comment || "",
+      expiresAt: req.body?.expiresAt || null,
+      actorEmail: req.partnerEmail || "",
+      actorRole: "partner",
+      isPartnerOwner: true,
+    });
+    invalidateDbMarketplaceCache();
+    return res.json({ status: true, data: updated });
+  } catch (err) {
+    return res.status(err.statusCode || 500).json({ status: false, message: err.message });
+  }
+};
+
+// GET /api/marketplace/admin/verification-history/:id
+const getResourceVerificationHistory = async (req, res) => {
+  try {
+    const data = await marketplaceAdminIntelligenceService.getResourceVerificationHistory(req.params.id);
+    return res.json({ status: true, data });
+  } catch (err) {
+    return res.status(err.statusCode || 500).json({ status: false, message: err.message });
+  }
+};
+
+// GET /api/marketplace/admin/stale-check
+const getStaleAndExpiredResources = async (req, res) => {
+  try {
+    const staleDays = Number(req.query.staleDays) || 90;
+    const data = await marketplaceAdminIntelligenceService.detectStaleAndExpiredResources({ staleDays });
+    return res.json({ status: true, data });
+  } catch (err) {
+    return res.status(500).json({ status: false, message: err.message });
+  }
+};
+
+// ── P7 Marketplace Transactions, Credits & Entitlements ─────────────────────
+const createMarketplaceTransactionOrder = async (req, res) => {
+  try {
+    const userEmail = req.user?.email || req.body?.userEmail;
+    const result = await marketplaceTransactionService.createMarketplaceOrder({
+      ...req.body,
+      userEmail,
+    });
+    return res.json({ status: true, ...result });
+  } catch (err) {
+    return res.status(err.statusCode || 500).json({ status: false, message: err.message, code: err.code || null });
+  }
+};
+
+const verifyMarketplaceTransactionPayment = async (req, res) => {
+  try {
+    const result = await marketplaceTransactionService.verifyMarketplacePayment(req.body || {});
+    return res.json({ status: true, ...result });
+  } catch (err) {
+    return res.status(err.statusCode || 500).json({ status: false, message: err.message });
+  }
+};
+
+const unlockStepWithCredits = async (req, res) => {
+  try {
+    const email = req.user?.email || req.body?.email;
+    const result = await marketplaceTransactionService.unlockStepWithCredits({
+      email,
+      stepId: req.body?.stepId,
+      layer: req.body?.layer,
+      resourceId: req.body?.resourceId || "",
+      idempotencyKey: req.body?.idempotencyKey || null,
+    });
+    return res.json({ status: true, ...result });
+  } catch (err) {
+    return res.status(err.statusCode || 500).json({ status: false, message: err.message, code: err.code || null });
+  }
+};
+
+const recordExternalDirectTransaction = async (req, res) => {
+  try {
+    const userEmail = req.user?.email || req.body?.userEmail;
+    const payment = await marketplaceTransactionService.recordExternalDirectTransaction({
+      ...req.body,
+      userEmail,
+    });
+    return res.json({ status: true, data: payment });
+  } catch (err) {
+    return res.status(err.statusCode || 500).json({ status: false, message: err.message });
+  }
+};
+
+const handleMarketplacePaymentWebhook = async (req, res) => {
+  try {
+    const signature = req.headers["x-razorpay-signature"];
+    const eventId = req.headers["x-razorpay-event-id"] || "";
+    const result = await marketplaceTransactionService.handleWebhook({
+      rawBody: req.rawBody || JSON.stringify(req.body || {}),
+      signature,
+      eventId,
+      payload: req.body,
+    });
+    return res.json({ status: true, ...result });
+  } catch (err) {
+    return res.status(err.statusCode || 500).json({ status: false, message: err.message });
+  }
+};
+
+const refundMarketplaceTransaction = async (req, res) => {
+  try {
+    const payment = await marketplaceTransactionService.processRefund(req.body || {});
+    return res.json({ status: true, data: payment });
+  } catch (err) {
+    return res.status(err.statusCode || 500).json({ status: false, message: err.message });
+  }
+};
+
+const reconcileMarketplaceTransactions = async (req, res) => {
+  try {
+    const result = await marketplaceTransactionService.reconcilePendingPayments();
+    return res.json({ status: true, data: result });
+  } catch (err) {
+    return res.status(err.statusCode || 500).json({ status: false, message: err.message });
+  }
+};
+
+const getAdminTransactionAnalytics = async (req, res) => {
+  try {
+    const data = await marketplaceTransactionService.getAdminTransactionAnalytics(req.query || {});
+    return res.json({ status: true, data });
+  } catch (err) {
+    return res.status(500).json({ status: false, message: err.message });
+  }
+};
+
+const getPartnerTransactionSummary = async (req, res) => {
+  try {
+    const requestedId = String(req.query.partnerId || "").trim();
+    if (requestedId && req.partner?.partnerId && requestedId !== req.partner.partnerId) {
+      return res.status(403).json({ status: false, message: "Forbidden: cannot access another partner's transactions" });
+    }
+    const data = await marketplaceTransactionService.getPartnerTransactionSummary(req.partner, req.query || {});
+    return res.json({ status: true, data });
+  } catch (err) {
+    return res.status(500).json({ status: false, message: err.message });
+  }
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// P8: Partner Management, Onboarding, Resources, Earnings & Payouts
+// ─────────────────────────────────────────────────────────────────────────────
+
+const registerPartnerOnboarding = async (req, res) => {
+  try {
+    const partner = await partnerManagementService.registerPartner(req.body || {});
+    return res.status(201).json({ status: true, data: partner });
+  } catch (err) {
+    return res.status(err.statusCode || 500).json({ status: false, message: err.message });
+  }
+};
+
+const resubmitPartnerOnboarding = async (req, res) => {
+  try {
+    const partner = await partnerManagementService.resubmitOnboarding(req.partner, req.body || {});
+    return res.json({ status: true, data: partner });
+  } catch (err) {
+    return res.status(err.statusCode || 500).json({ status: false, message: err.message });
+  }
+};
+
+const submitPartnerResource = async (req, res) => {
+  try {
+    const resource = await partnerManagementService.submitPartnerResource(req.partner, req.body || {});
+    return res.status(201).json({ status: true, data: resource });
+  } catch (err) {
+    return res.status(err.statusCode || 500).json({ status: false, message: err.message });
+  }
+};
+
+const listOwnPartnerResources = async (req, res) => {
+  try {
+    const data = await partnerManagementService.listPartnerResources(req.partner, req.query || {});
+    return res.json({ status: true, data });
+  } catch (err) {
+    return res.status(err.statusCode || 500).json({ status: false, message: err.message });
+  }
+};
+
+const updateOwnPartnerResource = async (req, res) => {
+  try {
+    const resource = await partnerManagementService.updatePartnerResource(req.partner, req.params.id, req.body || {});
+    return res.json({ status: true, data: resource });
+  } catch (err) {
+    return res.status(err.statusCode || 500).json({ status: false, message: err.message });
+  }
+};
+
+const getOwnPartnerEarnings = async (req, res) => {
+  try {
+    const data = await partnerManagementService.getPartnerEarningsLedger(req.partner, req.query || {});
+    return res.json({ status: true, data });
+  } catch (err) {
+    return res.status(err.statusCode || 500).json({ status: false, message: err.message });
+  }
+};
+
+const requestOwnPartnerPayout = async (req, res) => {
+  try {
+    const data = await partnerManagementService.requestPayout(req.partner, req.body || {});
+    return res.status(data.idempotentReplay ? 200 : 201).json({ status: true, data });
+  } catch (err) {
+    return res.status(err.statusCode || 500).json({ status: false, message: err.message });
+  }
+};
+
+const listOwnPartnerPayouts = async (req, res) => {
+  try {
+    const data = await partnerManagementService.listPartnerPayouts(req.partner);
+    return res.json({ status: true, data });
+  } catch (err) {
+    return res.status(err.statusCode || 500).json({ status: false, message: err.message });
+  }
+};
+
+const getOwnPartnerFullAnalytics = async (req, res) => {
+  try {
+    const data = await partnerManagementService.getPartnerFullAnalytics(req.partner, req.query || {});
+    return res.json({ status: true, data });
+  } catch (err) {
+    return res.status(err.statusCode || 500).json({ status: false, message: err.message });
+  }
+};
+
+const adminListAllPartners = async (req, res) => {
+  try {
+    const data = await partnerManagementService.listPartnersForAdmin(req.query || {});
+    return res.json({ status: true, data });
+  } catch (err) {
+    return res.status(err.statusCode || 500).json({ status: false, message: err.message });
+  }
+};
+
+const adminReviewPartnerOnboarding = async (req, res) => {
+  try {
+    const data = await partnerManagementService.reviewPartnerOnboarding({
+      partnerId: req.params.partnerId,
+      action: req.body?.action,
+      comment: req.body?.comment || "",
+      commissionRate: req.body?.commissionRate,
+      adminEmail: req.adminEmail || "super_admin",
+    });
+    return res.json({ status: true, data });
+  } catch (err) {
+    return res.status(err.statusCode || 500).json({ status: false, message: err.message });
+  }
+};
+
+const adminReviewPartnerPayout = async (req, res) => {
+  try {
+    const data = await partnerManagementService.reviewPayout({
+      payoutId: req.params.payoutId,
+      action: req.body?.action,
+      comment: req.body?.comment || "",
+      settlementRef: req.body?.settlementRef || null,
+      failureReason: req.body?.failureReason || null,
+      adminEmail: req.adminEmail || "super_admin",
+    });
+    return res.json({ status: true, data });
+  } catch (err) {
+    return res.status(err.statusCode || 500).json({ status: false, message: err.message });
+  }
+};
+
 module.exports = {
   addMarketplaceItem,
   getMarketplaceItemsByStep,
@@ -723,4 +2405,80 @@ module.exports = {
   getMarketplaceItemById,
   getMarketplaceByPartnerId,
   getAllPurchases,
+  getS3MarketplaceStatus,
+  refreshS3Marketplace,
+  getSmartStepRecommendations,
+  getInternalStepRecommendations,
+  getPathwayMarketplaceRecommendations,
+  invalidateDbMarketplaceCache,
+  getRagTelemetry,
+  getStudentRecommendationHistory,
+  getMarketplaceIntelligenceAnalytics,
+  getSuperAdminMarketplaceOverview,
+  getPathEngineCurationInsights,
+  getPartnerOwnPerformance,
+  adminTransitionResourceLifecycle,
+  partnerTransitionOwnResourceLifecycle,
+  getResourceVerificationHistory,
+  getStaleAndExpiredResources,
+  createMarketplaceTransactionOrder,
+  verifyMarketplaceTransactionPayment,
+  unlockStepWithCredits,
+  recordExternalDirectTransaction,
+  handleMarketplacePaymentWebhook,
+  refundMarketplaceTransaction,
+  reconcileMarketplaceTransactions,
+  getAdminTransactionAnalytics,
+  getPartnerTransactionSummary,
+  registerPartnerOnboarding,
+  resubmitPartnerOnboarding,
+  submitPartnerResource,
+  listOwnPartnerResources,
+  updateOwnPartnerResource,
+  getOwnPartnerEarnings,
+  requestOwnPartnerPayout,
+  listOwnPartnerPayouts,
+  getOwnPartnerFullAnalytics,
+  adminListAllPartners,
+  adminReviewPartnerOnboarding,
+  adminReviewPartnerPayout,
+  resolvePriceAndCurrency,
+  passesContentCategoryIsolation,
+  extractStudentGrade,
+  isRepeatedCandidateEligible,
+  getHistoricalMarketplaceAnalytics: async (req, res) => {
+    try {
+      const data = await marketplaceAdminIntelligenceService.getHistoricalAnalyticsSummary(req.query || {});
+      return res.json({ status: true, data });
+    } catch (err) {
+      return res.status(500).json({ status: false, message: err.message });
+    }
+  },
+  getDeadLetterAnalyticsEvents: async (req, res) => {
+    try {
+      const data = await inspectPermanentlyFailedEvents({
+        limit: req.query?.limit,
+        skip: req.query?.skip,
+      });
+      return res.json({ status: true, data });
+    } catch (err) {
+      return res.status(500).json({ status: false, message: err.message });
+    }
+  },
+  replayDeadLetterAnalyticsEvent: async (req, res) => {
+    try {
+      const result = await replayPermanentlyFailedEvent({
+        eventId: req.params.eventId,
+        adminId: req.adminId || req.user?._id || req.admin?._id || req.userId || "",
+        adminEmail: req.adminEmail || req.user?.email || req.admin?.email || "",
+        reason: req.body?.reason || "",
+      });
+      if (result.alreadyApplied) {
+        return res.status(409).json({ status: false, ...result });
+      }
+      return res.json({ status: true, data: result });
+    } catch (err) {
+      return res.status(err.statusCode || 500).json({ status: false, message: err.message });
+    }
+  },
 };

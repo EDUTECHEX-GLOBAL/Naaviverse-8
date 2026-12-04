@@ -392,12 +392,17 @@ class MultiRouteAlternativeEngine:
             is_pre_admission_scope(current_position, target_goal)[0]
         )
 
+        # Speed Route Step Streamlining & Acceleration:
+        # In Naavi's pedagogical theory, an accelerated high-school student does not skip core science
+        # or admissions milestones. Instead, they condense practice drills and consolidate milestones.
+        # Target step count: ~80% of baseline steps (e.g., 165-174 steps vs 206 baseline).
         if is_pre_adm and len(steps) > 20:
             route["path_title"] = f"Accelerated Fast-Track Degree Prep: {base_roadmap.get('path_title', '')}"
-            # Protect critical milestones: first 3, last 3, and all key exams/anchors
+            # Protect critical milestones: entry orientation, terminal visa/pre-departure, and mandatory exams
             protected_indices = set([0, 1, 2, len(steps)-1, len(steps)-2, len(steps)-3])
             for i, s in enumerate(steps):
                 t = (s.get("title") or "").lower()
+                # Mandatory Anchors: Never prune Board exams, Standardized tests, Portals, Visa, or Core STEM
                 if (
                     s.get("is_mandatory_anchor") or
                     any(k in t for k in [
@@ -496,6 +501,12 @@ class MultiRouteAlternativeEngine:
             is_pre_admission_scope(current_position, target_goal)[0]
         )
 
+        # Budget Route Synthesis:
+        # For international CBSE students, financial barriers represent the highest attrition risk.
+        # This route strategy:
+        #   1. Injects 4 dedicated fee-waiver & scholarship milestones ($1,000+ direct savings).
+        #   2. Replaces paid commercial coaching with 100% free open-access alternatives (Khan Academy, MIT OCW).
+        #   3. Maintains full 206-step pedagogical rigor without compromising academic quality.
         if is_pre_adm and len(steps) > 20:
             route["path_title"] = f"Budget-Optimized Merit & Fee-Waiver Track: {base_roadmap.get('path_title', '')}"
             retained = [copy.deepcopy(s) for s in steps]
@@ -651,6 +662,14 @@ class MultiRouteAlternativeEngine:
             is_pre_admission_scope(current_position, target_goal)[0]
         )
 
+        # Depth / Honors Route Synthesis:
+        # Designed for high-achieving STEM students seeking admission to top-tier US Computer Science programs
+        # (e.g., CMU, UIUC, Purdue, ASU Barrett Honors College).
+        # Strategy:
+        #   1. Injects national-level competitive programming (USACO / INOI algorithmic problem solving).
+        #   2. Incorporates faculty-mentored computer science research with formal preprint publication.
+        #   3. Establishes production-grade open-source contributions on GitHub with code reviews.
+        #   4. Elevates prestige score to 9.0+ for MAUT multi-attribute utility ranking.
         if is_pre_adm and len(steps) > 20:
             route["path_title"] = f"Depth & Honours Research Track: {base_roadmap.get('path_title', '')}"
             retained = [copy.deepcopy(s) for s in steps]

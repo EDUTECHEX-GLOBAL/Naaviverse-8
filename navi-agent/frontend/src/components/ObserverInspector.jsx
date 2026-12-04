@@ -256,9 +256,13 @@ export default function ObserverInspector({
 
     setSubmittingReview(true);
     try {
+      const authToken = (() => { try { return sessionStorage.getItem("nv_auth_token") || ""; } catch { return ""; } })();
       const res = await fetch(`${API}/api/observer/paths/${pathId}/human-review`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+        },
         body: JSON.stringify({
           overall_score: Number(reviewScore),
           feedback: reviewFeedback,

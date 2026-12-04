@@ -70,7 +70,9 @@ class NextActionService:
         prof = progress_doc.profile_tracking
         avail_hours = prof.weekly_study_availability_hours
 
-        # 1. Check for Pending Replan Proposal Notice
+        # 1. Check for Pending Replan Proposal Notice:
+        # If an adaptive detour was generated (e.g. from a missed deadline or SAT score change),
+        # warn the student that a reroute proposal is awaiting their review and approval.
         replan_notice = None
         if progress_doc.pending_replan_proposal:
             prop = progress_doc.pending_replan_proposal
@@ -82,7 +84,9 @@ class NextActionService:
                 "message": "An adaptive detour proposal is awaiting your approval."
             }
 
-        # 2. Check for In-Progress Activities First (Finish what was started)
+        # 2. Priority 1: In-Progress Activities First (Finish what was started):
+        # Psychological momentum & focus principle: finishing an active course/step yields higher
+        # cognitive and learning completion than constantly context-switching.
         in_progress_recs = [
             r for r in prog_map.values()
             if r.status == ActivityStatus.IN_PROGRESS

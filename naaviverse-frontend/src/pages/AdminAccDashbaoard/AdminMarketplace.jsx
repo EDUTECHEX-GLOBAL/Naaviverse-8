@@ -6,6 +6,7 @@ import Skeleton from "react-loading-skeleton";
 import axios from "axios";
 import { toast } from "react-toastify";
 import MarketplaceAssistance from "../../AdminDashboard/components/MarketplaceAssistance";
+import PathEngineCurationPanel from "../../components/PathEngineCurationPanel/PathEngineCurationPanel";
 import marketplaceReplacementService from "../../services/marketplaceReplacementService";
 import { SvgStarFilled, SvgStarEmpty } from "../../utils/SvgIcons";
 
@@ -330,12 +331,31 @@ const AdminMarketplace = () => {
             </svg>
             <span>Assistance Requests</span>
           </button>
+
+          <button
+            type="button"
+            className={`adm-header-tab ${activeSection === "curation" ? "active" : ""}`}
+            onClick={() => {
+              setActiveSection("curation");
+              setSearchParams({ tab: "curation" });
+            }}
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M3 3v18h18" />
+              <path d="M7 14l4-4 4 4 5-6" />
+            </svg>
+            <span>Curation Insights</span>
+          </button>
         </div>
       </div>
 
       {activeSection === "assistance" ? (
         <div className="adm-assistance-embedded">
           <MarketplaceAssistance />
+        </div>
+      ) : activeSection === "curation" ? (
+        <div className="adm-assistance-embedded">
+          <PathEngineCurationPanel />
         </div>
       ) : (
         <>

@@ -16,18 +16,24 @@ const FeedbackSchema = new mongoose.Schema(
     pathId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "paths",
-      required: true,
+      required: function () {
+        return this.type === "step";
+      },
+      default: null,
     },
     stepId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "career_steps",
-      required: true,
+      required: function () {
+        return this.type === "step";
+      },
+      default: null,
     },
     // viewType applies only when type === 'step' (macro, micro, nano)
     viewType: {
       type: String,
       enum: ["macro", "micro", "nano"],
-      default: null,
+      default: undefined,
     },
     // providerName & providerType apply only when type === 'marketplace'
     providerName: {
@@ -36,6 +42,15 @@ const FeedbackSchema = new mongoose.Schema(
     },
     providerType: {
       type: String,
+      default: "",
+    },
+    resourceId: {
+      type: String,
+      default: "",
+    },
+    resourceSource: {
+      type: String,
+      enum: ["s3_excel", "mongodb", "verified_external", ""],
       default: "",
     },
     action: {
@@ -60,6 +75,13 @@ const FeedbackSchema = new mongoose.Schema(
       enum: ["pending", "synced", "failed"],
       default: "pending",
     },
+    analyticsEventId: { type: String, default: null },
+    analyticsEnqueueStatus: {
+      type: String,
+      enum: ["none", "pending", "enqueued", "enqueue_failed"],
+      default: "none",
+    },
+    analyticsEnqueueError: { type: String, default: null },
   },
   { timestamps: true }
 );

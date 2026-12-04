@@ -200,7 +200,10 @@ def score_text(text: Optional[str]) -> Dict[str, Any]:
             if re.search(rf"\b{re.escape(term)}\b", raw, re.IGNORECASE):
                 scores[cat] += 1.5
 
-    # 3. Regex matches (weight 3.5)
+    # Multi-Tier Weighted Lexical Scoring:
+    # 1. Strong keywords: explicit domain terms (weight 2.5 points each).
+    # 2. Medium keywords: supporting or contextual vocabulary (weight 1.5 points each).
+    # 3. Regex matches: complex multi-word grammatical structures (weight 3.5 points each).
     for cat, cfg in LEXICON.items():
         for pattern in cfg["regex"]:
             if re.search(pattern, raw, re.IGNORECASE):
@@ -208,11 +211,13 @@ def score_text(text: Optional[str]) -> Dict[str, Any]:
 
     has_only_ambiguous = raw in AMBIGUOUS_TERMS or raw in {f"{t} student" for t in AMBIGUOUS_TERMS}
 
+    # Rank categories by aggregate score to identify dominant category and separation margin
     sorted_scores = sorted(scores.items(), key=lambda x: x[1], reverse=True)
     top_cat, top_score = sorted_scores[0]
     _, runner_up_score = sorted_scores[1]
     margin = top_score - runner_up_score
 
+    # Ambiguity threshold: score < 2.5 or margin < 1.2 between 1st and 2nd place
     is_ambiguous = top_score < 2.5 or (top_score < 4.0 and margin < 1.2) or has_only_ambiguous
 
     return {
@@ -256,6 +261,10 @@ def validate_category_consistency(
     curr_eval = score_text(curr_text)
     goal_eval = score_text(goal_text)
 
+    # Combined Goal-Weighted Score Formula:
+    # Combined(cat) = Score(Current, cat) + 1.20 * Score(Goal, cat)
+    # The destination goal is weighted 1.2x (20% higher) because target academic degree/role
+    # dictates the overall pathway taxonomy more heavily than the starting point.
     combined_scores = {
         cat: curr_eval["scores"][cat] + (goal_eval["scores"][cat] * 1.2)
         for cat in CATEGORIES
@@ -269,7 +278,9 @@ def validate_category_consistency(
     detected_meta = CATEGORIES.get(top_cat, sel_meta)
     sel_comb_score = combined_scores.get(norm_selected, 0.0)
 
-    # 1. Consistent
+    # Consistency Gate:
+    # Path is consistent if detected category matches selected category OR
+    # selected category has a strong score (>= 3.0) and is within 2.0 points of top score.
     if top_cat == norm_selected or (sel_comb_score >= 3.0 and (top_score - sel_comb_score) < 2.0):
         return {
             "status": "consistent",

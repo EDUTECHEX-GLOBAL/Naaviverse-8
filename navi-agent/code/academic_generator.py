@@ -165,6 +165,26 @@ class AcademicMetricsCollector:
             "call_logs": self.call_logs
         }
 
+    # MATHEMATICAL CAPACITY PROJECTION FORMULAS:
+    # -------------------------------------------------------------------------
+    # Calculates token throughput, API call demands, and generation duration
+    # under Groq free/standard shared organization token limits (8,000 TPM):
+    #
+    # 1. Token Intensity:
+    #      avg_tokens_per_step = Total_Tokens / Measured_Steps
+    #    Example: 12,000 tokens / 25 steps = 480 tokens/step.
+    #
+    # 2. Projected Tokens:
+    #      proj_tokens = target_steps * avg_tokens_per_step * efficiency_discount
+    #    where efficiency_discount = 0.82 for target >= 100 steps (due to shared prompt reuse).
+    #
+    # 3. Minimum Time under 8,000 TPM Quota:
+    #      min_seconds_for_tokens = (proj_tokens / TPM_LIMIT) * 60.0
+    #    Example: For 200 steps with 80,000 tokens:
+    #      (80,000 / 8,000) * 60 = 600 seconds (10 minutes pacing).
+    #
+    # 4. Projected Execution Time:
+    #      proj_time = max(raw_time, min_seconds_for_tokens)
     def calculate_capacity_analysis(self, measured_steps: int) -> Dict[str, Any]:
         """Calculates actual generation metrics and provides empirical & theoretical capacity estimates."""
         self.finalize()
@@ -257,6 +277,30 @@ def resolve_model_max_tokens(model: str, requested_tokens: Optional[int] = None)
 # 2. DYNAMIC STEP CAPACITY DETERMINATION (NO FIXED 50 LIMIT)
 # ══════════════════════════════════════════════════════════════════════════════
 
+# MATHEMATICAL FORMULA FOR DYNAMIC STEP CAPACITY:
+# -----------------------------------------------------------------------------
+#   Effective_Steps = clamp(205, 248, Base(total_months) + Delta_Domain + Seed_Offset + Run_Jitter)
+#
+# WHERE:
+#   Base(total_months):
+#     - Multi-year school journey (>= 36 months, e.g. Grade 9/10):  230 steps
+#     - Intermediate journey (20-35 months, e.g. Grade 11):          222 steps
+#     - Shorter journey (10-19 months, e.g. Grade 12):              214 steps
+#     - Short sprint (< 10 months):                                 208 steps
+#   Delta_Domain:
+#     - Complex STEM / Engineering / CS = +4 steps (extra technical lab & portfolio milestones).
+#   Seed_Offset:
+#     - ((len(current_position) * 13) + (len(target_goal) * 19)) % 7 in [0, 6].
+#   Run_Jitter:
+#     - random.randint(0, 8) in [0, 8].
+#
+# PRACTICAL EXAMPLE:
+# For an Indian student starting Grade 11 (24 months) targeting US B.S. in Computer Science:
+#   Base = 222 steps
+#   Delta_Domain = +4 (Computer Science)
+#   Seed_Offset = ((22 * 13) + (35 * 19)) % 7 = (286 + 665) % 7 = 951 % 7 = 6
+#   Run_Jitter = 3
+#   Effective_Steps = 222 + 4 + 6 + 3 = 235 steps (guaranteed in [205, 248]).
 def compute_expected_step_capacity(
     current_position: str,
     target_goal: str,
@@ -1133,7 +1177,13 @@ Respond ONLY with valid JSON:
         max_tok = resolve_model_max_tokens(preferred_model, 6144)
 
         try:
+            try:
+                from execution_logger import log_llm_request, log_llm_response
+            except Exception:
+                log_llm_request = log_llm_response = None
             t0 = time.perf_counter()
+            if log_llm_request:
+                log_llm_request(agent="Academic Step Expansion Worker", model=preferred_model, key_slot=str(key_id))
             response = await client.chat.completions.create(
                 model=preferred_model,
                 max_tokens=max_tok,
@@ -1145,12 +1195,29 @@ Respond ONLY with valid JSON:
             )
             latency = time.perf_counter() - t0
             usage = getattr(response, "usage", None)
-            if usage:
-                in_tok = getattr(usage, "prompt_tokens", len(prompt) // 4)
-                out_tok = getattr(usage, "completion_tokens", len(response.choices[0].message.content or "") // 4)
+            estimated_tok = False
+            if usage and (getattr(usage, "prompt_tokens", None) is not None or getattr(usage, "completion_tokens", None) is not None):
+                in_tok = int(getattr(usage, "prompt_tokens", 0) or 0)
+                out_tok = int(getattr(usage, "completion_tokens", 0) or 0)
+                tot_tok = int(getattr(usage, "total_tokens", in_tok + out_tok) or (in_tok + out_tok))
             else:
+                estimated_tok = True
                 in_tok = len(prompt) // 4
                 out_tok = len(response.choices[0].message.content or "") // 4
+                tot_tok = in_tok + out_tok
+
+            if log_llm_response:
+                log_llm_response(
+                    agent="Academic Step Expansion Worker",
+                    model=preferred_model,
+                    key_slot=str(key_id),
+                    input_tokens=in_tok,
+                    output_tokens=out_tok,
+                    total_tokens=tot_tok,
+                    duration_s=latency,
+                    status="Success",
+                    estimated=estimated_tok,
+                )
 
             if metrics:
                 metrics.record_call(key_id, preferred_model, in_tok, out_tok, latency, status="success")
@@ -1364,7 +1431,13 @@ Respond ONLY with valid JSON:
 
     try:
         if client:
+            try:
+                from execution_logger import log_llm_request, log_llm_response
+            except Exception:
+                log_llm_request = log_llm_response = None
             t0 = time.perf_counter()
+            if log_llm_request:
+                log_llm_request(agent="Primary Academic Architect", model=preferred_model, key_slot="KEY_1")
             response = await client.chat.completions.create(
                 model=preferred_model,
                 max_tokens=max_tok,
@@ -1375,6 +1448,29 @@ Respond ONLY with valid JSON:
                 ]
             )
             latency = time.perf_counter() - t0
+            usage = getattr(response, "usage", None)
+            estimated_tok = False
+            if usage and (getattr(usage, "prompt_tokens", None) is not None or getattr(usage, "completion_tokens", None) is not None):
+                in_tok = int(getattr(usage, "prompt_tokens", 0) or 0)
+                out_tok = int(getattr(usage, "completion_tokens", 0) or 0)
+                tot_tok = int(getattr(usage, "total_tokens", in_tok + out_tok) or (in_tok + out_tok))
+            else:
+                estimated_tok = True
+                in_tok = len(prompt) // 4
+                out_tok = len(response.choices[0].message.content or "") // 4
+                tot_tok = in_tok + out_tok
+            if log_llm_response:
+                log_llm_response(
+                    agent="Primary Academic Architect",
+                    model=preferred_model,
+                    key_slot="KEY_1",
+                    input_tokens=in_tok,
+                    output_tokens=out_tok,
+                    total_tokens=tot_tok,
+                    duration_s=latency,
+                    status="Success",
+                    estimated=estimated_tok,
+                )
             raw = (response.choices[0].message.content or "").strip()
             raw = re.sub(r"^```(?:json)?", "", raw, flags=re.MULTILINE).strip("`").strip()
             match = re.search(r"(\{.*\}|\[.*\])", raw, re.DOTALL)

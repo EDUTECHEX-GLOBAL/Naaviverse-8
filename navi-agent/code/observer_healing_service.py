@@ -103,6 +103,10 @@ class ObserverHealingService:
             target_step = step_map.get(sid) if sid is not None else None
 
             # ── ISSUE TYPE A: CIRCULAR DEPENDENCY OR PREREQUISITE INVERSION ──
+            # Repair Strategy:
+            # 1. Prunes any self-dependencies (p == step_id) and forward dependencies (p >= step_id).
+            # 2. Enforces topological DAG invariant: 1 <= p < step_id.
+            # 3. If all prerequisites were invalid, anchors step safely to immediate predecessor (step_id - 1).
             if code in ["circular_dependency", "prerequisite_inversion"] or dim in ["prerequisite_dependency", "step_learning_order"]:
                 if target_step:
                     step_id = target_step.get("id", 1)
@@ -129,6 +133,9 @@ class ObserverHealingService:
                     actions_taken.append(f"Fixed DAG prerequisites for Step {step_id}: {cleaned_prereqs}")
 
             # ── ISSUE TYPE B: PASSIVE TITLE / LACKING ACTIVE VERB ──
+            # Repair Strategy:
+            # Replaces weak passive participle stems ("Learning", "Understanding") with imperative action verbs
+            # from ALLOWED_ACTIVE_VERBS (e.g., "Master", "Implement", "Analyze", "Build").
             elif code == "passive_title" or "passive" in what.lower() or "action verb" in what.lower():
                 if target_step:
                     orig_title = target_step.get("title", "")
@@ -145,6 +152,9 @@ class ObserverHealingService:
                     actions_taken.append(f"Rephrased passive title for Step {sid} -> '{new_title}'")
 
             # ── ISSUE TYPE C: VAGUE CONTENT / BOILERPLATE / MISSING OBJECTIVES ──
+            # Repair Strategy:
+            # Injects Bloom's taxonomy learning objectives and 3-step actionable task checklists.
+            # Verifiable completion criteria must specify quantifiable target (e.g., >= 85% accuracy).
             elif code in ["vague_content", "boilerplate_descriptions", "missing_objectives", "missing_micro_tasks"]:
                 if target_step:
                     s_title = target_step.get("title", f"Step {sid}")

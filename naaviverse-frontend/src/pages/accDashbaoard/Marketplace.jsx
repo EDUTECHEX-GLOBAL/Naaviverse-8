@@ -3,6 +3,7 @@ import "./Marketplace.scss";
 import Skeleton from "react-loading-skeleton";
 import closepop from "../../static/images/dashboard/closepop.svg";
 import axios from "axios";
+import PartnerMarketplacePortal from "../../components/PartnerMarketplacePortal/PartnerMarketplacePortal";
 
 const BASE_URL = process.env.REACT_APP_API_BASE_URL;
 
@@ -73,6 +74,7 @@ const getBillingInfo = (bc = {}) => {
 
 // ── Main Component ────────────────────────────────────────
 const Marketplace = ({ search = "", selectedRole = "all", onRoleChange, onSearchChange }) => {
+  const [portalMode,     setPortalMode]     = useState("operations");
   const [items,          setItems]          = useState([]);
   const [loading,        setLoading]        = useState(true);
   const [activeCategory, setActiveCategory] = useState("institution");
@@ -198,10 +200,51 @@ const Marketplace = ({ search = "", selectedRole = "all", onRoleChange, onSearch
     <div className="mp-root">
 
       {/* Header */}
-      <div className="mp-header">
-        <h1 className="mp-header__title">Marketplace</h1>
-        {!loading && <span className="mp-header__badge">{items.length} Total Items</span>}
+      <div className="mp-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <h1 className="mp-header__title">Marketplace</h1>
+          {!loading && <span className="mp-header__badge">{items.length} Total Items</span>}
+        </div>
+        <div style={{ display: "flex", gap: 8 }}>
+          <button
+            type="button"
+            onClick={() => setPortalMode("operations")}
+            style={{
+              padding: "7px 14px",
+              borderRadius: 999,
+              border: portalMode === "operations" ? "1px solid #4f46e5" : "1px solid #e2e8f0",
+              background: portalMode === "operations" ? "#eef2ff" : "#f8fafc",
+              color: portalMode === "operations" ? "#3730a3" : "#475569",
+              fontSize: 12,
+              fontWeight: 600,
+              cursor: "pointer",
+            }}
+          >
+            Partner Operations & Payouts
+          </button>
+          <button
+            type="button"
+            onClick={() => setPortalMode("catalog")}
+            style={{
+              padding: "7px 14px",
+              borderRadius: 999,
+              border: portalMode === "catalog" ? "1px solid #4f46e5" : "1px solid #e2e8f0",
+              background: portalMode === "catalog" ? "#eef2ff" : "#f8fafc",
+              color: portalMode === "catalog" ? "#3730a3" : "#475569",
+              fontSize: 12,
+              fontWeight: 600,
+              cursor: "pointer",
+            }}
+          >
+            Legacy Catalog View
+          </button>
+        </div>
       </div>
+
+      {portalMode === "operations" ? (
+        <PartnerMarketplacePortal />
+      ) : (
+        <>
 
       {/* Category Tabs — clean with colored icon circles */}
       <div className="mp-cat-tabs">
@@ -387,6 +430,8 @@ const Marketplace = ({ search = "", selectedRole = "all", onRoleChange, onSearch
           </div>
         );
       })()}
+        </>
+      )}
     </div>
   );
 };

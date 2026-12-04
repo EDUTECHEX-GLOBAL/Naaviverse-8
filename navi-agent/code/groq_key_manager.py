@@ -239,18 +239,41 @@ class GroqKeyManager:
         """
         last_error = None
         req_id = f"req_{int(time.time()*1000)%1000000}_{random.randint(100, 999)}"
+        try:
+            from execution_logger import log_key_pool_status, log_llm_request, log_llm_response, log_key_rotation
+        except Exception:
+            log_key_pool_status = log_llm_request = log_llm_response = log_key_rotation = None
+
+        prev_slot = None
         for attempt in range(max_retries):
             key_idx = self.select_best_key_index()
             km = self.key_metrics[key_idx]
             client = self.get_async_client(key_idx)
             t0 = time.perf_counter()
-            print(f"[Groq 5-Key API] Started | ReqID: {req_id} | Task: {task_id} | Worker: {km.key_id} ({km.masked_key}) | Model: {model} | Attempt: {attempt+1}/{max_retries}")
+            if attempt == 0 and log_key_pool_status:
+                log_key_pool_status(self.total_keys, km.key_id, self.get_pool_status().get("keys"))
+            if prev_slot and prev_slot != km.key_id and log_key_rotation:
+                log_key_rotation(prev_slot, km.key_id, reason="Retry / rate-limit failover")
+            prev_slot = km.key_id
+            if log_llm_request:
+                log_llm_request(agent=task_id, model=model, key_slot=km.key_id, attempt=attempt + 1, max_attempts=max_retries)
             try:
                 result, in_tok, out_tok = await coro_fn(client, km.key_id)
                 dur = time.perf_counter() - t0
                 self.release_key(key_idx, success=True)
                 total_tok = in_tok + out_tok
-                print(f"[Groq 5-Key API] Completed | ReqID: {req_id} | Task: {task_id} | Worker: {km.key_id} | Duration: {dur:.2f}s | Tokens: {total_tok} (In: {in_tok}, Out: {out_tok}) | Status: 200 OK")
+                if log_llm_response:
+                    log_llm_response(
+                        agent=task_id,
+                        model=model,
+                        key_slot=km.key_id,
+                        input_tokens=in_tok,
+                        output_tokens=out_tok,
+                        total_tokens=total_tok,
+                        duration_s=dur,
+                        status="Success",
+                        retries=attempt,
+                    )
                 return result
             except Exception as e:
                 dur = time.perf_counter() - t0
@@ -258,7 +281,16 @@ class GroqKeyManager:
                 is_429 = "429" in err_str or "rate limit" in err_str
                 self.release_key(key_idx, success=False, is_429=is_429, cooldown_seconds=30.0)
                 last_error = e
-                print(f"[Groq 5-Key API] Failed | ReqID: {req_id} | Task: {task_id} | Worker: {km.key_id} | Duration: {dur:.2f}s | Error: {type(e).__name__}: {str(e)[:100]} | 429 RateLimit: {is_429}")
+                if log_llm_response:
+                    log_llm_response(
+                        agent=task_id,
+                        model=model,
+                        key_slot=km.key_id,
+                        duration_s=dur,
+                        status="Rate Limited (429)" if is_429 else "Failed",
+                        retries=attempt,
+                        error_msg=f"{type(e).__name__}: {str(e)[:120]}",
+                    )
                 if attempt < max_retries - 1:
                     await asyncio.sleep(0.5 * (attempt + 1))
         if last_error:

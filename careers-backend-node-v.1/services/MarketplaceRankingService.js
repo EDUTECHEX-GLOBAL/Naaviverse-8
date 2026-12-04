@@ -236,6 +236,11 @@ async function recalculateAnalytics(item, analytics) {
   return analytics.save();
 }
 
+/**
+ * @deprecated Legacy direct non-transactional analytics writer.
+ * All application write paths must use MarketplaceEventBufferService.
+ * Kept exported for backward compatibility with existing tests/imports.
+ */
 async function trackMarketplaceEvent({ serviceId, action, value = 1, rating, partnerEmail }) {
   if (!serviceId || !mongoose.Types.ObjectId.isValid(serviceId)) {
     return null;
@@ -281,7 +286,7 @@ async function attachAnalyticsToItems(items = [], userContext = {}) {
       marketplace_score: scoreObj.naavi_score,
       naavi_score: scoreObj.naavi_score,
       score_breakdown: scoreObj.score_breakdown,
-      average_rating: analytics?.average_rating || 4.0,
+      average_rating: analytics?.average_rating || plain.average_rating || 4.0,
       rating_count: analytics?.rating_count || 0,
       purchase_count: analytics?.purchase_count || 0,
       completion_rate: analytics?.purchase_count
@@ -347,7 +352,7 @@ async function getRankedMarketplaceItems(filter = {}, userContext = {}) {
       enriched.partnerType = p.partnerType;
       enriched.partnerRole = item.role || item.category || p.partnerType;
     } else {
-      enriched.checkoutType = "internal";
+      enriched.checkoutType = item.checkoutType || "internal";
     }
     return enriched;
   });
@@ -377,6 +382,7 @@ async function recalculateAllMarketplaceScores() {
 
 module.exports = {
   SCORE_WEIGHTS,
+  normalizeAction,
   calculateBayesianAverage,
   calculateMarketplaceScore,
   trackMarketplaceEvent,

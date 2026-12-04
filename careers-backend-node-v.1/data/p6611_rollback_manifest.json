@@ -1,0 +1,114 @@
+{
+  "manifestVersion": "1.0",
+  "batchId": "p6611_staging_gap_import_v1",
+  "targetCollection": "marketplace_items",
+  "generatedAt": "2026-12-02T18:00:00Z",
+  "action": "delete_imported_batch",
+  "deleteFilter": {
+    "_id": {
+      "$in": [
+        "stg_gap_sat_macro_1",
+        "stg_gap_toefl_macro_1",
+        "stg_gap_toefl_macro_2",
+        "stg_gap_ielts_nano_1",
+        "stg_gap_jee_nano_1",
+        "stg_gap_neet_micro_1",
+        "stg_gap_neet_nano_1",
+        "stg_gap_k8sci_macro_1",
+        "stg_gap_k8sci_macro_2",
+        "stg_gap_k8sci_micro_1",
+        "stg_gap_icse_chem_micro_1",
+        "stg_gap_stress_macro_2",
+        "stg_gap_stress_macro_3",
+        "stg_gap_stress_nano_1"
+      ]
+    }
+  },
+  "recordCount": 14,
+  "records": [
+    {
+      "_id": "stg_gap_sat_macro_1",
+      "name": "SAT Suite Practice and Preparation – College Board",
+      "website": "https://satsuite.collegeboard.org/sat/practice-preparation",
+      "recordSha256": "73dbc88e79881e9a05b29c722a7a1b23697aea3ec50f83204fe7bd885c84edeb"
+    },
+    {
+      "_id": "stg_gap_toefl_macro_1",
+      "name": "ETS TOEFL iBT Official Preparation",
+      "website": "https://www.ets.org/toefl",
+      "recordSha256": "e9bde8cd3920a9727078aa878c70a982ac85057b460381588c86f3c46cb30cc7"
+    },
+    {
+      "_id": "stg_gap_toefl_macro_2",
+      "name": "Magoosh TOEFL Study Resources",
+      "website": "https://magoosh.com/toefl/",
+      "recordSha256": "f801a447dc7f3d06d18524e0b408f830df602cbb388ecd04a5e9ab0f5597b96f"
+    },
+    {
+      "_id": "stg_gap_ielts_nano_1",
+      "name": "IELTS Coach – British Council",
+      "website": "https://englishonline.britishcouncil.org/ielts-coach/",
+      "recordSha256": "f66a170c701252e2e2f5c5f7ea7e21965273d7a43946ba78bb4e2a4d1d6f2988"
+    },
+    {
+      "_id": "stg_gap_jee_nano_1",
+      "name": "ALLEN JEE Online Coaching",
+      "website": "https://allen.in/jee",
+      "recordSha256": "d235e54b3fe7df0341e7616b6165ee9fb7afdda81641277edf25c1ed64886177"
+    },
+    {
+      "_id": "stg_gap_neet_micro_1",
+      "name": "PW NEET Online Preparation Batches",
+      "website": "https://www.pw.live/neet",
+      "recordSha256": "78b7d922fd050fdd8090a95ca16392df5227dbdf6e9fcb4260e9ec386a5f9ea9"
+    },
+    {
+      "_id": "stg_gap_neet_nano_1",
+      "name": "ALLEN NEET Online Coaching",
+      "website": "https://allen.in/neet",
+      "recordSha256": "b5c3a90f02e40943ebe4d9f2904b1ae2ccb847dc3d637fec8117046063e38ff5"
+    },
+    {
+      "_id": "stg_gap_k8sci_macro_1",
+      "name": "PhET Interactive Simulations: Forces and Motion Basics",
+      "website": "https://phet.colorado.edu/en/simulations/forces-and-motion-basics",
+      "recordSha256": "770d165ad26760c78927956b32b89ce2ac793d964c973b24a7872604227e9f94"
+    },
+    {
+      "_id": "stg_gap_k8sci_macro_2",
+      "name": "The Physics Classroom: Newton's Laws and Forces Tutorial",
+      "website": "https://www.physicsclassroom.com/class/newtlaws",
+      "recordSha256": "6311be95dd9a8f9f585eee58e313c56c05d2f619b168e1b7bcf3f1c026d98f9f"
+    },
+    {
+      "_id": "stg_gap_k8sci_micro_1",
+      "name": "Vedantu K12 Science Online Classes",
+      "website": "https://www.vedantu.com/",
+      "recordSha256": "ff69f34cac141bdd8dc2b8f86d8a7ddd6f1982243fedde5246367c3a3d812617"
+    },
+    {
+      "_id": "stg_gap_icse_chem_micro_1",
+      "name": "Oswaal ICSE Class 10 Chemistry Question Bank",
+      "website": "https://oswaalbooks.com/",
+      "recordSha256": "57028858e880434bab1e5175204981d989d7cf42cc695d8ea85cf7f6fb660c98"
+    },
+    {
+      "_id": "stg_gap_stress_macro_2",
+      "name": "Mindful.org: Mindfulness and Stress Relief Guides",
+      "website": "https://www.mindful.org/",
+      "recordSha256": "b3fa4f8f9fda9e4a25dced29beee2097907400a1675f230322484075389825e8"
+    },
+    {
+      "_id": "stg_gap_stress_macro_3",
+      "name": "NIMH: I'm So Stressed Out! Student Fact Sheet",
+      "website": "https://www.nimh.nih.gov/health/publications/stress",
+      "recordSha256": "238dc1e175388e76a8373c077d8304638df789b29abaad9ce8b30685737511ad"
+    },
+    {
+      "_id": "stg_gap_stress_nano_1",
+      "name": "BetterHelp: 1-on-1 Licensed Online Counselling",
+      "website": "https://www.betterhelp.com/",
+      "recordSha256": "843de43c3e9a6036c44e65ea3cb4e6bfa1da4bfbd5d9ea6eb553f7912deddb15"
+    }
+  ]
+}

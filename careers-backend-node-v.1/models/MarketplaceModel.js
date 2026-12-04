@@ -42,8 +42,36 @@ const MarketplaceSchema = new mongoose.Schema(
 
   status: {
     type: String,
+    enum: ["draft", "pending_review", "approved", "active", "inactive", "rejected", "expired"],
     default: "active"
-  }
+  },
+
+  approvedAt: { type: Date, default: null },
+  approvedBy: { type: String, default: "" },
+  rejectedAt: { type: Date, default: null },
+  rejectedBy: { type: String, default: "" },
+  rejectionReason: { type: String, default: "" },
+  lastVerifiedAt: { type: Date, default: null },
+  expiresAt: { type: Date, default: null },
+  adminComments: [
+    {
+      comment: { type: String, required: true },
+      authorEmail: { type: String, default: "" },
+      authorRole: { type: String, default: "admin" },
+      createdAt: { type: Date, default: Date.now },
+    }
+  ],
+  verificationHistory: [
+    {
+      action: { type: String, required: true },
+      fromStatus: { type: String, default: "" },
+      toStatus: { type: String, default: "" },
+      actorEmail: { type: String, default: "" },
+      actorRole: { type: String, default: "" },
+      comment: { type: String, default: "" },
+      timestamp: { type: Date, default: Date.now },
+    }
+  ],
 
 },
 { timestamps:true }

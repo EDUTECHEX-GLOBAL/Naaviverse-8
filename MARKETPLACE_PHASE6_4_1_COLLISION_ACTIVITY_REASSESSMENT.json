@@ -1,0 +1,2974 @@
+{
+  "generatedAt": "2026-11-27T13:04:28.739Z",
+  "mode": "READ_ONLY_REASSESSMENT",
+  "totalOperationsReassessed": 118,
+  "granularEventLogCollectionsFound": [
+    "career_prelogins",
+    "stepviews"
+  ],
+  "deploymentTransactionSupport": {
+    "isReplicaSet": true,
+    "setName": "atlas-11sclk-shard-0",
+    "maxWireVersion": 25,
+    "logicalSessionTimeoutMinutes": 30,
+    "supportsMultiDocTransactions": true
+  },
+  "classificationCounts": {
+    "SAFE_TO_SUM": 0,
+    "POSSIBLE_DUPLICATE_ACTIVITY": 60,
+    "MANUAL_REVIEW_REQUIRED": 2,
+    "INSUFFICIENT_EVIDENCE": 56
+  },
+  "operations": [
+    {
+      "referenceDocId": "6a69aae947006643ca4cdd64",
+      "candidateServiceId": "6a60b86b4ec698892dbcba2e",
+      "canonicalServiceId": "6a60b62a4ec698892dbcb9f6",
+      "normalizedName": "uwezo",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": true,
+        "siblingCountForCanonical": 1,
+        "overlappingTimestampWithCanonicalWithin60s": true,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 16,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6a68620d639385f167af62e7",
+      "candidateServiceId": "6a6861ec639385f167af5f7e",
+      "canonicalServiceId": "6a685ff1639385f167af4dd2",
+      "normalizedName": "sat group coaching session",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": true,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 2,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6a686241639385f167af644c",
+      "candidateServiceId": "6a6861ec639385f167af5f96",
+      "canonicalServiceId": "6a685ff1639385f167af4dd2",
+      "normalizedName": "sat group coaching session",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": true,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 2,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6aa92245465e2135c0f24358",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3b64",
+      "canonicalServiceId": "6a685ff1639385f167af4dd2",
+      "normalizedName": "sat group coaching session",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 13,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad9f5b16d38e85a31d8d1ba",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3b7c",
+      "canonicalServiceId": "6a685ff1639385f167af4dd2",
+      "normalizedName": "sat group coaching session",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 1,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad60534d0f0c26cfe300788",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3bdc",
+      "canonicalServiceId": "6a685ff1639385f167af4dd2",
+      "normalizedName": "sat group coaching session",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 1,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6adb0ce80cd88f2fd8b330d7",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3c0c",
+      "canonicalServiceId": "6a685ff1639385f167af4dd2",
+      "normalizedName": "sat group coaching session",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 2,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6a68620d639385f167af62ed",
+      "candidateServiceId": "6a6861ec639385f167af5f7f",
+      "canonicalServiceId": "6a685ff1639385f167af4dd3",
+      "normalizedName": "advanced subject tutoring",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": true,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 2,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6a686241639385f167af6452",
+      "candidateServiceId": "6a6861ec639385f167af5f97",
+      "canonicalServiceId": "6a685ff1639385f167af4dd3",
+      "normalizedName": "advanced subject tutoring",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": true,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 2,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6aa92245465e2135c0f2434f",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3b65",
+      "canonicalServiceId": "6a685ff1639385f167af4dd3",
+      "normalizedName": "advanced subject tutoring",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 13,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad9f5b16d38e85a31d8d1ad",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3b7d",
+      "canonicalServiceId": "6a685ff1639385f167af4dd3",
+      "normalizedName": "advanced subject tutoring",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 1,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad60534d0f0c26cfe300786",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3bdd",
+      "canonicalServiceId": "6a685ff1639385f167af4dd3",
+      "normalizedName": "advanced subject tutoring",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 1,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6adb0ce80cd88f2fd8b330d5",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3c0d",
+      "canonicalServiceId": "6a685ff1639385f167af4dd3",
+      "normalizedName": "advanced subject tutoring",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 2,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6a68620d639385f167af62eb",
+      "candidateServiceId": "6a6861ec639385f167af5f80",
+      "canonicalServiceId": "6a685ff1639385f167af4dd4",
+      "normalizedName": "coursera ap computer science",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": true,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 2,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6a686241639385f167af644e",
+      "candidateServiceId": "6a6861ec639385f167af5f98",
+      "canonicalServiceId": "6a685ff1639385f167af4dd4",
+      "normalizedName": "coursera ap computer science",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": true,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 2,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6aa92245465e2135c0f24356",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3b66",
+      "canonicalServiceId": "6a685ff1639385f167af4dd4",
+      "normalizedName": "coursera ap computer science",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 13,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad9f5b16d38e85a31d8d1b4",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3b7e",
+      "canonicalServiceId": "6a685ff1639385f167af4dd4",
+      "normalizedName": "coursera ap computer science",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 1,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad60534d0f0c26cfe30077e",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3bde",
+      "canonicalServiceId": "6a685ff1639385f167af4dd4",
+      "normalizedName": "coursera ap computer science",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 1,
+        "clicks": 1,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6adb0ce80cd88f2fd8b330db",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3c0e",
+      "canonicalServiceId": "6a685ff1639385f167af4dd4",
+      "normalizedName": "coursera ap computer science",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 2,
+        "clicks": 2,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6a68620d639385f167af62e9",
+      "candidateServiceId": "6a6861ec639385f167af5f81",
+      "canonicalServiceId": "6a685ff1639385f167af4dd5",
+      "normalizedName": "princeton review advanced prep",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": true,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 2,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6a686241639385f167af6454",
+      "candidateServiceId": "6a6861ec639385f167af5f99",
+      "canonicalServiceId": "6a685ff1639385f167af4dd5",
+      "normalizedName": "princeton review advanced prep",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": true,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 2,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6aa92245465e2135c0f24345",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3b67",
+      "canonicalServiceId": "6a685ff1639385f167af4dd5",
+      "normalizedName": "princeton review advanced prep",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 13,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad9f5b16d38e85a31d8d1ab",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3b7f",
+      "canonicalServiceId": "6a685ff1639385f167af4dd5",
+      "normalizedName": "princeton review advanced prep",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 1,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad60534d0f0c26cfe300784",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3bdf",
+      "canonicalServiceId": "6a685ff1639385f167af4dd5",
+      "normalizedName": "princeton review advanced prep",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 1,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6adb0ce80cd88f2fd8b330d9",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3c0f",
+      "canonicalServiceId": "6a685ff1639385f167af4dd5",
+      "normalizedName": "princeton review advanced prep",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 2,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6a68620d639385f167af62ef",
+      "candidateServiceId": "6a6861ec639385f167af5f82",
+      "canonicalServiceId": "6a685ff1639385f167af4dd6",
+      "normalizedName": "iit hyderabad foundation program",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": true,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 2,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6a686241639385f167af6450",
+      "candidateServiceId": "6a6861ec639385f167af5f9a",
+      "canonicalServiceId": "6a685ff1639385f167af4dd6",
+      "normalizedName": "iit hyderabad foundation program",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": true,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 1,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6aa92245465e2135c0f2433f",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3b68",
+      "canonicalServiceId": "6a685ff1639385f167af4dd6",
+      "normalizedName": "iit hyderabad foundation program",
+      "classification": "MANUAL_REVIEW_REQUIRED",
+      "reason": "Contains purchase, refund, or complaint counters without granular per-event logs to prove non-overlap with canonical; requires manual review before summing.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": true,
+        "views": 13,
+        "clicks": 0,
+        "purchase_count": 1,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad9f5b16d38e85a31d8d1c2",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3b80",
+      "canonicalServiceId": "6a685ff1639385f167af4dd6",
+      "normalizedName": "iit hyderabad foundation program",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 1,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad60534d0f0c26cfe300794",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3be0",
+      "canonicalServiceId": "6a685ff1639385f167af4dd6",
+      "normalizedName": "iit hyderabad foundation program",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 1,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6adb0ce80cd88f2fd8b330ed",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3c10",
+      "canonicalServiceId": "6a685ff1639385f167af4dd6",
+      "normalizedName": "iit hyderabad foundation program",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 2,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6a68620e639385f167af62fe",
+      "candidateServiceId": "6a6861ec639385f167af5f83",
+      "canonicalServiceId": "6a685ff1639385f167af4dd7",
+      "normalizedName": "bits pilani online certification",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": true,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 2,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6a686242639385f167af6463",
+      "candidateServiceId": "6a6861ec639385f167af5f9b",
+      "canonicalServiceId": "6a685ff1639385f167af4dd7",
+      "normalizedName": "bits pilani online certification",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": true,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 1,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6aa92245465e2135c0f24341",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3b69",
+      "canonicalServiceId": "6a685ff1639385f167af4dd7",
+      "normalizedName": "bits pilani online certification",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 13,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad9f5b16d38e85a31d8d1af",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3b81",
+      "canonicalServiceId": "6a685ff1639385f167af4dd7",
+      "normalizedName": "bits pilani online certification",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 1,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad60534d0f0c26cfe300780",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3be1",
+      "canonicalServiceId": "6a685ff1639385f167af4dd7",
+      "normalizedName": "bits pilani online certification",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 1,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6adb0ce80cd88f2fd8b330df",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3c11",
+      "canonicalServiceId": "6a685ff1639385f167af4dd7",
+      "normalizedName": "bits pilani online certification",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 2,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6a68620e639385f167af62fb",
+      "candidateServiceId": "6a6861ec639385f167af5f84",
+      "canonicalServiceId": "6a685ff1639385f167af4dd8",
+      "normalizedName": "high school science journal subscription",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": true,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 2,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6a686242639385f167af6461",
+      "candidateServiceId": "6a6861ec639385f167af5f9c",
+      "canonicalServiceId": "6a685ff1639385f167af4dd8",
+      "normalizedName": "high school science journal subscription",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": true,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 2,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6aa92245465e2135c0f24347",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3b6a",
+      "canonicalServiceId": "6a685ff1639385f167af4dd8",
+      "normalizedName": "high school science journal subscription",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 13,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad9f5b16d38e85a31d8d1b1",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3b82",
+      "canonicalServiceId": "6a685ff1639385f167af4dd8",
+      "normalizedName": "high school science journal subscription",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 1,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad60534d0f0c26cfe300782",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3be2",
+      "canonicalServiceId": "6a685ff1639385f167af4dd8",
+      "normalizedName": "high school science journal subscription",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 1,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6adb0ce80cd88f2fd8b330eb",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3c12",
+      "canonicalServiceId": "6a685ff1639385f167af4dd8",
+      "normalizedName": "high school science journal subscription",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 2,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6a68620e639385f167af6302",
+      "candidateServiceId": "6a6861ec639385f167af5f85",
+      "canonicalServiceId": "6a685ff1639385f167af4dd9",
+      "normalizedName": "o reilly student annual book set",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": true,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 2,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6a686242639385f167af6465",
+      "candidateServiceId": "6a6861ec639385f167af5f9d",
+      "canonicalServiceId": "6a685ff1639385f167af4dd9",
+      "normalizedName": "o reilly student annual book set",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": true,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 2,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6aa92245465e2135c0f24343",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3b6b",
+      "canonicalServiceId": "6a685ff1639385f167af4dd9",
+      "normalizedName": "o reilly student annual book set",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 13,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad9f5b16d38e85a31d8d1c4",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3b83",
+      "canonicalServiceId": "6a685ff1639385f167af4dd9",
+      "normalizedName": "o reilly student annual book set",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 1,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad60534d0f0c26cfe300796",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3be3",
+      "canonicalServiceId": "6a685ff1639385f167af4dd9",
+      "normalizedName": "o reilly student annual book set",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 1,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6adb0ce80cd88f2fd8b330dd",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3c13",
+      "canonicalServiceId": "6a685ff1639385f167af4dd9",
+      "normalizedName": "o reilly student annual book set",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 2,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6a686219639385f167af6348",
+      "candidateServiceId": "6a6861ec639385f167af5f86",
+      "canonicalServiceId": "6a685ff1639385f167af4dda",
+      "normalizedName": "naaviverse academic counsel review",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 2,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 3,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6abdf57f2f1a87bb205824b8",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3b6c",
+      "canonicalServiceId": "6a685ff1639385f167af4dda",
+      "normalizedName": "naaviverse academic counsel review",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 2,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 5,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6a686219639385f167af634c",
+      "candidateServiceId": "6a6861ec639385f167af5f87",
+      "canonicalServiceId": "6a685ff1639385f167af4ddb",
+      "normalizedName": "elite test prep coaching",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 2,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 3,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6abdf57f2f1a87bb205824c0",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3b6d",
+      "canonicalServiceId": "6a685ff1639385f167af4ddb",
+      "normalizedName": "elite test prep coaching",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 2,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 5,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6a686219639385f167af635a",
+      "candidateServiceId": "6a6861ec639385f167af5f88",
+      "canonicalServiceId": "6a685ff1639385f167af4ddc",
+      "normalizedName": "naaviverse expert review plan",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 2,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 3,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6abdf57f2f1a87bb205824be",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3b6e",
+      "canonicalServiceId": "6a685ff1639385f167af4ddc",
+      "normalizedName": "naaviverse expert review plan",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 2,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 5,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6a686219639385f167af635e",
+      "candidateServiceId": "6a6861ec639385f167af5f89",
+      "canonicalServiceId": "6a685ff1639385f167af4ddd",
+      "normalizedName": "prepscholar elite prep plan",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 2,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 3,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6abdf57f2f1a87bb205824b6",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3b6f",
+      "canonicalServiceId": "6a685ff1639385f167af4ddd",
+      "normalizedName": "prepscholar elite prep plan",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 2,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 5,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6a686219639385f167af634a",
+      "candidateServiceId": "6a6861ec639385f167af5f8a",
+      "canonicalServiceId": "6a685ff1639385f167af4dde",
+      "normalizedName": "ivy league admissions summit",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 2,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 3,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6abdf57f2f1a87bb205824ca",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3b70",
+      "canonicalServiceId": "6a685ff1639385f167af4dde",
+      "normalizedName": "ivy league admissions summit",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 2,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 5,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6a686219639385f167af634e",
+      "candidateServiceId": "6a6861ec639385f167af5f8b",
+      "canonicalServiceId": "6a685ff1639385f167af4ddf",
+      "normalizedName": "columbia high school summer program",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 2,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 3,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6abdf57f2f1a87bb205824ba",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3b71",
+      "canonicalServiceId": "6a685ff1639385f167af4ddf",
+      "normalizedName": "columbia high school summer program",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 2,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 5,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6a6861fe639385f167af6283",
+      "candidateServiceId": "6a6861ec639385f167af5f8c",
+      "canonicalServiceId": "6a685ff1639385f167af4de0",
+      "normalizedName": "academic excellence newsletter",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 2,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6a686231639385f167af63eb",
+      "candidateServiceId": "6a6861ec639385f167af5fa4",
+      "canonicalServiceId": "6a685ff1639385f167af4de0",
+      "normalizedName": "academic excellence newsletter",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 9,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6aa921f6465e2135c0f2423b",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3b72",
+      "canonicalServiceId": "6a685ff1639385f167af4de0",
+      "normalizedName": "academic excellence newsletter",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 34,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad9fd0b6d38e85a31d8d2ad",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3b8a",
+      "canonicalServiceId": "6a685ff1639385f167af4de0",
+      "normalizedName": "academic excellence newsletter",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 1,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad6050fd0f0c26cfe300708",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3bea",
+      "canonicalServiceId": "6a685ff1639385f167af4de0",
+      "normalizedName": "academic excellence newsletter",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 1,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad604a9d0f0c26cfe300395",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3c02",
+      "canonicalServiceId": "6a685ff1639385f167af4de0",
+      "normalizedName": "academic excellence newsletter",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 6,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 1,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6a686219639385f167af6350",
+      "candidateServiceId": "6a6861ec639385f167af5f8d",
+      "canonicalServiceId": "6a685ff1639385f167af4de1",
+      "normalizedName": "ieee spectrum student subscription",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 2,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 3,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6abdf57f2f1a87bb205824bc",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3b73",
+      "canonicalServiceId": "6a685ff1639385f167af4de1",
+      "normalizedName": "ieee spectrum student subscription",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 2,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 5,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6a686231639385f167af63e9",
+      "candidateServiceId": "6a6861ec639385f167af5f8e",
+      "canonicalServiceId": "6a685ff1639385f167af4de2",
+      "normalizedName": "peer cohort study group",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 5,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 9,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6aa921f6465e2135c0f24230",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3b5c",
+      "canonicalServiceId": "6a685ff1639385f167af4de2",
+      "normalizedName": "peer cohort study group",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 5,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 34,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad9fd0b6d38e85a31d8d2c3",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3b74",
+      "canonicalServiceId": "6a685ff1639385f167af4de2",
+      "normalizedName": "peer cohort study group",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 5,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 1,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad6050ed0f0c26cfe3006ef",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3bd4",
+      "canonicalServiceId": "6a685ff1639385f167af4de2",
+      "normalizedName": "peer cohort study group",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 5,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 1,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad604a8d0f0c26cfe30037c",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3bec",
+      "canonicalServiceId": "6a685ff1639385f167af4de2",
+      "normalizedName": "peer cohort study group",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 5,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 1,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6a686231639385f167af63f1",
+      "candidateServiceId": "6a6861ec639385f167af5f8f",
+      "canonicalServiceId": "6a685ff1639385f167af4de3",
+      "normalizedName": "university admissions q a circle",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 5,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 9,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6aa921f6465e2135c0f24232",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3b5d",
+      "canonicalServiceId": "6a685ff1639385f167af4de3",
+      "normalizedName": "university admissions q a circle",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 5,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 35,
+        "clicks": 1,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad9fd0b6d38e85a31d8d2b3",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3b75",
+      "canonicalServiceId": "6a685ff1639385f167af4de3",
+      "normalizedName": "university admissions q a circle",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 5,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 1,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad6050fd0f0c26cfe3006f7",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3bd5",
+      "canonicalServiceId": "6a685ff1639385f167af4de3",
+      "normalizedName": "university admissions q a circle",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 5,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 1,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad604a8d0f0c26cfe30037a",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3bed",
+      "canonicalServiceId": "6a685ff1639385f167af4de3",
+      "normalizedName": "university admissions q a circle",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 5,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 1,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6a686231639385f167af63fb",
+      "candidateServiceId": "6a6861ec639385f167af5f90",
+      "canonicalServiceId": "6a685ff1639385f167af4de4",
+      "normalizedName": "khan academy standardized test prep",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 5,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 11,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6aa921f6465e2135c0f24236",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3b5e",
+      "canonicalServiceId": "6a685ff1639385f167af4de4",
+      "normalizedName": "khan academy standardized test prep",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 5,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 34,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad9fd0b6d38e85a31d8d2af",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3b76",
+      "canonicalServiceId": "6a685ff1639385f167af4de4",
+      "normalizedName": "khan academy standardized test prep",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 5,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 1,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad6050fd0f0c26cfe30070c",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3bd6",
+      "canonicalServiceId": "6a685ff1639385f167af4de4",
+      "normalizedName": "khan academy standardized test prep",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 5,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 1,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad604a9d0f0c26cfe300397",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3bee",
+      "canonicalServiceId": "6a685ff1639385f167af4de4",
+      "normalizedName": "khan academy standardized test prep",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 5,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 1,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6a686231639385f167af63fd",
+      "candidateServiceId": "6a6861ec639385f167af5f91",
+      "canonicalServiceId": "6a685ff1639385f167af4de5",
+      "normalizedName": "albert io ap practice modules",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 5,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 11,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6aa921f6465e2135c0f24234",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3b5f",
+      "canonicalServiceId": "6a685ff1639385f167af4de5",
+      "normalizedName": "albert io ap practice modules",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 5,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 35,
+        "clicks": 1,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad9fd0b6d38e85a31d8d2c5",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3b77",
+      "canonicalServiceId": "6a685ff1639385f167af4de5",
+      "normalizedName": "albert io ap practice modules",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 5,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 1,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad6050ed0f0c26cfe3006f1",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3bd7",
+      "canonicalServiceId": "6a685ff1639385f167af4de5",
+      "normalizedName": "albert io ap practice modules",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 5,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 1,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad604a8d0f0c26cfe30037e",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3bef",
+      "canonicalServiceId": "6a685ff1639385f167af4de5",
+      "normalizedName": "albert io ap practice modules",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 5,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 1,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6a686231639385f167af6409",
+      "candidateServiceId": "6a6861ec639385f167af5f92",
+      "canonicalServiceId": "6a685ff1639385f167af4de6",
+      "normalizedName": "mit opencourseware calculus",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 5,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 8,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6aa921f6465e2135c0f24249",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3b60",
+      "canonicalServiceId": "6a685ff1639385f167af4de6",
+      "normalizedName": "mit opencourseware calculus",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 5,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 34,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad9fd0b6d38e85a31d8d2b5",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3b78",
+      "canonicalServiceId": "6a685ff1639385f167af4de6",
+      "normalizedName": "mit opencourseware calculus",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 5,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 1,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad6050fd0f0c26cfe3006f5",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3bd8",
+      "canonicalServiceId": "6a685ff1639385f167af4de6",
+      "normalizedName": "mit opencourseware calculus",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 5,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 1,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad604a9d0f0c26cfe300399",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3bf0",
+      "canonicalServiceId": "6a685ff1639385f167af4de6",
+      "normalizedName": "mit opencourseware calculus",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 5,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 1,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6a686231639385f167af6405",
+      "candidateServiceId": "6a6861ec639385f167af5f93",
+      "canonicalServiceId": "6a685ff1639385f167af4de7",
+      "normalizedName": "stanford online free high school seminars",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 5,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 8,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6aa921f6465e2135c0f2424b",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3b61",
+      "canonicalServiceId": "6a685ff1639385f167af4de7",
+      "normalizedName": "stanford online free high school seminars",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 5,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 34,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad9fd0b6d38e85a31d8d2b1",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3b79",
+      "canonicalServiceId": "6a685ff1639385f167af4de7",
+      "normalizedName": "stanford online free high school seminars",
+      "classification": "MANUAL_REVIEW_REQUIRED",
+      "reason": "Contains purchase, refund, or complaint counters without granular per-event logs to prove non-overlap with canonical; requires manual review before summing.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 5,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": true,
+        "views": 1,
+        "clicks": 0,
+        "purchase_count": 1,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad6050ed0f0c26cfe3006ed",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3bd9",
+      "canonicalServiceId": "6a685ff1639385f167af4de7",
+      "normalizedName": "stanford online free high school seminars",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 5,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 1,
+        "clicks": 1,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad604a8d0f0c26cfe300386",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3bf1",
+      "canonicalServiceId": "6a685ff1639385f167af4de7",
+      "normalizedName": "stanford online free high school seminars",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 5,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 1,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6a686231639385f167af6407",
+      "candidateServiceId": "6a6861ec639385f167af5f94",
+      "canonicalServiceId": "6a685ff1639385f167af4de8",
+      "normalizedName": "college board official sat study guide",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 5,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 9,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6aa921f6465e2135c0f24239",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3b62",
+      "canonicalServiceId": "6a685ff1639385f167af4de8",
+      "normalizedName": "college board official sat study guide",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 5,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 34,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad9fd0b6d38e85a31d8d2ab",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3b7a",
+      "canonicalServiceId": "6a685ff1639385f167af4de8",
+      "normalizedName": "college board official sat study guide",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 5,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 1,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad6050fd0f0c26cfe30070a",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3bda",
+      "canonicalServiceId": "6a685ff1639385f167af4de8",
+      "normalizedName": "college board official sat study guide",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 5,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 1,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad604a8d0f0c26cfe300388",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3bf2",
+      "canonicalServiceId": "6a685ff1639385f167af4de8",
+      "normalizedName": "college board official sat study guide",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 5,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 1,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6a686231639385f167af640f",
+      "candidateServiceId": "6a6861ec639385f167af5f95",
+      "canonicalServiceId": "6a685ff1639385f167af4de9",
+      "normalizedName": "academic excellence open access library",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 5,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 9,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6aa921f6465e2135c0f2424d",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3b63",
+      "canonicalServiceId": "6a685ff1639385f167af4de9",
+      "normalizedName": "academic excellence open access library",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 5,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 34,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad9fd0b6d38e85a31d8d2c7",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3b7b",
+      "canonicalServiceId": "6a685ff1639385f167af4de9",
+      "normalizedName": "academic excellence open access library",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 5,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 1,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad6050ed0f0c26cfe3006f3",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3bdb",
+      "canonicalServiceId": "6a685ff1639385f167af4de9",
+      "normalizedName": "academic excellence open access library",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 5,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 1,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad604a8d0f0c26cfe30038a",
+      "candidateServiceId": "6aa0ea17372d3f23a80b3bf3",
+      "canonicalServiceId": "6a685ff1639385f167af4de9",
+      "normalizedName": "academic excellence open access library",
+      "classification": "POSSIBLE_DUPLICATE_ACTIVITY",
+      "reason": "Overlapping last_updated timestamp (<60s) or identical counter vector with canonical/sibling analytics record; cannot rule out duplicate event tracking or copied counters.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": false,
+        "siblingCountForCanonical": 5,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": true,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 1,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad9eceacbaa32bc042e3ec7",
+      "candidateServiceId": "6a7df6fcb19e0eadfb6d6ca0",
+      "canonicalServiceId": "6a6896053557024a2db97670",
+      "normalizedName": "senior peer stream advisor",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": true,
+        "siblingCountForCanonical": 1,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 2,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad9eceacbaa32bc042e3ecd",
+      "candidateServiceId": "6a7df6fcb19e0eadfb6d6ca1",
+      "canonicalServiceId": "6a6896053557024a2db97671",
+      "normalizedName": "curriculum career fit circle",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": true,
+        "siblingCountForCanonical": 1,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 2,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad9eceacbaa32bc042e3ecb",
+      "candidateServiceId": "6a7df6fcb19e0eadfb6d6ca2",
+      "canonicalServiceId": "6a6896053557024a2db97672",
+      "normalizedName": "holland riasec psychometric assessment portal",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": true,
+        "siblingCountForCanonical": 1,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 2,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad9eceacbaa32bc042e3edd",
+      "candidateServiceId": "6a7df6fcb19e0eadfb6d6ca3",
+      "canonicalServiceId": "6a6896053557024a2db97673",
+      "normalizedName": "khan academy high school orientation modules",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": true,
+        "siblingCountForCanonical": 1,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 2,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad9eceacbaa32bc042e3edf",
+      "candidateServiceId": "6a7df6fcb19e0eadfb6d6ca4",
+      "canonicalServiceId": "6a6896053557024a2db97674",
+      "normalizedName": "ib diploma cambridge international information bureau",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": true,
+        "siblingCountForCanonical": 1,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 2,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad9eceacbaa32bc042e3ec5",
+      "candidateServiceId": "6a7df6fcb19e0eadfb6d6ca5",
+      "canonicalServiceId": "6a6896053557024a2db97675",
+      "normalizedName": "state board cbse academic advisory portal",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": true,
+        "siblingCountForCanonical": 1,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 2,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad9eceacbaa32bc042e3edb",
+      "candidateServiceId": "6a7df6fcb19e0eadfb6d6ca6",
+      "canonicalServiceId": "6a6896053557024a2db97676",
+      "normalizedName": "official high school curriculum stream selection guide",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": true,
+        "siblingCountForCanonical": 1,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 2,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad9eceacbaa32bc042e3ec9",
+      "candidateServiceId": "6a7df6fcb19e0eadfb6d6ca7",
+      "canonicalServiceId": "6a6896053557024a2db97677",
+      "normalizedName": "academic streams career pathways directory",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": true,
+        "siblingCountForCanonical": 1,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 2,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    },
+    {
+      "referenceDocId": "6ad9eceacbaa32bc042e3ec3",
+      "candidateServiceId": "6a7df6fcb19e0eadfb6d6cb6",
+      "canonicalServiceId": "6a6896053557024a2db97686",
+      "normalizedName": "academic streams quarterly digest",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "reason": "No granular marketplace analytics event log collection exists in naavi-mock (career_prelogins and stepviews are unrelated); absence of timestamp overlap alone does not prove counters across duplicate service_ids are independent.",
+      "evidence": {
+        "hasGranularMarketplaceEventLog": false,
+        "unrelatedCollectionsMatchingRegex": [
+          "career_prelogins",
+          "stepviews"
+        ],
+        "canonicalAnalyticsExists": true,
+        "siblingCountForCanonical": 1,
+        "overlappingTimestampWithCanonicalWithin60s": false,
+        "overlappingTimestampWithSiblingWithin60s": false,
+        "identicalCounterVectorWithSibling": false,
+        "hasPurchaseRefundOrComplaintActivity": false,
+        "views": 2,
+        "clicks": 0,
+        "purchase_count": 0,
+        "rating_count": 0
+      }
+    }
+  ]
+}

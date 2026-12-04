@@ -351,7 +351,13 @@ class ObserverQualityMonitoringService:
             ]
             avg_delta = round(sum(deltas) / len(deltas), 1) if deltas else 0.0
 
-            # 7. Human Review Comparison Analytics
+            # 7. Human-AI Counselor Agreement & Error Rate Analytics:
+            # Human Review Benchmark compares automated Observer audits against expert counselor reviews.
+            # Formulas:
+            # - Agreement Rate: % of reviews where AI and Human agreed (verdict matches and score delta <= 15 pts)
+            # - False Acceptance Rate (FAR): % where AI approved (score >= 75) but Human counselor rejected (score < 70)
+            # - False Rejection Rate (FRR): % where AI rejected (score < 75) but Human counselor approved (score >= 75)
+            # Target Production Thresholds: FAR < 3.0%, FRR < 5.0%, Human Agreement >= 92.0%
             human_revs = [r for r in self._records if r.human_review_status == "reviewed"]
             total_h = len(human_revs)
             agreements = sum(1 for r in human_revs if r.is_human_agreement is True)

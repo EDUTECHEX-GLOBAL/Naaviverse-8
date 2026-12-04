@@ -624,6 +624,15 @@ class PreAdmissionPathwayEngine:
             matching authoritative grade durations (G9=48m, G10=36m, G11=24m, G12=12m).
     """
 
+    # ─────────────────────────────────────────────────────────────────────────
+    # STEP SYNTHESIS & METADATA COMPILATION
+    # ─────────────────────────────────────────────────────────────────────────
+    # Assembles a standardized milestone dictionary conforming to Naavi's canonical schema.
+    # Guarantees:
+    # 1. 3-Tier Multi-Granularity (Macro strategic context, Micro coursework, Nano evaluation).
+    # 2. Strict Bloom's Taxonomy learning objectives with measurable >=85% passing threshold.
+    # 3. Actionable micro-steps (task + verified official resource) and timed nano-tasks.
+    # 4. Strict DAG prerequisite linkage (p_list where every predecessor p < step_id).
     @classmethod
     def _build_step(
         cls,

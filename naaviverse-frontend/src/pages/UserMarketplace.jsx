@@ -5,6 +5,7 @@ import "./UserMarketplace.scss";
 import axios from "axios";
 import logActivity from "../utils/activityLogger";
 import marketplaceReplacementService from "../services/marketplaceReplacementService";
+import marketplaceApi from "../services/marketplaceApi";
 import FindBetterMatchModal from "../components/MarketplaceReplacement/FindBetterMatchModal";
 import AssistanceRequestModal from "../components/MarketplaceReplacement/AssistanceRequestModal";
 import AssistanceChatDrawer from "../components/MarketplaceReplacement/AssistanceChatDrawer";
@@ -180,7 +181,7 @@ const FeedbackStrip = ({ value = {}, onChange }) => {
             onClick={() => handleAction("helpful")}
             title="Mark Helpful"
           >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3" /></svg>
           </button>
           <button
             type="button"
@@ -188,7 +189,7 @@ const FeedbackStrip = ({ value = {}, onChange }) => {
             onClick={() => handleAction("notRelevant")}
             title="Mark Not Relevant"
           >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h3a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-3"/></svg>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h3a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-3" /></svg>
           </button>
           <button
             type="button"
@@ -196,7 +197,7 @@ const FeedbackStrip = ({ value = {}, onChange }) => {
             onClick={() => handleAction("comment")}
             title="Add Comment"
           >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
           </button>
           {(selected || commentText) && (
             <button
@@ -462,12 +463,12 @@ const MarketplaceCard = ({
         {/* Meta Row: Duration & Reviews */}
         <div className="mkt-card__meta-row">
           <span className="mkt-card__meta-item" style={{ display: "inline-flex", alignItems: "center", gap: "3px" }}>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>
             {service.duration || "Self-Paced"}
           </span>
           <span className="mkt-card__meta-dot">•</span>
           <span className="mkt-card__meta-item" style={{ display: "inline-flex", alignItems: "center", gap: "3px" }}>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
             {reviewCount.toLocaleString()} reviews
           </span>
         </div>
@@ -561,7 +562,11 @@ const MarketplaceCard = ({
           </button>
         )}
       </div>
+
     </div>
+        </div >
+      )}
+    </div >
   );
 };
 
@@ -790,7 +795,11 @@ const MarketplaceFilterBar = ({
       <div className="mkt-filter-meta-right">
         <span className="mkt-total-counter">{totalResults} Services</span>
       </div>
+
     </div>
+        </div >
+      )}
+    </div >
   );
 };
 
@@ -861,7 +870,11 @@ const MarketplaceGrid = ({
           </div>
         );
       })}
+
     </div>
+        </div >
+      )}
+    </div >
   );
 };
 
@@ -934,7 +947,11 @@ const CartDrawer = ({ cart, onRemove, onClose, onCheckout }) => {
           </>
         )}
       </div>
+
     </div>
+        </div >
+      )}
+    </div >
   );
 };
 
@@ -968,7 +985,11 @@ const StepBar = ({ currentPage, onStepChange }) => {
           </React.Fragment>
         );
       })}
+
     </div>
+        </div >
+      )}
+    </div >
   );
 };
 
@@ -1088,6 +1109,13 @@ const CheckoutPage = ({ cart, onConfirm, onBack }) => {
         })
       );
       localStorage.setItem("naaviExclusiveItemId", externalItem._id);
+      marketplaceApi.recordExternalDirectTransaction({
+        resourceId: externalItem._id,
+        stepId: localStorage.getItem("selectedStepId") || undefined,
+        amount: itemPrice(externalItem),
+        providerUrl: externalItem.websiteUrl || externalItem.external_url || "",
+        idempotencyKey: `ext_${externalItem._id}_${Date.now()}`,
+      }).catch(() => { });
       window.open(`/naavi-exclusive/${externalItem.partnerId || ""}`, "_blank");
       onBack();
       return;
@@ -1161,27 +1189,51 @@ const CheckoutPage = ({ cart, onConfirm, onBack }) => {
       }
 
       try {
-        const orderRes = await axios.post(`${process.env.REACT_APP_API_BASE_URL || ""}/api/payment/marketplace-order`, {
-          userEmail: email,
-          items: cart.map((item) => ({
-            _id: item._id,
-            name: item.name,
-            layer: item.layer,
-            cost: item.cost,
-            partnerId: item.partnerId || null,
-            partner_email: item.partner_email || null,
-          })),
-          total,
-          currency: "INR",
-        });
+        const primaryItem = cart[0] || {};
+        const useP7Tx = Boolean(localStorage.getItem("authToken") && primaryItem._id && MONGO_ID_RE.test(String(primaryItem._id)));
+        let order = null;
 
-        if (!orderRes.data?.success) {
-          setSubmitting(false);
-          setPayError(orderRes.data?.error || "Failed to create payment order.");
-          return;
+        if (useP7Tx) {
+          const p7Res = await marketplaceApi.createTransactionOrder({
+            resourceId: primaryItem._id,
+            stepId: localStorage.getItem("selectedStepId") || undefined,
+            layer: primaryItem.layer || "micro",
+            amount: total,
+            currency: "INR",
+            idempotencyKey: `mkt_${primaryItem._id}_${Date.now()}`,
+          });
+          if (!p7Res?.status) {
+            setSubmitting(false);
+            setPayError(p7Res?.message || "Failed to create payment order.");
+            return;
+          }
+          order = p7Res.data?.razorpayOrder || p7Res.data?.order || {
+            id: p7Res.data?.razorpayOrderId || p7Res.data?.orderId,
+            amount: Math.round(total * 100),
+            currency: "INR",
+          };
+        } else {
+          const orderRes = await axios.post(`${process.env.REACT_APP_API_BASE_URL || ""}/api/payment/marketplace-order`, {
+            userEmail: email,
+            items: cart.map((item) => ({
+              _id: item._id,
+              name: item.name,
+              layer: item.layer,
+              cost: item.cost,
+              partnerId: item.partnerId || null,
+              partner_email: item.partner_email || null,
+            })),
+            total,
+            currency: "INR",
+          });
+
+          if (!orderRes.data?.success) {
+            setSubmitting(false);
+            setPayError(orderRes.data?.error || "Failed to create payment order.");
+            return;
+          }
+          order = orderRes.data.order;
         }
-
-        const order = orderRes.data.order;
 
         const options = {
           key: process.env.REACT_APP_RAZORPAY_KEY_ID,
@@ -1198,16 +1250,22 @@ const CheckoutPage = ({ cart, onConfirm, onBack }) => {
           theme: { color: "#4f46e5" },
           handler: async (response) => {
             try {
-              const verifyRes = await axios.post(`${process.env.REACT_APP_API_BASE_URL || ""}/api/payment/marketplace-verify`, {
-                razorpay_order_id: response.razorpay_order_id,
-                razorpay_payment_id: response.razorpay_payment_id,
-                razorpay_signature: response.razorpay_signature,
-                items: cart,
-                userEmail: email,
-              });
+              const verifyRes = useP7Tx
+                ? await marketplaceApi.verifyTransactionPayment({
+                  razorpayOrderId: response.razorpay_order_id,
+                  razorpayPaymentId: response.razorpay_payment_id,
+                  razorpaySignature: response.razorpay_signature,
+                })
+                : (await axios.post(`${process.env.REACT_APP_API_BASE_URL || ""}/api/payment/marketplace-verify`, {
+                  razorpay_order_id: response.razorpay_order_id,
+                  razorpay_payment_id: response.razorpay_payment_id,
+                  razorpay_signature: response.razorpay_signature,
+                  items: cart,
+                  userEmail: email,
+                })).data;
 
               setSubmitting(false);
-              if (verifyRes.data?.success) {
+              if (verifyRes?.success || verifyRes?.status) {
                 onConfirm({
                   orderId: response.razorpay_order_id,
                   total,
@@ -1217,7 +1275,7 @@ const CheckoutPage = ({ cart, onConfirm, onBack }) => {
                   item: cart[0],
                 });
               } else {
-                setPayError(verifyRes.data?.message || "Payment verification failed.");
+                setPayError(verifyRes?.message || "Payment verification failed.");
               }
             } catch (err) {
               setSubmitting(false);
@@ -1238,21 +1296,21 @@ const CheckoutPage = ({ cart, onConfirm, onBack }) => {
           const failureReason = err.description || err.reason || "Marketplace payment was declined or failed";
           try {
             await axios.post(`${process.env.REACT_APP_API_BASE_URL || ""}/api/payment/failure`, {
-              razorpay_order_id:   order.id,
+              razorpay_order_id: order.id,
               razorpay_payment_id: err.metadata?.payment_id || null,
-              error_code:          err.code || null,
-              error_description:   err.description || null,
-              error_reason:        err.reason || null,
-              error_source:        err.source || null,
-              error_step:          err.step || null,
+              error_code: err.code || null,
+              error_description: err.description || null,
+              error_reason: err.reason || null,
+              error_source: err.source || null,
+              error_step: err.step || null,
               failureReason,
-              userEmail:           email,
-              amount:              total,
-              productId:           "naavi-marketplace",
-              productName:         `Marketplace — ${cart.map((i) => i.name).join(", ")}`,
-              billingMethod:       "monthly",
-              tier:                cart.some((i) => (i.layer || "").toLowerCase() === "nano") ? "nano" : "micro",
-              planTier:            "standard",
+              userEmail: email,
+              amount: total,
+              productId: "naavi-marketplace",
+              productName: `Marketplace — ${cart.map((i) => i.name).join(", ")}`,
+              billingMethod: "monthly",
+              tier: cart.some((i) => (i.layer || "").toLowerCase() === "nano") ? "nano" : "micro",
+              planTier: "standard",
             });
             window.dispatchEvent(new CustomEvent("naavi:payment-updated", { detail: { status: "failed" } }));
           } catch (postErr) {
@@ -1431,7 +1489,11 @@ const CheckoutPage = ({ cart, onConfirm, onBack }) => {
           </div>
         </div>
       </form>
+
     </div>
+        </div >
+      )}
+    </div >
   );
 };
 
@@ -1626,14 +1688,34 @@ const UserMarketplace = ({ onStepChange }) => {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const trackMarketplaceAnalytics = async (item, action) => {
+  const trackMarketplaceAnalytics = async (item, action, existingKey = null) => {
     if (!item?._id || !MONGO_ID_RE.test(String(item._id))) return;
+    const idempotencyKey =
+      existingKey ||
+      (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? `ui:${crypto.randomUUID()}`
+        : `ui:${Date.now()}:${Math.random().toString(36).slice(2, 10)}`);
+    const body = {
+      service_id: item._id,
+      action,
+      idempotencyKey,
+    };
+    const cfg = {
+      headers: { "x-idempotency-key": idempotencyKey },
+    };
     try {
-      await axios.post(`${API}/api/marketplace/analytics`, {
-        service_id: item._id,
-        action,
-      });
+      await axios.post(`${API}/api/marketplace/analytics`, body, cfg);
     } catch (err) {
+      const status = err?.response?.status;
+      if (!status || status >= 500) {
+        try {
+          await axios.post(`${API}/api/marketplace/analytics`, body, cfg);
+          return;
+        } catch (retryErr) {
+          console.error("Marketplace analytics retry failed:", retryErr);
+          return;
+        }
+      }
       console.error("Marketplace analytics update failed:", err);
     }
   };
@@ -1651,8 +1733,14 @@ const UserMarketplace = ({ onStepChange }) => {
     }
   }, [location.search, location.state?.view, location.state?.defaultTab, unlockedLayers]);
 
-  // Check unlock status for step layers (credits or active subscription)
-  useEffect(() => {
+  // Check unlock status & credit balance for step layers (credits or active subscription)
+  const [creditBalance, setCreditBalance] = useState(null);
+  const [unlockingLayer, setUnlockingLayer] = useState("");
+  const [showHistoryModal, setShowHistoryModal] = useState(false);
+  const [recHistory, setRecHistory] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+
+  const refreshUnlockAndCredits = () => {
     if (!userEmail || userEmail === "guest@naaviverse.com" || !stepId) return;
 
     Promise.all([
@@ -1669,6 +1757,12 @@ const UserMarketplace = ({ onStepChange }) => {
         const isSubscribed = subData?.status === "active";
         const tier = subData?.tier;
 
+        if (typeof subData?.vaultBalance === "number") {
+          setCreditBalance(subData.vaultBalance);
+        } else if (typeof subData?.credits === "number") {
+          setCreditBalance(subData.credits);
+        }
+
         const hasMicro = (isSubscribed && (tier === "micro" || tier === "nano")) || !!creditUnlocked.micro;
         const hasNano = (isSubscribed && tier === "nano") || !!creditUnlocked.nano;
 
@@ -1681,7 +1775,51 @@ const UserMarketplace = ({ onStepChange }) => {
       .catch((err) => {
         console.warn("Could not check unlock status in marketplace:", err);
       });
+  };
+
+  useEffect(() => {
+    refreshUnlockAndCredits();
   }, [userEmail, stepId]);
+
+  const handleUnlockWithCredits = async (layer) => {
+    const cost = layer === "nano" ? 4 : 2;
+    if (!window.confirm(`Unlock ${layer.toUpperCase()} view for this step using ${cost} Naavi credits?`)) return;
+    setUnlockingLayer(layer);
+    try {
+      const res = await marketplaceApi.unlockStepWithCredits({
+        stepId,
+        layer,
+        idempotencyKey: `unlock_${stepId}_${layer}_${Date.now()}`,
+      });
+      if (res?.status) {
+        setUnlockedLayers((prev) => ({ ...prev, [layer]: true }));
+        if (typeof res?.data?.remainingCredits === "number") {
+          setCreditBalance(res.data.remainingCredits);
+        }
+        setActiveLayer(layer);
+      } else {
+        alert(res?.message || "Could not unlock layer with credits.");
+      }
+    } catch (err) {
+      alert(marketplaceApi.extractErrorMessage(err, "Credit unlock failed."));
+    } finally {
+      setUnlockingLayer("");
+    }
+  };
+
+  const handleOpenHistory = async () => {
+    setShowHistoryModal(true);
+    setHistoryLoading(true);
+    try {
+      const res = await marketplaceApi.getRecommendationHistory({ limit: 20 });
+      setRecHistory(res?.data?.history || res?.data || []);
+    } catch (err) {
+      console.warn("Failed to load recommendation history:", err);
+      setRecHistory([]);
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
 
   useEffect(() => {
     if (location.state?.exclusiveSuccess) {
@@ -1739,27 +1877,59 @@ const UserMarketplace = ({ onStepChange }) => {
       .catch((err) => console.error("Failed to load user purchases:", err));
   }, [userEmail]);
 
-  // Fetch marketplace items from DB for active step
+  // Fetch marketplace items from DB + P2/P4/P5 RAG recommendations for active step
   useEffect(() => {
     if (!stepId || !MONGO_ID_RE.test(stepId)) {
       setItems([]);
       return;
     }
     setLoading(true);
-    axios
-      .get(`${API}/api/marketplace/step/${stepId}`, {
-        params: { email: userEmail },
-      })
-      .then((res) => {
-        const fetched = res.data?.data || [];
-        setItems(fetched);
+    const hasAuth = Boolean(localStorage.getItem("authToken"));
+    Promise.allSettled([
+      axios.get(`${API}/api/marketplace/step/${stepId}`, { params: { email: userEmail } }),
+      hasAuth
+        ? marketplaceApi.getStepRecommendations({
+          stepId,
+          stepTitle: stepName,
+          layer: activeLayer,
+          limit: 12,
+        })
+        : Promise.resolve(null),
+    ])
+      .then(([dbRes, ragRes]) => {
+        const dbItems = dbRes.status === "fulfilled" ? dbRes.value?.data?.data || [] : [];
+        const ragData = ragRes.status === "fulfilled" ? ragRes.value?.data : null;
+        const ragItems = Array.isArray(ragData?.recommendations)
+          ? ragData.recommendations.map((r) => ({
+            ...r,
+            _id: r.resourceId || r._id || r.id,
+            name: r.title || r.name || r.role || "Recommended Resource",
+            desc: r.description || r.goal || "",
+            layer: r.layer || activeLayer,
+            category: r.category || "resource",
+            checkoutType: r.access_type === "External" || r.external_url ? "external" : "internal",
+            websiteUrl: r.external_url || r.websiteUrl || "",
+            naaviScore: r.naaviScore || r.score || undefined,
+            whyRecommended: r.reasons || (r.explanation ? [r.explanation] : []),
+          }))
+          : [];
+
+        const seen = new Set();
+        const merged = [];
+        [...ragItems, ...dbItems].forEach((it) => {
+          const key = String(it._id || it.id || it.name || "");
+          if (!key || seen.has(key)) return;
+          seen.add(key);
+          merged.push(it);
+        });
+        setItems(merged);
       })
       .catch((err) => {
         console.error("Marketplace fetch error:", err);
         setItems([]);
       })
       .finally(() => setLoading(false));
-  }, [stepId, userEmail]);
+  }, [stepId, userEmail, activeLayer, stepName]);
 
   // New Filter state matching prompt requirements
   const [filterState, setFilterState] = useState({
@@ -2112,7 +2282,7 @@ const UserMarketplace = ({ onStepChange }) => {
       {exclusiveSuccessToast && (
         <div className="mkt-toast-banner">
           <div className="mkt-toast-inner">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#10b981" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#10b981" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></svg>
             <div>
               <div className="mkt-toast-title">Marketplace Enrollment Successful!</div>
               <div className="mkt-toast-sub">
@@ -2170,6 +2340,58 @@ const UserMarketplace = ({ onStepChange }) => {
                 </div>
 
                 <div className="mkt-topbar-actions">
+                  {creditBalance !== null && (
+                    <span
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 6,
+                        padding: "6px 12px",
+                        borderRadius: 999,
+                        background: "#eef2ff",
+                        color: "#3730a3",
+                        fontSize: 12,
+                        fontWeight: 600,
+                      }}
+                      title="Available Naavi Credits"
+                    >
+                      {creditBalance} Credits
+                    </span>
+                  )}
+
+                  {!unlockedLayers.micro && stepId && (
+                    <button
+                      type="button"
+                      className="mkt-assist-btn"
+                      disabled={unlockingLayer === "micro"}
+                      onClick={() => handleUnlockWithCredits("micro")}
+                      title="Unlock Micro View for this step (2 Credits)"
+                    >
+                      <span>{unlockingLayer === "micro" ? "Unlocking..." : "Unlock Micro (2 Cr)"}</span>
+                    </button>
+                  )}
+
+                  {!unlockedLayers.nano && stepId && (
+                    <button
+                      type="button"
+                      className="mkt-assist-btn"
+                      disabled={unlockingLayer === "nano"}
+                      onClick={() => handleUnlockWithCredits("nano")}
+                      title="Unlock Nano View for this step (4 Credits)"
+                    >
+                      <span>{unlockingLayer === "nano" ? "Unlocking..." : "Unlock Nano (4 Cr)"}</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    className="mkt-assist-btn"
+                    onClick={handleOpenHistory}
+                    title="View Marketplace Recommendation History"
+                  >
+                    <span>History</span>
+                  </button>
+
                   {/* Super Admin Assistance Trigger Button */}
                   <button
                     type="button"
@@ -2340,6 +2562,75 @@ const UserMarketplace = ({ onStepChange }) => {
         cartItems={cart}
         purchasedIds={Array.from(purchasedIds)}
       />
+      {showHistoryModal && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(15, 23, 42, 0.45)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 1200,
+            padding: 16,
+          }}
+          onClick={() => setShowHistoryModal(false)}
+        >
+          <div
+            style={{
+              background: "#ffffff",
+              borderRadius: 16,
+              maxWidth: 640,
+              width: "100%",
+              maxHeight: "80vh",
+              overflowY: "auto",
+              padding: 24,
+              boxShadow: "0 20px 45px rgba(15, 23, 42, 0.18)",
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+              <h3 style={{ margin: 0, fontSize: 18, color: "#0f172a" }}>Marketplace Recommendation History</h3>
+              <button
+                type="button"
+                onClick={() => setShowHistoryModal(false)}
+                style={{ border: "none", background: "transparent", cursor: "pointer", padding: 4 }}
+              >
+                <SvgClose size={16} />
+              </button>
+            </div>
+            {historyLoading ? (
+              <div style={{ padding: "24px 0", color: "#64748b", fontSize: 14 }}>Loading history...</div>
+            ) : recHistory.length === 0 ? (
+              <div style={{ padding: "24px 0", color: "#64748b", fontSize: 14 }}>
+                No past marketplace recommendation records found yet.
+              </div>
+            ) : (
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                {recHistory.map((h, idx) => (
+                  <div
+                    key={h._id || idx}
+                    style={{
+                      padding: 12,
+                      borderRadius: 10,
+                      border: "1px solid #e2e8f0",
+                      background: "#f8fafc",
+                    }}
+                  >
+                    <div style={{ fontWeight: 600, fontSize: 14, color: "#1e293b" }}>
+                      {h.stepTitle || h.resourceTitle || h.query || "Step Recommendation"}
+                    </div>
+                    <div style={{ fontSize: 12, color: "#64748b", marginTop: 4 }}>
+                      Layer: {String(h.layer || "macro").toUpperCase()} ·{" "}
+                      {h.createdAt ? new Date(h.createdAt).toLocaleDateString() : "Recent"}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

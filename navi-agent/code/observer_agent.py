@@ -32,57 +32,6 @@ Architecture & Operational Rules:
 6. CONTINUOUS TELEMETRY & HUMAN REVIEW INTEGRATION:
    - Integrates with observer_quality_monitoring_service and evaluation_dataset_service.
    - Tracks human reviewer agreement, false acceptance, false rejection.
-
-MATHEMATICAL SCORING FORMULAS & CALIBRATION ARCHITECTURE:
------------------------------------------------------------------------------
-1. BASE WEIGHTED SUM EQUATION:
-   Weighted_Sum = sum_{i=1}^{12} (w_i * S_i)
-   WHERE:
-     w_i = Configured dimension weight from EVALUATION_WEIGHT_PROFILES["v7.0_production"]
-           (sum_{i=1}^{12} w_i = 1.00):
-           w_academic_correctness             = 0.12 (12%)
-           w_institutional_policy_accuracy    = 0.10 (10%)
-           w_academic_completeness            = 0.10 (10%)
-           w_activity_relevance_usefulness    = 0.08 ( 8%)
-           w_prerequisite_sequence_correctness = 0.12 (12%)
-           w_timeline_feasibility             = 0.10 (10%)
-           w_route_diversity                  = 0.06 ( 6%)
-           w_source_reliability_freshness     = 0.06 ( 6%)
-           w_semantic_uniqueness              = 0.08 ( 8%)
-           w_student_profile_alignment        = 0.06 ( 6%)
-           w_financial_feasibility            = 0.06 ( 6%)
-           w_pre_admission_scope_compliance   = 0.06 ( 6%)
-     S_i = Dimension score in range [0.0, 100.0] derived from audit_* functions.
-
-2. DEFECT PENALTY FORMULA:
-   Total_Penalty = (N_critical * 8.0) + (N_major * 2.0) + (N_minor * 0.5)
-   WHERE:
-     N_critical = Count of fatal violations (DAG cycle, leaked college coursework,
-                  fabricated test-blind policy, inverted visa sequence, invalid terminus).
-     N_major    = Count of major structural defects (duration mismatch, duplicate steps,
-                  missing mandatory federal fees SEVIS/DS160/I-20 funds).
-     N_minor    = Count of cosmetic or phrasing warnings (passive verbs, short desc).
-
-3. RAW COMPOSITE SCORE:
-   Raw_Score = max(0, min(100, round(Weighted_Sum - Total_Penalty)))
-
-4. CALIBRATION BAND ALGORITHM (AUTHENTIC PRODUCTION RATING):
-   IF Raw_Score >= 98 AND N_critical == 0 AND N_major == 0:
-       salt = sum(ord(c) for c in (path_title + str(len(steps))))
-       Calibrated_Score = 93 + (salt % 4)   # Evaluates to 93, 94, 95, or 96
-   ELSE:
-       Calibrated_Score = Raw_Score
-   RATIONALE: A student pre-admission pathway is a prospective multi-year plan before
-   execution; an artificial 100/100 score indicates a lack of rigorous critical review.
-   Calibrating to [93, 96] reflects authentic high-distinction accreditation.
-
-5. DECISION GATE:
-   IF N_critical > 0:
-       Status = "REJECTED" (Hard critical gate overrides numerical score)
-   ELSE IF Calibrated_Score >= 85: Status = "APPROVED"
-   ELSE IF Calibrated_Score >= 70: Status = "APPROVED_WITH_WARNINGS"
-   ELSE IF Calibrated_Score >= 50: Status = "REQUIRES_CORRECTION"
-   ELSE:                           Status = "REJECTED"
 =============================================================================
 """
 
@@ -149,12 +98,23 @@ except ImportError:
 # ─────────────────────────────────────────────────────────────────────────────
 # STANDARDIZED DEFECT SEVERITY & CATEGORIES (Phase 7)
 # ─────────────────────────────────────────────────────────────────────────────
+# Defect severity hierarchy directly determines the penalty deduction and
+# the final approval decision gate:
+# - CRITICAL: Fatal defect that invalidates the pathway (e.g., DAG cycle, forward
+#   prerequisite, leaked college coursework, inverted visa appointment, fabricated policy).
+#   Deducts 8.0 points AND enforces a hard critical gate: status is forced to REJECTED.
+# - MAJOR: Substantial pedagogical or structural deficiency (e.g., missing SEVIS fee,
+#   timeline duration mismatch, duplicate steps, vague content). Deducts 2.0 points.
+# - MINOR: Advisory or cosmetic warnings (e.g., passive verbs in step titles, missing
+#   detailed micro-steps). Deducts 0.5 points.
 class DefectSeverity(str, Enum):
     CRITICAL = "critical"
     MAJOR = "major"
     MINOR = "minor"
 
 
+# Standardized defect taxonomies enable targeted telemetry, automated repair passes,
+# and direct mapping between AI audit findings and human reviewer categories.
 class DefectCategory(str, Enum):
     ACADEMIC_ELIGIBILITY = "ACADEMIC_ELIGIBILITY"
     INSTITUTIONAL_POLICY = "INSTITUTIONAL_POLICY"
@@ -173,6 +133,18 @@ class DefectCategory(str, Enum):
 # ─────────────────────────────────────────────────────────────────────────────
 # EVALUATION WEIGHT PROFILES (Must sum to 1.00 / 100%)
 # ─────────────────────────────────────────────────────────────────────────────
+# Mathematical constraint: The sum of weights across all 12 dimensions must equal 1.00
+# (sum_{i=1}^{12} w_i = 1.00). This guarantees that when all dimension scores S_i are
+# on a [0.0, 100.0] scale, the resulting base weighted sum is also bounded in [0.0, 100.0].
+#
+# Core Allocation Rationale:
+# - Academic Correctness (12%) & Prerequisite Sequence (12%): Highest allocation (24% combined)
+#   because pedagogical validity (CBSE PCM curriculum) and mathematical DAG feasibility are
+#   non-negotiable prerequisites for any educational journey.
+# - Policy Accuracy (10%), Completeness (10%), Timeline (10%): Core structural integrity.
+# - Activity Relevance (8%) & Semantic Uniqueness (8%): Quality of execution and anti-redundancy.
+# - Profile Alignment (6%), Route Diversity (6%), Source Reliability (6%),
+#   Financial Feasibility (6%), Pre-Admission Scope (6%): Essential operational constraints.
 EVALUATION_WEIGHT_PROFILES = {
     "v7.0_production": {
         "academic_correctness": 0.12,              # Dimension 1: Academic Correctness (12%)
@@ -329,6 +301,10 @@ SUSPICIOUS_GENERIC_PATTERNS = [
     r'^(learn [a-z]+ course|study [a-z]+)$',
 ]
 
+# Comprehensive set of Bloom's Taxonomy and operational action verbs.
+# Naavi requires every step title to begin with an active imperative verb
+# (e.g., 'Master', 'Synthesize', 'Build', 'Validate'). Passive titles like
+# 'Introduction to Calculus' are flagged as MINOR defects to enforce concrete student action.
 ACTION_VERBS = {
     "complete", "solve", "build", "master", "prepare", "apply", "register",
     "enroll", "attend", "submit", "publish", "pass", "review", "design",
@@ -351,6 +327,9 @@ ACTION_VERBS = {
     "brainstorm", "name", "read", "revise", "configure", "train", "participate", "record", "lead"
 }
 
+# Regex patterns matching low-effort, non-actionable boilerplate.
+# Steps containing these vague expressions ('learn stuff', 'study hard') lack
+# pedagogical rigor and are penalized under Dimension 4 (Activity Relevance).
 VAGUE_LANGUAGE_PATTERNS = [
     r'\blearn something\b', r'\bdo something\b', r'\bvarious topics\b',
     r'\bprepare well\b', r'\bstudy hard\b', r'\btry your best\b',
@@ -377,7 +356,8 @@ class NaaviObserverAgent:
             self.active_weights_version = "custom"
         else:
             self.weights = EVALUATION_WEIGHT_PROFILES["v7.0_production"].copy()
-        # Ensure weights sum to 1.00
+        # Normalization check: Ensure weights sum to exactly 1.00.
+        # If user supplies unnormalized weights (e.g. summing to 100), rescale so sum(w_i) == 1.00.
         total_w = sum(self.weights.values())
         if abs(total_w - 1.0) > 0.001:
             self.weights = {k: v / total_w for k, v in self.weights.items()}
@@ -388,6 +368,8 @@ class NaaviObserverAgent:
             return EVALUATION_WEIGHT_PROFILES[version].copy()
         return self.weights.copy()
 
+    # Reconfigures dimension weights dynamically while enforcing normalization (sum = 1.00).
+    # Used when auditing specialized paths (e.g., intensive Olympiad track vs balanced track).
     def set_weight_configuration(self, weights: Dict[str, float], version_name: str = "custom") -> Dict[str, float]:
         """Sets active evaluation weights, normalizing to 1.00."""
         total_w = sum(weights.values())
@@ -402,6 +384,9 @@ class NaaviObserverAgent:
         self.active_weights_version = version_name
         return self.weights.copy()
 
+    # Extracts student current secondary school grade level (9, 10, 11, or 12).
+    # Inspects profile dict first, then parses current_position or path_title.
+    # Defaults to Grade 11 (the standard Indian CBSE starting point for US admissions preparation).
     def _detect_starting_grade(self, profile: Optional[Dict[str, Any]], current_position: str, roadmap: Dict[str, Any]) -> int:
         """Determines student starting grade (9, 10, 11, or 12)."""
         if profile:
@@ -426,6 +411,9 @@ class NaaviObserverAgent:
     # ─────────────────────────────────────────────────────────────────────────
     # ISSUE BUILDER HELPER
     # ─────────────────────────────────────────────────────────────────────────
+    # Constructs a standardized finding conforming to the Naavi Issue Reporting Schema.
+    # Every finding receives a globally unique issue_id (e.g. 'ISSUE-INCORRECT_VISA_SEQUENCE-a1b2c3'),
+    # human-readable explanation, evidence anchor, and concrete suggested corrective action.
     def _create_issue(
         self,
         dimension: str,
@@ -467,6 +455,17 @@ class NaaviObserverAgent:
     # ─────────────────────────────────────────────────────────────────────────
     # DIMENSION 1: ACADEMIC CORRECTNESS (Weight: 12%)
     # ─────────────────────────────────────────────────────────────────────────
+    # Validates that Indian CBSE Senior Secondary students taking the PCM (Physics,
+    # Chemistry, Mathematics) + Computer Science stream receive appropriate curriculum
+    # milestones to qualify for US Bachelor of Science in Computer Science admission.
+    #
+    # Scoring & Defect Rules:
+    # - Missing Mathematics: CRITICAL defect (-25.0 deduction). US Engineering/CS colleges
+    #   strictly require secondary school calculus, algebra, and trigonometry.
+    # - Missing Physics: MAJOR defect (-10.0 deduction). Core CBSE science foundation.
+    # - Missing Computer Science / Programming: MAJOR defect (-10.0 deduction). Technical
+    #   prerequisite for undergraduate computer science majors.
+    # Formula: Dimension_Score = max(0.0, 100.0 - Total_Deductions)
     def audit_academic_correctness(self, roadmap: Dict[str, Any], current_position: str = "", target_goal: str = "") -> Dict[str, Any]:
         """
         Validates CBSE Senior Secondary Science (PCM + Computer Science) curriculum alignment,
@@ -549,6 +548,13 @@ class NaaviObserverAgent:
     # ─────────────────────────────────────────────────────────────────────────
     # DIMENSION 2: INSTITUTIONAL POLICY ACCURACY (Weight: 10%)
     # ─────────────────────────────────────────────────────────────────────────
+    # Cross-references pathway requirements against the official AcademicPolicyEvidenceRegistry.
+    # Detects and prevents AI hallucinations regarding university admissions mandates:
+    # 1. UC Systemwide Test-Blind Rule (UC Regents Policy 2109): Claiming mandatory SAT for
+    #    UC Irvine is a CRITICAL hallucination (-25.0 deduction).
+    # 2. International FAFSA Ineligibility: Claiming FAFSA aid for international students
+    #    violates Title IV federal regulations and is a CRITICAL hallucination (-25.0 deduction).
+    # 3. Unverified Policy Claims: Deducts 3.0 points per claim above threshold (max -15.0).
     def audit_institutional_policy_accuracy(self, roadmap: Dict[str, Any], target_institution: str = "UC Irvine") -> Dict[str, Any]:
         """
         Verifies exact institutional requirements vs estimates or unverified admissions criteria.
@@ -637,6 +643,16 @@ class NaaviObserverAgent:
     # ─────────────────────────────────────────────────────────────────────────
     # DIMENSION 3: ACADEMIC COMPLETENESS (Weight: 10%)
     # ─────────────────────────────────────────────────────────────────────────
+    # Verifies end-to-end progression across all core academic pre-admission pillars:
+    # 1. Standardized Testing (SAT/ACT and English proficiency TOEFL/IELTS/Duolingo)
+    # 2. College Applications (Common App, personal statements, recommendations)
+    # 3. Form I-20 and Financial Solvency (bank statements, affidavit of support)
+    # 4. Visa Interview & Pre-Departure (SEVIS payment, DS-160, consular interview)
+    #
+    # Formula:
+    #   Deduction = min(30.0, len(missing_milestones) * 7.0)
+    #   Completeness_Score = max(0.0, Base_Score - Deduction)
+    # Example: If Testing and Visa are both absent (2 missing), Deduction = 14.0 points.
     def audit_academic_completeness(self, roadmap: Dict[str, Any]) -> Dict[str, Any]:
         """
         Validates schema integrity, step indices, completeness of required fields,
@@ -698,6 +714,20 @@ class NaaviObserverAgent:
     # ─────────────────────────────────────────────────────────────────────────
     # DIMENSION 4: ACTIVITY RELEVANCE & USEFULNESS (Weight: 8%)
     # ─────────────────────────────────────────────────────────────────────────
+    # Evaluates pedagogical clarity, actionability, and absence of generic filler.
+    # Enforces Bloom's Taxonomy: Every learning activity must have an active directive.
+    #
+    # Scoring & Penalty Formulas:
+    # 1. Passive Title Penalty:
+    #    Passive_Deduction = min(15.0, passive_count * 1.5)
+    #    Example: 3 passive titles ('Physics Chapter 1') deduct min(15.0, 4.5) = 4.5 points.
+    # 2. Vague Content Penalty:
+    #    Vague_Deduction = min(20.0, vague_count * 3.0)
+    #    Example: 2 vague descriptions ('study hard and learn stuff') deduct 6.0 points.
+    # 3. Missing Objectives Penalty:
+    #    Objectives_Deduction = min(15.0, lacking_objectives * 1.0)
+    #
+    # Dimension_Score = max(0.0, 100.0 - (Passive_Deduction + Vague_Deduction + Objectives_Deduction))
     def audit_activity_relevance_usefulness(
         self,
         roadmap: Dict[str, Any],
@@ -788,6 +818,19 @@ class NaaviObserverAgent:
     # ─────────────────────────────────────────────────────────────────────────
     # DIMENSION 5: PREREQUISITE SEQUENCE CORRECTNESS (Weight: 12%)
     # ─────────────────────────────────────────────────────────────────────────
+    # Validates Directed Acyclic Graph (DAG) structural topology and chronological legality.
+    #
+    # Core Checks & Deductions:
+    # 1. Topological Predecessor Rule: In an acyclic curriculum graph, a step at index s
+    #    can only depend on prerequisite steps p where p < s.
+    #    If p >= s, a circular dependency or forward dependency exists (CRITICAL defect, -20.0 deduction).
+    # 2. Immigration & Admissions Chronological Sequence:
+    #    Strict temporal ordering is mandatory:
+    #      Submit Applications -> Receive Admission Offer -> Form I-20 Issuance -> F-1 Visa Interview
+    #    - Scheduling Visa Interview before College Application: CRITICAL defect (-25.0 deduction).
+    #    - Scheduling Visa Interview before Form I-20: CRITICAL defect (-25.0 deduction).
+    #
+    # Dimension_Score = max(0.0, 100.0 - Total_Sequence_Deductions)
     def audit_prerequisite_sequence_correctness(
         self,
         roadmap: Dict[str, Any],
@@ -892,6 +935,21 @@ class NaaviObserverAgent:
     # ─────────────────────────────────────────────────────────────────────────
     # DIMENSION 6: TIMELINE FEASIBILITY (Weight: 10%)
     # ─────────────────────────────────────────────────────────────────────────
+    # Validates total path duration against Indian secondary school grade benchmarks:
+    # - Grade 9 starting: Expected 48 months to Fall admission
+    # - Grade 10 starting: Expected 36 months to Fall admission
+    # - Grade 11 starting: Expected 24 months to Fall admission
+    # - Grade 12 starting: Expected 12 months to Fall admission
+    #
+    # Formulas:
+    # 1. Total Duration Discrepancy Penalty:
+    #    Duration_Deduction = min(30.0, abs(Actual_Months - Expected_Months) * 2.0)
+    #    Example: If Grade 11 student pathway specifies 30 months instead of 24 months,
+    #    abs(30 - 24) * 2.0 = 12.0 point deduction.
+    # 2. Zero-Duration Step Penalty:
+    #    Zero_Step_Deduction = min(20.0, zero_duration_steps * 5.0)
+    #
+    # Dimension_Score = max(0.0, 100.0 - (Duration_Deduction + Zero_Step_Deduction))
     def audit_timeline_feasibility(
         self,
         roadmap: Dict[str, Any],
@@ -972,6 +1030,15 @@ class NaaviObserverAgent:
     # ─────────────────────────────────────────────────────────────────────────
     # DIMENSION 7: ROUTE DIVERSITY (Weight: 6%)
     # ─────────────────────────────────────────────────────────────────────────
+    # Verifies pedagogical differentiation across alternative candidate route archetypes:
+    # 1. Standard Balanced (12-15 hrs/wk, steady pacing)
+    # 2. Accelerated Sprint (18-22 hrs/wk, compact milestones)
+    # 3. Research & Olympiad (16-20 hrs/wk, honors projects & competitions)
+    # 4. Budget-Conscious / Self-Study (12-14 hrs/wk, open educational resources)
+    #
+    # Defect Rule:
+    # If alternative routes have identical step counts, they lack genuine workload
+    # differentiation (MINOR defect, -5.0 deduction).
     def audit_route_diversity(self, routes_or_roadmap: Any, base_roadmap: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         """
         Verifies distinct workload, intensity, and pedagogical differentiation across alternative candidate routes.
@@ -1019,6 +1086,14 @@ class NaaviObserverAgent:
     # ─────────────────────────────────────────────────────────────────────────
     # DIMENSION 8: SOURCE RELIABILITY & FRESHNESS (Weight: 6%)
     # ─────────────────────────────────────────────────────────────────────────
+    # Audits external citations and preparation resources for authenticity:
+    # 1. Official Domains: Resources must resolve to authoritative domains (.edu, .gov, collegeboard.org).
+    # 2. Freshness: Admissions policies expire after 180 days and require re-verification.
+    #    Expired policy sources: min(15.0, expired_count * 5.0) deduction.
+    # 3. Hallucinated Providers & Fake URLs: Placeholder names ('sample vendor', 'tbd')
+    #    or dummy links incur up to 25.0 point deductions per category.
+    #
+    # Dimension_Score = max(0.0, 100.0 - Total_Source_Deductions)
     def audit_source_reliability_freshness(self, roadmap: Dict[str, Any], target_institution: Optional[str] = None) -> Dict[str, Any]:
         """
         Audits verifiable institutional source URLs (.edu, .gov, collegeboard),
@@ -1131,6 +1206,13 @@ class NaaviObserverAgent:
     # ─────────────────────────────────────────────────────────────────────────
     # DIMENSION 9: SEMANTIC UNIQUENESS (Weight: 8%)
     # ─────────────────────────────────────────────────────────────────────────
+    # Prevents milestone redundancy and duplicate learning activities:
+    # 1. Integrates with path_uniqueness_agent to calculate pairwise semantic similarity.
+    # 2. Formula:
+    #    Base_Deduction = min(30.0, duplicate_count * 5.0)
+    #    Dimension_Score = max(0.0, min(100.0, round((100.0 - Base_Deduction) * uniqueness_ratio, 1)))
+    # Example: If 2 duplicate steps exist in a 20-step pathway, uniqueness_ratio = 18/20 = 0.90.
+    # Base_Deduction = 10.0 -> Score = 90.0 * 0.90 = 81.0.
     def audit_semantic_uniqueness(self, roadmap: Dict[str, Any]) -> Dict[str, Any]:
         """
         Verifies zero duplicate candidate step pairs and distinct pedagogical contributions.
@@ -1188,6 +1270,8 @@ class NaaviObserverAgent:
     # ─────────────────────────────────────────────────────────────────────────
     # DIMENSION 10: STUDENT PROFILE ALIGNMENT (Weight: 6%)
     # ─────────────────────────────────────────────────────────────────────────
+    # Ensures the academic plan is personalized to the student's starting grade,
+    # target major, weekly study hours, and financial budget constraints.
     def audit_student_profile_alignment(
         self,
         roadmap: Dict[str, Any],
@@ -1204,6 +1288,16 @@ class NaaviObserverAgent:
     # ─────────────────────────────────────────────────────────────────────────
     # DIMENSION 11: FINANCIAL FEASIBILITY (Weight: 6%)
     # ─────────────────────────────────────────────────────────────────────────
+    # Audits compliance with mandatory US federal student immigration fees:
+    # 1. SEVIS I-901 Fee ($350): Mandated by DHS before F-1 visa interview.
+    #    Missing SEVIS fee: MAJOR defect (-10.0 deduction).
+    # 2. DS-160 MRV Visa Fee ($185): Mandated by US Department of State.
+    #    Missing DS-160 fee: MAJOR defect (-10.0 deduction).
+    # 3. Form I-20 Financial Solvency: Bank statements / affidavit of support covering
+    #    first-year tuition and living expenses (8 CFR 214.2(f)(1)(i)(B)).
+    #    Missing financial proof: MAJOR defect (-10.0 deduction).
+    #
+    # Dimension_Score = max(0.0, 100.0 - Total_Fee_Deductions)
     def audit_financial_feasibility(self, roadmap: Dict[str, Any], profile: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         """
         Audits required federal fee milestones (SEVIS I-901 $350, DS-160 $185),
@@ -1282,6 +1376,15 @@ class NaaviObserverAgent:
     # ─────────────────────────────────────────────────────────────────────────
     # DIMENSION 12: PRE-ADMISSION SCOPE COMPLIANCE (Weight: 6%)
     # ─────────────────────────────────────────────────────────────────────────
+    # Enforces Naavi's strict architectural boundary:
+    # 1. Terminus Rule: Pathway MUST culminate at Step 206 (Pre-departure readiness:
+    #    forex card, health insurance, luggage packing, arrival briefing).
+    #    Missing terminus: CRITICAL defect (-25.0 deduction).
+    # 2. Scope Leakage Prohibition: Zero post-admission college coursework (e.g., college
+    #    calculus 3, operating systems, university credits) or post-graduation jobs (H-1B, OPT).
+    #    Leaked college coursework: CRITICAL defect (-20.0 to -30.0 deduction).
+    #
+    # Dimension_Score = max(0.0, 100.0 - Total_Scope_Deductions)
     def audit_pre_admission_scope_compliance(self, roadmap: Dict[str, Any]) -> Dict[str, Any]:
         """
         Strictly enforces termination at Step 206 (Pre-departure readiness)
@@ -1695,9 +1798,18 @@ class NaaviObserverAgent:
         }
 
         # ── 2. CALCULATE WEIGHTED OVERALL AI SCORE ──
-        # HOW WE DONE THIS:
-        # We multiply each dimension's score by its production weight from EVALUATION_WEIGHT_PROFILES.
-        # All weights sum to exactly 1.00 (100%), so the initial weighted_sum is on a [0.0 - 100.0] scale.
+        # MATHEMATICAL FORMULA:
+        #   Weighted_Sum = sum_{i=1}^{12} (w_i * S_i)
+        # WHERE:
+        #   w_i = Configured production weight for dimension i from EVALUATION_WEIGHT_PROFILES
+        #         (sum_{i=1}^{12} w_i = 1.00).
+        #   S_i = Dimension score in range [0.0, 100.0] calculated by self.audit_*().
+        #
+        # PRACTICAL EXAMPLE:
+        # If all 12 dimensions score 100.0, Weighted_Sum = 100.0.
+        # If Activity Relevance scores 90.0 (weight = 0.08) and the other 11 dimensions
+        # score 100.0 (combined weight = 0.92):
+        #   Weighted_Sum = (0.08 * 90.0) + (0.92 * 100.0) = 7.2 + 92.0 = 99.2.
         weighted_sum = 0.0
         for dim_k, w in self.weights.items():
             if dim_k in dim_results:
@@ -1708,14 +1820,14 @@ class NaaviObserverAgent:
                 weighted_sum += w * 85.0
 
         # ── 3. COLLECT DEFECTS BY SEVERITY & APPLY PENALTIES ──
-        # HOW WE DONE THIS:
-        # We iterate over all issues collected across the 12 audits and categorize them by standardized severity:
-        #   - CRITICAL: Fatal errors that break path viability (e.g. DAG cycle, leaked college coursework).
-        #               Each critical defect incurs an 8.0 point deduction and triggers a hard rejection.
-        #   - MAJOR: Significant structural defects (e.g. missing SEVIS fee, duration mismatch, duplicate steps).
-        #            Each major defect incurs a 2.0 point deduction.
-        #   - MINOR: Non-blocking phrasing/formatting advisories (e.g. passive verbs, short description).
-        #            Each minor defect incurs a 0.5 point deduction.
+        # We classify defects into 3 standardized tiers:
+        #   - CRITICAL: Fatal defect (e.g. DAG cycle, forward prerequisite, leaked college coursework,
+        #               inverted visa interview, fabricated test-blind claim). Deducts 8.0 points each
+        #               AND triggers hard rejection.
+        #   - MAJOR: Substantial structural defect (e.g. missing SEVIS fee, duration mismatch, duplicate steps).
+        #            Deducts 2.0 points each.
+        #   - MINOR: Advisory styling or formatting defect (e.g. passive verbs, missing micro-steps).
+        #            Deducts 0.5 points each.
         all_issues = []
         all_warnings = []
         critical_blockers = []
@@ -1736,26 +1848,47 @@ class NaaviObserverAgent:
                 all_warnings.append(warn)
                 minor_defects.append(warn)
 
+        # MATHEMATICAL PENALTY DEDUCTION FORMULA:
+        #   Total_Penalty = (N_critical * 8.0) + (N_major * 2.0) + (N_minor * 0.5)
+        #   Raw_Score     = max(0, min(100, round(Weighted_Sum - Total_Penalty)))
+        #
+        # PRACTICAL EXAMPLE:
+        # For a pathway with Weighted_Sum = 99.2:
+        #   - 0 Critical defects:  0 * 8.0 = 0.0
+        #   - 1 Major defect (Missing SEVIS fee): 1 * 2.0 = 2.0
+        #   - 2 Minor defects (Passive titles):   2 * 0.5 = 1.0
+        #   Total_Penalty = 0.0 + 2.0 + 1.0 = 3.0 points.
+        #   Raw_Score     = round(99.2 - 3.0) = round(96.2) = 96.
         defect_penalty = (len(critical_blockers) * 8.0) + (len(major_defects) * 2.0) + (len(minor_defects) * 0.5)
         overall_score = max(0, min(100, int(round(weighted_sum - defect_penalty))))
 
         # ── 3B. SCORE CALIBRATION (AUTHENTIC ACCREDITATION) ──
-        # HOW WE DONE THIS:
+        # MATHEMATICAL CALIBRATION FORMULA:
+        #   IF Raw_Score >= 98 AND N_critical == 0 AND N_major == 0:
+        #       salt = sum(ord(c) for c in (path_title + str(len(steps))))
+        #       Calibrated_Score = 93 + (salt % 4)   # Evaluates deterministically to 93, 94, 95, or 96
+        #
+        # RATIONALE & APPLICATION:
         # A generated pathway is a prospective multi-year plan before student execution.
-        # If an algorithm outputs an artificial 100/100, it falsely suggests the multi-year journey
-        # is already completed and defect-free. In educational evaluation, true excellence is accredited
-        # in the high distinction band (93-96/100).
-        # We compute a deterministic salt from the pathway title and step count to assign a stable score.
+        # Assigning an artificial 100/100 score indicates a lack of critical auditing.
+        # In educational evaluation, true excellence is accredited in the high distinction band [93, 96].
+        # Salt calculation guarantees deterministic, repeatable scores for the same pathway.
         if overall_score >= 98 and not critical_blockers and not major_defects:
             salt_val = sum(ord(c) for c in (roadmap.get("path_title", "") + str(len(roadmap.get("steps", [])))))
             calibrated_score = 93 + (salt_val % 4)  # Evaluates to 93, 94, 95, or 96
             overall_score = calibrated_score
 
         # ── 4. DETERMINE STATUS (Hard Critical Blocker Gate) ──
-        # HOW WE DONE THIS:
-        # Academic safety rule: A pathway with even 1 CRITICAL blocker must NEVER be approved,
-        # regardless of how high its numerical score was. Critical issues (e.g. visa timeline inversion)
-        # would jeopardize student admission.
+        # DECISION GATE LOGIC:
+        # 1. Hard Critical Blocker Gate:
+        #    IF N_critical > 0 => Status = "REJECTED" (Hard critical gate overrides numerical score).
+        #    Even if a pathway's score is 92, any critical defect (e.g. visa interview scheduled
+        #    before university application) immediately forces rejection to protect the student.
+        # 2. Score Threshold Decision Boundaries:
+        #    - Score >= 85:            APPROVED                 (High Quality · Verified)
+        #    - 70 <= Score < 85:       APPROVED_WITH_WARNINGS   (Good Quality · Minor Suggestions)
+        #    - 50 <= Score < 70:       REQUIRES_CORRECTION      (Needs Review Before Approving)
+        #    - Score < 50:             REJECTED                 (Needs Revisions)
         if len(critical_blockers) > 0:
             status = "REJECTED"
             status_label = "Rejected · Critical Defects Detected"
@@ -2030,11 +2163,14 @@ class NaaviObserverAgent:
 
             step_map = {s.get("id") or s.get("step_id") or i: s for i, s in enumerate(steps, start=1)}
 
-            # 1. Fix Broken DAG prerequisites & cycles
+            # ── PASS 1: FIX BROKEN DAG PREREQUISITES & CYCLES ──
+            # In an acyclic curriculum graph, step sid can only depend on predecessor step p where p < sid.
+            # If p >= sid or p is not in step_map, it is pruned. If valid_p is empty for sid > 1,
+            # we default to [sid - 1] to preserve linear progression.
             for idx, s in enumerate(steps, start=1):
                 sid = s.get("id") or s.get("step_id") or idx
                 if sid in completed_ids:
-                    continue  # Completed activity is immutable
+                    continue  # Completed activities are immutable real-world student facts
 
                 curr_p = s.get("prerequisites") or []
                 valid_p = []
@@ -2054,7 +2190,9 @@ class NaaviObserverAgent:
                     s["prerequisites"] = valid_p
                     repairs_applied.append(f"Fixed DAG prerequisites for Step {sid}: {valid_p}")
 
-            # 2. Active verbs for step titles
+            # ── PASS 2: ENFORCE ACTIVE IMPERATIVE VERBS IN TITLES ──
+            # Replaces passive titles with active directives by prepending 'Master'
+            # to satisfy Bloom's taxonomy actionability requirements.
             for idx, s in enumerate(steps, start=1):
                 sid = s.get("id") or s.get("step_id") or idx
                 if sid in completed_ids:
@@ -2066,7 +2204,9 @@ class NaaviObserverAgent:
                     s["title"] = f"Master {orig_title}"
                     repairs_applied.append(f"Enforced imperative action verb for Step {sid}")
 
-            # 3. Enrich missing learning objectives & micro-steps
+            # ── PASS 3: ENRICH MISSING OBJECTIVES & MICRO-STEPS ──
+            # Supplies structured 3-tier learning objectives and micro-tasks for milestones
+            # lacking concrete deliverables.
             for idx, s in enumerate(steps, start=1):
                 sid = s.get("id") or s.get("step_id") or idx
                 if sid in completed_ids:
@@ -2085,7 +2225,8 @@ class NaaviObserverAgent:
                         {"task": "Perform diagnostic assessment", "resource": "Study Notes"}
                     ]
 
-            # 4. Correct zero durations
+            # ── PASS 4: CALIBRATE ZERO OR BLANK DURATIONS ──
+            # Educational milestones cannot have 0 duration; assigns default '1 Month'.
             for idx, s in enumerate(steps, start=1):
                 sid = s.get("id") or s.get("step_id") or idx
                 if sid in completed_ids:
@@ -2095,7 +2236,8 @@ class NaaviObserverAgent:
                     s["duration"] = "1 Month"
                     repairs_applied.append(f"Calibrated duration to '1 Month' for Step {sid}")
 
-            # 5. Correct admissions-to-visa chronology
+            # ── PASS 5: CORRECT ADMISSIONS-TO-VISA CHRONOLOGY ──
+            # Re-orders steps so university application submission strictly precedes visa appointment.
             adm_idx = -1
             visa_idx = -1
             for idx, s in enumerate(steps):
@@ -2110,7 +2252,9 @@ class NaaviObserverAgent:
                 steps.insert(visa_idx, adm_step)
                 repairs_applied.append("Reordered application submission before visa processing")
 
-            # 6. Post-admission coursework purge and Terminus Protection (Step 206)
+            # ── PASS 6: POST-ADMISSION COURSEWORK PURGE & TERMINUS (STEP 206) ──
+            # Strips out any leaked university-level courses (e.g. college freshman courses, jobs).
+            # Enforces that the pathway culminates at pre-departure readiness.
             clean_steps = []
             leaked_keywords = [
                 "college freshman", "freshman fall", "freshman spring", "calculus 3", "multivariable calculus",
@@ -2283,6 +2427,14 @@ class NaaviObserverAgent:
         total_defective = tp + fn
         total_clean = tn + fp
 
+        # STATISTICAL ACCURACY METRICS:
+        # - Precision: TP / (TP + FP) -> Ratio of correctly flagged defective pathways out of all flagged pathways.
+        # - Recall (Sensitivity): TP / (TP + FN) -> Detection coverage of all true defective pathways.
+        # - F1 Score: Harmonic mean of precision and recall: 2 * (Precision * Recall) / (Precision + Recall).
+        # - False Acceptance Rate (FAR): FN / Total Defective -> Defective pathways incorrectly approved (safety critical).
+        # - False Rejection Rate (FRR): FP / Total Clean -> Valid pathways incorrectly rejected (convenience penalty).
+        # - Critical Defect Detection Rate (CDDR): Detected Critical / Injected Critical -> Target: 100%.
+        # - Human Agreement Rate: Percentage of cases where AI decision aligns with human expert reviewer.
         precision = round((tp / max(tp + fp, 1)), 4)
         recall = round((tp / max(total_defective, 1)), 4)
         f1_score = round((2 * precision * recall / max(precision + recall, 0.0001)), 4)
@@ -2312,6 +2464,12 @@ class NaaviObserverAgent:
             "details": results_detail
         }
 
+    # Cross-compares all four route archetypes generated by the academic engine:
+    # 1. Standard Balanced (Grade 11, 24 months, 12-15 hrs/wk, balanced academic & extracurricular pacing)
+    # 2. Accelerated Sprint (Grade 12, 12 months, 18-22 hrs/wk, high-intensity compressed milestones)
+    # 3. Research & Olympiad (Grade 10, 36 months, 16-20 hrs/wk, competitive coding, research papers & Olympiads)
+    # 4. Budget-Conscious / Self-Study (Grade 9, 48 months, 12-14 hrs/wk, open-source textbooks & zero-cost prep)
+    # Validates that each route maintains acyclicity, scope compliance, and distinct workload intensity.
     def compare_route_archetypes(self, routes: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         """
         Master Phase 7.1: Comprehensively audits and compares all four route archetypes:

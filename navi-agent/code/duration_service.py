@@ -2039,15 +2039,27 @@ def calculate_path_duration(
     # ═════════════════════════════════════════════════════════════════════════
     # 4. ACADEMIC & RESEARCH DURATION LOGIC (DYNAMIC REQUIREMENT-BASED CALCULATION)
     # ═════════════════════════════════════════════════════════════════════════
+    # Academic roadmap duration is computed deterministically in 4 stages:
+    # 1. Extract Student State: extracts current education level, board (e.g. CBSE), stream (PCM),
+    #    and high school grade (e.g. Grade 12 -> 12 months remaining runway).
     student_state = extract_student_academic_state(curr_str, prof)
+
+    # 2. Parse Goal Components: extracts destination degree, country (US), target university (ASU),
+    #    and academic major (Computer Science).
     parsed_goal = parse_goal_components(goal_str)
+
+    # 3. Parse Goal Intent: identifies whether student requires pre-admission only (high school terminus)
+    #    or full undergraduate degree completion (48 months).
     goal_intent = parse_academic_goal_intent(goal_str, parsed_goal)
+
+    # 4. Build Dynamic Academic Stages: synthesizes the canonical sequence of stages with exact durations:
+    #    Grade 12 CBSE (12m), or Grade 11-12 (24m), plus university pre-admission processing.
     calculation_stages = build_dynamic_academic_stages(student_state, goal_intent, parsed_goal)
 
-    # Calculate total sum of months
+    # Calculate total sum of months: Total_Duration = sum(stage_months for stage in calculation_stages)
     total_months = sum(s["months"] for s in calculation_stages)
     
-    # Validation check
+    # Validation check: fallback to 12 months if non-positive sum is returned
     validation_status = "calculated"
     if total_months <= 0:
         total_months = 12
@@ -2189,7 +2201,13 @@ def schedule_academic_steps_timeline(
     if not steps:
         return [], {}
 
-    # 1. Determine Stage Windows from calculation_stages
+    # 1. Determine Stage Windows from calculation_stages:
+    # Divides total roadmap duration into non-overlapping calendar stage windows.
+    # E.g., for Grade 12 CBSE + US CS Admission (12 months):
+    #   Window 1: CBSE Class 12 Preparation & Diagnostics (Months 1-4)
+    #   Window 2: Standardized Testing & University Shortlisting (Months 4-6)
+    #   Window 3: Application Filing & Early Sprints (Months 7-8)
+    #   Window 4: Board Exams, Offer Acceptance & Visa Processing (Months 9-12)
     stages_windows = []
     curr_m = 1
     if calculation_stages:

@@ -166,7 +166,7 @@ class StudentProgressService:
         doc = await self.get_or_initialize_progress(path_id, roadmap_data)
         act_id_str = str(activity_id).strip()
 
-        # Locate existing or create entry
+        # Locate existing activity progress record or instantiate a new one
         act_record = doc.activities_progress.get(act_id_str)
         if not act_record:
             # Fallback search if id format differs (e.g., step_1 vs 1)
@@ -180,7 +180,9 @@ class StudentProgressService:
                 )
                 doc.activities_progress[act_id_str] = act_record
 
-        # Apply state transitions
+        # State Machine Transitions & Timestamp Auditing:
+        # - Transitions to IN_PROGRESS stamp start_date (commences active work tracking).
+        # - Transitions to COMPLETED stamp completion_date and lock the step as an immutable anchor.
         act_record.status = status
         now_iso = datetime.now(timezone.utc).isoformat()
         act_record.last_updated_at = now_iso
@@ -204,10 +206,14 @@ class StudentProgressService:
             for ev in uploaded_evidence:
                 act_record.uploaded_evidence.append(ev)
 
-        # Update DAG dependency satisfaction across all remaining activities
+        # DAG Dependency Unblocking Cascade:
+        # When an activity is marked COMPLETED, iterate through all successor steps and remove this
+        # activity ID from their 'blocked_by_activity_ids'. When that set becomes empty, the successor
+        # is unlocked and moves from BLOCKED to NOT_STARTED (ready for execution).
         self._evaluate_dag_dependencies(doc.activities_progress, roadmap_data)
 
-        # Recalculate Navigation State
+        # Real-time Navigation Envelope Recalculation:
+        # Re-computes Current Position (completed count, completion %, active step) and Future Position (ETA, remaining duration).
         doc.navigation_state = self._calculate_navigation_state(
             path_id=path_id,
             roadmap_data=roadmap_data,
