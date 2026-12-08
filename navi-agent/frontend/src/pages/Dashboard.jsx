@@ -1419,6 +1419,18 @@ export default function Dashboard({ profile, pathData, userInput, initialCurrent
       }
 
       try {
+        const prevPathId = pathData?._id || pathData?.id;
+        if (prevPathId && String(activeSegment || "").toLowerCase().includes("academic")) {
+          fetch(`${API}/api/student-progress/sync-roadmap`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              path_id: prevPathId,
+              new_roadmap_data: mergedData,
+              trigger_reason: promptText ? `Refined: ${promptText}` : "Academic Path Regenerated",
+            }),
+          }).catch((syncErr) => console.warn("[SJTE Sync Notice]", syncErr));
+        }
         onPathGenerated(mergedData, {
           current: activeCurrent,
           goal: activeGoal,

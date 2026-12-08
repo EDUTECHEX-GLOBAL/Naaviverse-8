@@ -97,6 +97,11 @@ class ActivityProgressRecord(BaseModel):
     verification_state: VerificationState = VerificationState.STUDENT_REPORTED
     is_prerequisite_satisfied: bool = True
     blocked_by_activity_ids: List[str] = Field(default_factory=list)
+    canonical_step_id: Optional[str] = None
+    step_weight: float = 1.0
+    weight_source: str = "immediate_milestone_min"  # "effort_hours" | "duration_derived" | "immediate_milestone_min"
+    waiver_approved: bool = False
+    last_event_id: Optional[str] = None
     last_updated_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 
@@ -186,6 +191,17 @@ class CurrentStudentPosition(BaseModel):
     mandatory_activities_count: int = 0
     completed_mandatory_count: int = 0
     overall_progress_percentage: float = 0.0
+    verified_progress_percentage: float = 0.0
+    pending_count: int = 0
+    student_reported_completed_count: int = 0
+    verified_completed_count: int = 0
+    pending_reconciliation_count: int = 0
+    total_weight: float = 0.0
+    completed_weight: float = 0.0
+    verified_weight: float = 0.0
+    velocity_weight_per_week: Optional[float] = None
+    planned_progress_percentage: float = 0.0
+    schedule_performance_index: Optional[float] = None
     schedule_health_status: str = "ON_TRACK"  # "ON_TRACK", "AHEAD", "BEHIND_SCHEDULE", "CRITICAL_DELAY"
 
 
@@ -193,8 +209,8 @@ class FutureStudentPosition(BaseModel):
     """
     Navigation-style Future Position (what comes next and expected arrival).
     """
-    target_destination: str = "Bachelor of Science in Computer Science, USA"
-    estimated_arrival_time: str = "July 2027 (Pre-Departure Readiness Terminus)"
+    target_destination: str = ""
+    estimated_arrival_time: str = ""
     remaining_milestones: List[str] = Field(default_factory=list)
 
     next_recommended_activity_id: Optional[str] = None
@@ -204,10 +220,15 @@ class FutureStudentPosition(BaseModel):
 
     expected_completion_date: str = ""
     remaining_duration_months: float = 0.0
+    planned_remaining_duration_months: float = 0.0
+    actual_pace_remaining_months: Optional[float] = None
+    actual_pace_eta_date: Optional[str] = None
+    eta_status: str = "unavailable"  # "unavailable" | "provisional" | "available"
+    eta_reason: str = "Insufficient timed completions (< 2)"
     remaining_mandatory_activities_count: int = 0
 
-    expected_admission_readiness_milestone: str = "Submit University Applications (Common App / UC Portal)"
-    expected_admission_date: str = "March 2027"
+    expected_admission_readiness_milestone: str = ""
+    expected_admission_date: str = ""
 
     remaining_visa_and_predeparture_milestones: List[str] = Field(
         default_factory=lambda: [
@@ -292,6 +313,45 @@ class RouteVersionRecord(BaseModel):
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 
+class JourneyEventRecord(BaseModel):
+    """
+    Append-only telemetry event record in naaviagent.journey_events.
+    """
+    event_id: str
+    path_id: str
+    student_email: str = "anonymous@naavi.com"
+    path_version: int = 1
+    activity_id: Optional[str] = None
+    event_type: str  # ACTIVITY_STARTED, ACTIVITY_COMPLETED, ACTIVITY_SKIPPED, EVIDENCE_UPLOADED, EVIDENCE_VERIFIED, EVIDENCE_REJECTED, PATH_REGENERATED, PATH_REPLANNED, PATH_PUBLISHED, PATH_ASSIGNED, ADMIN_NOTE_ADDED, JOURNEY_FLAGGED
+    previous_status: Optional[str] = None
+    new_status: Optional[str] = None
+    source: str = "student"  # "student" | "admin" | "system"
+    evidence_ref: Optional[str] = None
+    idempotency_key: str
+    payload: Dict[str, Any] = Field(default_factory=dict)
+    applied_to_progress: bool = False
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    applied_at: Optional[str] = None
+
+
+class StudentPathAssignmentRecord(BaseModel):
+    """
+    Authoritative assignment linking a student to a specific published academic path version.
+    """
+    assignment_id: str = Field(default_factory=lambda: f"asgn_{uuid.uuid4().hex[:10]}")
+    student_id: str  # normalized lowercase email
+    path_id: str
+    assigned_version: int = 1
+    assignment_status: str = "active"  # "active" | "completed" | "reassigned"
+    assigned_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    assigned_by: str = "admin"
+    progress_path_id: str = ""
+    academic_category: str = "academics"
+    current_coordinate: str = ""
+    destination_coordinate: str = ""
+    path_title: str = ""
+
+
 class FullStudentProgressDocument(BaseModel):
     """
     Complete MongoDB persistence document for a student's active pathway.
@@ -306,8 +366,12 @@ class FullStudentProgressDocument(BaseModel):
     activities_progress: Dict[str, ActivityProgressRecord] = Field(default_factory=dict)
     
     pending_replan_proposal: Optional[ReplanProposal] = None
+    pending_reconciliation: List[Dict[str, Any]] = Field(default_factory=list)
     versions_history: List[RouteVersionRecord] = Field(default_factory=list)
     replan_history: List[Dict[str, Any]] = Field(default_factory=list)
+    admin_notes: List[Dict[str, Any]] = Field(default_factory=list)
+    flagged_for_followup: bool = False
+    followup_reason: str = ""
 
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     updated_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())

@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate, useParams } from "react-router-dom";
 import './Adminreview.scss';
+import AdminStudentMonitoring from '../components/AdminStudentMonitoring';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import {
@@ -1574,6 +1575,9 @@ export default function AdminReview() {
               <button className={`filter-btn ${filterStatus === "ai_learnings" ? "active" : ""}`} onClick={() => setFilterStatus("ai_learnings")} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
                 <IconBrain size={14} /> AI Learnings ({feedbackList.length})
               </button>
+              <button className={`filter-btn ${filterStatus === "student_monitoring" ? "active" : ""}`} onClick={() => setFilterStatus("student_monitoring")} data-testid="admin-tab-monitoring">
+                Student Monitoring
+              </button>
             </div>
           </div>
 
@@ -1587,6 +1591,8 @@ export default function AdminReview() {
               <IconAlert size={28} /><p>{error}</p>
               <button className="btn-primary" onClick={loadQueue} style={{ marginTop: 12 }}>Retry Connection</button>
             </div>
+          ) : filterStatus === "student_monitoring" ? (
+            <AdminStudentMonitoring getAdminHeaders={getAdminHeaders} />
           ) : filterStatus === "ai_learnings" ? (
             feedbackList.length === 0 ? (
               <div className="ar-empty-state card" style={{ padding: 48 }}>

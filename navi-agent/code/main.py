@@ -95,9 +95,22 @@ load_dotenv()
 
 app = FastAPI()
 
+_is_prod_env = os.environ.get("ENVIRONMENT", "development").lower() == "production"
+_raw_cors_origins = os.environ.get("CORS_ORIGINS") or os.environ.get("ALLOWED_ORIGINS") or ""
+_cors_origins = [o.strip().rstrip("/") for o in _raw_cors_origins.split(",") if o.strip()]
+if not _cors_origins:
+    if _is_prod_env:
+        _cors_origins = [
+            o.strip().rstrip("/")
+            for o in [os.environ.get("FRONTEND_URL", ""), os.environ.get("SPACE_HOST", "")]
+            if o.strip()
+        ]
+    else:
+        _cors_origins = ["*"]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_cors_origins,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -218,11 +231,20 @@ async def startup_db_init():
             "profiles", "pending_paths", "published_paths", "generation_history",
             "admin_feedbacks", "marketplace_feedback", "research_evaluations",
             "student_progress", "path_versions", "replan_proposals",
-            "notifications", "marketplace_catalog"
+            "notifications", "marketplace_catalog", "journey_events",
+            "student_path_assignments"
         ]:
             if col not in existing_cols:
                 await db.create_collection(col)
                 print(f"[MongoDB] Created collection '{col}' successfully.")
+        try:
+            await db.journey_events.create_index("event_id", unique=True)
+            await db.journey_events.create_index([("path_id", 1), ("created_at", -1)])
+            await db.student_path_assignments.create_index([("student_id", 1), ("path_id", 1)], unique=True)
+            await db.student_path_assignments.create_index([("student_id", 1), ("assigned_at", -1)])
+            await db.student_path_assignments.create_index([("path_id", 1), ("assignment_status", 1)])
+        except Exception as idx_err:
+            print(f"[MongoDB Index Warning] journey_events/assignments index: {idx_err}")
         # Ensure Phase 6 high-performance compound indexes
         await db_optimization_service.ensure_indexes()
     except Exception as e:
@@ -282,6 +304,7 @@ class UpdatePathRequest(BaseModel):
     edited_by: Optional[str] = None
     feedback_text: Optional[str] = None
     feedback_category: Optional[str] = "general"
+    assign_to_student: Optional[str] = None
 
 class CategoryValidationRequest(BaseModel):
     category: str
@@ -396,12 +419,12 @@ _AUTH_EPHEMERAL_SECRET = _secrets.token_urlsafe(32)
 
 
 def _get_auth_signing_secret() -> str:
-    return (
-        os.environ.get("JWT_SECRET")
-        or os.environ.get("AUTH_SECRET")
-        or os.environ.get("INTERNAL_SERVICE_SECRET")
-        or _AUTH_EPHEMERAL_SECRET
-    )
+    secret = os.environ.get("JWT_SECRET") or os.environ.get("AUTH_SECRET")
+    if secret and str(secret).strip():
+        return str(secret).strip()
+    if os.environ.get("ENVIRONMENT", "development").lower() == "production":
+        raise RuntimeError("JWT_SECRET (or AUTH_SECRET) must be configured in production and must be separate from INTERNAL_SERVICE_SECRET.")
+    return _AUTH_EPHEMERAL_SECRET
 
 
 def _b64url_encode(raw: bytes) -> str:
@@ -4979,6 +5002,22 @@ class ActivityProgressUpdateRequest(BaseModel):
     uploaded_evidence: Optional[List[Dict[str, Any]]] = None
     assessment_scores: Optional[Dict[str, Any]] = None
     student_reported_outcome: Optional[str] = None
+    idempotency_key: Optional[str] = None
+    waiver_approved: bool = False
+
+
+class SyncRoadmapRequest(BaseModel):
+    path_id: str
+    new_roadmap_data: Optional[Dict[str, Any]] = None
+    trigger_reason: str = "Academic Path Regenerated"
+
+
+class VerifyEvidenceRequest(BaseModel):
+    path_id: str
+    activity_id: str
+    verified_by: str = "counselor"
+    evidence_id: Optional[str] = None
+    notes: str = ""
 
 
 class ProfileTrackingUpdateRequest(BaseModel):
@@ -5005,8 +5044,56 @@ class ReplanRejectRequest(BaseModel):
     rejection_reason: Optional[str] = "Declined by student"
 
 
+PUBLISHED_PATHS_MEMORY: Dict[str, dict] = {}
+PENDING_PATHS_MEMORY: Dict[str, dict] = {}
+
+
+class AssignPublishedPathRequest(BaseModel):
+    student_email: str
+    assigned_by: Optional[str] = None
+
+
+class RejectEvidenceRequest(BaseModel):
+    path_id: str
+    activity_id: str
+    rejected_by: Optional[str] = "admin"
+    reason: str = "Evidence requires correction"
+    evidence_id: Optional[str] = None
+
+
+class AdminJourneyNoteRequest(BaseModel):
+    path_id: str
+    note: Optional[str] = None
+    flag_for_followup: Optional[bool] = None
+    followup_reason: str = ""
+
+
+async def _assert_path_access(path_id: str, sec: dict) -> None:
+    """Enforces student-level data isolation when caller is an identified non-admin user."""
+    if sec.get("is_admin"):
+        return
+    req_email = (sec.get("user_email") or "").strip().lower()
+    if not req_email:
+        return
+
+    asgn = await student_progress_service.get_assignment_for_path(path_id)
+    if asgn and asgn.student_id and asgn.student_id != req_email:
+        raise HTTPException(status_code=403, detail="Access denied: cannot access another student's private journey.")
+
+    mem_doc = student_progress_service._memory_store.get(path_id)
+    if mem_doc and mem_doc.student_email and mem_doc.student_email != "anonymous@naavi.com":
+        if mem_doc.student_email.lower() != req_email:
+            raise HTTPException(status_code=403, detail="Access denied: cannot access another student's private journey.")
+
+
 async def _resolve_pathway_roadmap(path_id: str) -> Tuple[Optional[dict], Optional[dict]]:
     """Helper to fetch document and roadmap_data for a given path_id."""
+    if path_id in PUBLISHED_PATHS_MEMORY:
+        mem_pub = PUBLISHED_PATHS_MEMORY[path_id]
+        return mem_pub, mem_pub.get("roadmap_data") or {}
+    if path_id in PENDING_PATHS_MEMORY:
+        mem_pend = PENDING_PATHS_MEMORY[path_id]
+        return mem_pend, mem_pend.get("roadmap_data") or {}
     try:
         obj_id = ObjectId(path_id)
         doc = await pending_paths_collection.find_one({"_id": obj_id})
@@ -5020,11 +5107,12 @@ async def _resolve_pathway_roadmap(path_id: str) -> Tuple[Optional[dict], Option
 
 
 @app.post("/api/student-progress/activity/update")
-async def api_update_activity_progress(req: ActivityProgressUpdateRequest):
+async def api_update_activity_progress(req: ActivityProgressUpdateRequest, sec: dict = Depends(verify_graph_endpoint_security)):
     """
     Updates status, actual time spent, and evidence for an activity.
     Recalculates DAG prerequisite satisfactions and real-time navigation position.
     """
+    await _assert_path_access(req.path_id, sec)
     doc, roadmap_data = await _resolve_pathway_roadmap(req.path_id)
     try:
         act_rec, nav_state = await student_progress_service.update_activity_progress(
@@ -5036,7 +5124,9 @@ async def api_update_activity_progress(req: ActivityProgressUpdateRequest):
             uploaded_evidence=req.uploaded_evidence,
             assessment_scores=req.assessment_scores,
             student_reported_outcome=req.student_reported_outcome,
-            roadmap_data=roadmap_data
+            roadmap_data=roadmap_data,
+            idempotency_key=req.idempotency_key,
+            waiver_approved=req.waiver_approved,
         )
         return {
             "message": "Activity progress updated successfully",
@@ -5049,11 +5139,12 @@ async def api_update_activity_progress(req: ActivityProgressUpdateRequest):
 
 
 @app.get("/api/student-progress/{path_id}")
-async def api_get_student_progress(path_id: str):
+async def api_get_student_progress(path_id: str, sec: dict = Depends(verify_graph_endpoint_security)):
     """
     Retrieves complete student progress document including all activity states,
     navigation positioning, and profile performance records.
     """
+    await _assert_path_access(path_id, sec)
     doc, roadmap_data = await _resolve_pathway_roadmap(path_id)
     try:
         progress_doc = await student_progress_service.get_or_initialize_progress(
@@ -5067,13 +5158,15 @@ async def api_get_student_progress(path_id: str):
 
 
 @app.get("/api/student-progress/{path_id}/summary")
-async def api_get_student_progress_summary(path_id: str):
+async def api_get_student_progress_summary(path_id: str, sec: dict = Depends(verify_graph_endpoint_security)):
     """
     Returns student-facing progress summary (completion percentage, current phase,
     next recommended action, schedule health status).
     """
+    await _assert_path_access(path_id, sec)
     doc, roadmap_data = await _resolve_pathway_roadmap(path_id)
     try:
+        await student_progress_service.reconcile_unapplied_events(path_id, roadmap_data=roadmap_data)
         summary = await student_progress_service.get_progress_summary(
             path_id=path_id,
             roadmap_data=roadmap_data
@@ -5084,12 +5177,81 @@ async def api_get_student_progress_summary(path_id: str):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@app.post("/api/student-progress/sync-roadmap")
+async def api_sync_regenerated_roadmap(req: SyncRoadmapRequest, sec: dict = Depends(verify_graph_endpoint_security)):
+    """
+    Preserves completed activities and evidence when an academic path is regenerated.
+    """
+    await _assert_path_access(req.path_id, sec)
+    _, resolved_rm = await _resolve_pathway_roadmap(req.path_id)
+    target_rm = req.new_roadmap_data or resolved_rm or {}
+    try:
+        updated_doc = await student_progress_service.sync_regenerated_roadmap_progress(
+            path_id=req.path_id,
+            new_roadmap_data=target_rm,
+            trigger_reason=req.trigger_reason,
+        )
+        return {
+            "message": "Regenerated roadmap synced with preserved progress",
+            "version_number": updated_doc.current_version_number,
+            "pending_reconciliation_count": len(updated_doc.pending_reconciliation),
+            "pending_reconciliation": updated_doc.pending_reconciliation,
+            "navigation_state": updated_doc.navigation_state.model_dump(),
+        }
+    except Exception as e:
+        print(f"[Sync Roadmap API Error] {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/student-progress/evidence/verify")
+async def api_verify_activity_evidence(req: VerifyEvidenceRequest, _admin=Depends(require_admin_access)):
+    """
+    Marks a student activity's evidence as VERIFIED_EVIDENCE (separate from STUDENT_REPORTED).
+    Restricted to authorized Admins.
+    """
+    _, roadmap_data = await _resolve_pathway_roadmap(req.path_id)
+    try:
+        act_rec, nav_state = await student_progress_service.verify_activity_evidence(
+            path_id=req.path_id,
+            activity_id=req.activity_id,
+            verified_by=req.verified_by or _admin.get("user_email") or "admin",
+            evidence_id=req.evidence_id,
+            notes=req.notes,
+            roadmap_data=roadmap_data,
+        )
+        return {
+            "message": "Activity evidence verified successfully",
+            "activity": act_rec.model_dump(),
+            "navigation_state": nav_state.model_dump(),
+        }
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke))
+    except Exception as e:
+        print(f"[Verify Evidence API Error] {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/student-progress/{path_id}/events")
+async def api_get_journey_events(path_id: str, limit: int = 50, sec: dict = Depends(verify_graph_endpoint_security)):
+    """
+    Returns the append-only SJTE journey events log for a given path_id.
+    """
+    await _assert_path_access(path_id, sec)
+    try:
+        events = await student_progress_service.get_journey_events(path_id=path_id, limit=limit)
+        return {"path_id": path_id, "events": events, "count": len(events)}
+    except Exception as e:
+        print(f"[Journey Events API Error] {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 @app.post("/api/student-progress/profile/update")
-async def api_update_academic_profile(req: ProfileTrackingUpdateRequest):
+async def api_update_academic_profile(req: ProfileTrackingUpdateRequest, sec: dict = Depends(verify_graph_endpoint_security)):
     """
     Records student academic performance (CBSE term exam marks, SAT/IELTS scores,
     application submissions, availability). Automatically evaluates replan triggers.
     """
+    await _assert_path_access(req.path_id, sec)
     doc, roadmap_data = await _resolve_pathway_roadmap(req.path_id)
     try:
         prof = await student_progress_service.update_academic_profile_tracking(
@@ -8451,29 +8613,218 @@ async def get_admin_paths(
         
     return paths
 
-# Get a single path by ID
+# Get a single path by ID (enforces student isolation & blocks unpublished access for students)
 @app.get("/api/paths/{path_id}")
-async def get_path_by_id(path_id: str):
+async def get_path_by_id(path_id: str, sec: dict = Depends(verify_graph_endpoint_security)):
+    await _assert_path_access(path_id, sec)
+    if path_id in PUBLISHED_PATHS_MEMORY:
+        mem_doc = dict(PUBLISHED_PATHS_MEMORY[path_id])
+        mem_doc["status"] = "published"
+        return serialize_mongo_doc(mem_doc)
+    if path_id in PENDING_PATHS_MEMORY:
+        if not sec.get("is_admin") and sec.get("user_email"):
+            raise HTTPException(status_code=403, detail="Access denied: unpublished path.")
+        mem_doc = dict(PENDING_PATHS_MEMORY[path_id])
+        mem_doc["status"] = "under_admin_review"
+        return serialize_mongo_doc(mem_doc)
+
     try:
         obj_id = ObjectId(path_id)
     except Exception:
         raise HTTPException(status_code=400, detail="Invalid path ID format")
-        
-    doc = await pending_paths_collection.find_one({"_id": obj_id})
+
+    doc = None
+    try:
+        doc = await pending_paths_collection.find_one({"_id": obj_id})
+    except Exception:
+        doc = None
     if doc:
+        if not sec.get("is_admin") and sec.get("user_email"):
+            raise HTTPException(status_code=403, detail="Access denied: unpublished path.")
         doc = normalize_path_doc_roadmap(doc)
         doc["status"] = "under_admin_review"
         serialized = serialize_mongo_doc(doc)
         return await enrich_path_profile(serialized)
-        
-    doc = await published_paths_collection.find_one({"_id": obj_id})
+
+    try:
+        doc = await published_paths_collection.find_one({"_id": obj_id})
+    except Exception:
+        doc = None
     if doc:
         doc = normalize_path_doc_roadmap(doc)
         doc["status"] = "published"
         serialized = serialize_mongo_doc(doc)
         return await enrich_path_profile(serialized)
-        
+
     raise HTTPException(status_code=404, detail="Career path not found")
+
+
+@app.get("/api/student/assigned-paths")
+async def api_get_student_assigned_paths(sec: dict = Depends(verify_graph_endpoint_security)):
+    """Returns all published academic paths assigned to the authenticated student, pinned to assigned_version."""
+    req_email = (sec.get("user_email") or "").strip().lower()
+    if not req_email:
+        return {"student_id": "", "assignments": []}
+
+    assignments = await student_progress_service.get_student_assignments(req_email)
+    results = []
+    for asgn in assignments:
+        doc, _ = await _resolve_pathway_roadmap(asgn.path_id)
+        if not doc and asgn.path_id in PUBLISHED_PATHS_MEMORY:
+            doc = PUBLISHED_PATHS_MEMORY[asgn.path_id]
+        if not doc:
+            continue
+        if (doc.get("status") or "published") != "published":
+            continue
+
+        # Pin to student's assigned_version if a version snapshot exists
+        versions_map = doc.get("published_versions") or {}
+        pinned_rm = versions_map.get(str(asgn.assigned_version)) or doc.get("roadmap_data") or {}
+        summary = await student_progress_service.get_progress_summary(asgn.path_id, roadmap_data=pinned_rm)
+        results.append({
+            "assignment": asgn.model_dump(),
+            "path_id": asgn.path_id,
+            "path_version": asgn.assigned_version,
+            "academic_category": doc.get("content_category") or asgn.academic_category,
+            "current_coordinate": doc.get("current_position") or asgn.current_coordinate,
+            "destination_coordinate": doc.get("target_goal") or asgn.destination_coordinate,
+            "published_at": str(doc.get("published_at") or asgn.assigned_at),
+            "published_by": doc.get("published_by") or asgn.assigned_by,
+            "roadmap_data": pinned_rm,
+            "progress_summary": summary,
+        })
+    return {"student_id": req_email, "assignments": results, "count": len(results)}
+
+
+@app.post("/api/admin/paths/{path_id}/assign")
+async def api_admin_assign_published_path(
+    path_id: str,
+    req: AssignPublishedPathRequest,
+    _admin=Depends(require_admin_access),
+):
+    doc, rm = await _resolve_pathway_roadmap(path_id)
+    if not doc:
+        raise HTTPException(status_code=404, detail="Published path not found")
+    if (doc.get("status") or "") != "published":
+        raise HTTPException(status_code=400, detail="Only published paths can be assigned to students.")
+
+    ver = int(doc.get("path_version") or 1)
+    asgn = await student_progress_service.assign_published_path(
+        student_id=req.student_email,
+        path_id=path_id,
+        assigned_version=ver,
+        assigned_by=req.assigned_by or _admin.get("user_email") or "admin",
+        academic_category=doc.get("content_category") or "academics",
+        current_coordinate=doc.get("current_position") or "",
+        destination_coordinate=doc.get("target_goal") or "",
+        path_title=(rm or {}).get("title") or doc.get("target_goal") or "",
+        roadmap_data=rm,
+    )
+    return {"message": "Published path assigned to student", "assignment": asgn.model_dump()}
+
+
+@app.get("/api/admin/monitoring/overview")
+async def api_admin_monitoring_overview(_admin=Depends(require_admin_access)):
+    pub_count = len(PUBLISHED_PATHS_MEMORY)
+    try:
+        pub_count = max(pub_count, await published_paths_collection.count_documents({}))
+    except Exception:
+        pass
+    return await student_progress_service.get_admin_monitoring_overview(published_paths_count=pub_count)
+
+
+@app.get("/api/admin/monitoring/students")
+async def api_admin_monitoring_students(
+    search: str = "",
+    status: str = "all",
+    path_id: str = "",
+    _admin=Depends(require_admin_access),
+):
+    students = await student_progress_service.get_admin_monitoring_students(
+        search=search,
+        status_filter=status,
+        path_id_filter=path_id,
+    )
+    return {"students": students, "count": len(students)}
+
+
+@app.get("/api/admin/monitoring/students/{path_id}")
+async def api_admin_monitoring_student_detail(path_id: str, _admin=Depends(require_admin_access)):
+    doc, roadmap_data = await _resolve_pathway_roadmap(path_id)
+    progress_doc = await student_progress_service.get_or_initialize_progress(path_id, roadmap_data=roadmap_data)
+    summary = await student_progress_service.get_progress_summary(path_id, roadmap_data=roadmap_data)
+    events = await student_progress_service.get_journey_events(path_id, limit=100)
+    asgn = await student_progress_service.get_assignment_for_path(path_id, progress_doc.student_email)
+    return {
+        "path_id": path_id,
+        "assignment": asgn.model_dump() if asgn else None,
+        "roadmap_data": roadmap_data or {},
+        "summary": summary,
+        "progress_document": progress_doc.model_dump(),
+        "events": events,
+    }
+
+
+@app.get("/api/admin/monitoring/events")
+async def api_admin_monitoring_events(
+    student_id: str = "",
+    path_id: str = "",
+    step_id: str = "",
+    event_type: str = "",
+    date_from: str = "",
+    date_to: str = "",
+    limit: int = 100,
+    _admin=Depends(require_admin_access),
+):
+    events = await student_progress_service.get_admin_monitoring_events(
+        student_id=student_id,
+        path_id=path_id,
+        step_id=step_id,
+        event_type=event_type,
+        date_from=date_from,
+        date_to=date_to,
+        limit=limit,
+    )
+    return {"events": events, "count": len(events)}
+
+
+@app.post("/api/admin/monitoring/evidence/reject")
+async def api_admin_reject_evidence(req: RejectEvidenceRequest, _admin=Depends(require_admin_access)):
+    _, roadmap_data = await _resolve_pathway_roadmap(req.path_id)
+    try:
+        act_rec, nav_state = await student_progress_service.reject_activity_evidence(
+            path_id=req.path_id,
+            activity_id=req.activity_id,
+            rejected_by=req.rejected_by or _admin.get("user_email") or "admin",
+            reason=req.reason,
+            evidence_id=req.evidence_id,
+            roadmap_data=roadmap_data,
+        )
+        return {
+            "message": "Evidence rejected with reason",
+            "activity": act_rec.model_dump(),
+            "navigation_state": nav_state.model_dump(),
+        }
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke))
+
+
+@app.post("/api/admin/monitoring/journey/note")
+async def api_admin_journey_note(req: AdminJourneyNoteRequest, _admin=Depends(require_admin_access)):
+    _, roadmap_data = await _resolve_pathway_roadmap(req.path_id)
+    updated_doc = await student_progress_service.add_admin_note_or_flag(
+        path_id=req.path_id,
+        admin_email=_admin.get("user_email") or "admin",
+        note=req.note,
+        flag_for_followup=req.flag_for_followup,
+        followup_reason=req.followup_reason,
+        roadmap_data=roadmap_data,
+    )
+    return {
+        "message": "Admin note/flag recorded",
+        "flagged_for_followup": updated_doc.flagged_for_followup,
+        "admin_notes": updated_doc.admin_notes,
+    }
 
 
 async def get_admin_path_document(path_id: str):
@@ -8733,10 +9084,21 @@ async def update_path(path_id: str, req: UpdatePathRequest, _admin=Depends(requi
         raise HTTPException(status_code=400, detail="Invalid path ID format")
         
     # Check if the path is currently in pending
-    pending_doc = await pending_paths_collection.find_one({"_id": obj_id})
+    pending_doc = None
+    try:
+        pending_doc = await pending_paths_collection.find_one({"_id": obj_id})
+    except Exception:
+        pass
+    if not pending_doc:
+        pending_doc = PENDING_PATHS_MEMORY.get(path_id)
     published_doc = None
     if not pending_doc:
-        published_doc = await published_paths_collection.find_one({"_id": obj_id})
+        try:
+            published_doc = await published_paths_collection.find_one({"_id": obj_id})
+        except Exception:
+            pass
+        if not published_doc:
+            published_doc = PUBLISHED_PATHS_MEMORY.get(path_id)
         
     existing_doc = pending_doc or published_doc
     if not existing_doc:
@@ -8779,25 +9141,56 @@ async def update_path(path_id: str, req: UpdatePathRequest, _admin=Depends(requi
         
     if pending_doc:
         if req.status == "published":
-            # Migrate from pending to published, retaining all custom fields
+            pub_version = int(pending_doc.get("path_version") or 1)
+            pub_by = req.edited_by or _admin.get("user_email") or "Admin"
+            pub_at = datetime.datetime.now(datetime.timezone.utc)
+            versions_map = dict(pending_doc.get("published_versions") or {})
+            versions_map[str(pub_version)] = roadmap_data
+            # Migrate from pending to published, retaining all custom fields + SJTE metadata
             published_doc = {
                 **pending_doc,
                 "roadmap_data": roadmap_data,
                 "status": "published",
-                "published_at": datetime.datetime.now(datetime.timezone.utc),
-                "modifications": modifications
+                "path_version": pub_version,
+                "published_by": pub_by,
+                "published_at": pub_at,
+                "published_versions": versions_map,
+                "modifications": modifications,
             }
             if "updated_at" in published_doc:
                 del published_doc["updated_at"]
-            await published_paths_collection.insert_one(published_doc)
-            
-            # Delete from pending_paths
-            await pending_paths_collection.delete_one({"_id": obj_id})
-            
+            PUBLISHED_PATHS_MEMORY[path_id] = dict(published_doc)
+            PENDING_PATHS_MEMORY.pop(path_id, None)
+            try:
+                await published_paths_collection.insert_one(published_doc)
+                await pending_paths_collection.delete_one({"_id": obj_id})
+            except Exception as pub_db_err:
+                print(f"[Publish DB Warning] {pub_db_err}")
+
+            # Assign to target student if specified or owned by a student email
+            target_student = req.assign_to_student or (pending_doc.get("profile") or {}).get("email") or pending_doc.get("created_by")
+            if target_student and "@" in str(target_student):
+                await student_progress_service.assign_published_path(
+                    student_id=str(target_student),
+                    path_id=path_id,
+                    assigned_version=pub_version,
+                    assigned_by=pub_by,
+                    academic_category=pending_doc.get("content_category") or "academics",
+                    current_coordinate=pending_doc.get("current_position") or "",
+                    destination_coordinate=pending_doc.get("target_goal") or "",
+                    path_title=(roadmap_data or {}).get("title") or pending_doc.get("target_goal") or "",
+                    roadmap_data=roadmap_data,
+                )
+
             # Trigger immediate background sync to Node backend (bypassing 5-minute cooldown)
             asyncio.create_task(trigger_instant_node_sync(path_id))
 
-            return {"message": "Successfully published career path", "status": "published"}
+            return {
+                "message": "Successfully published career path",
+                "status": "published",
+                "path_version": pub_version,
+                "assigned_to": target_student,
+            }
         else:
             # Just update the pending path
             await pending_paths_collection.update_one(
@@ -8812,19 +9205,35 @@ async def update_path(path_id: str, req: UpdatePathRequest, _admin=Depends(requi
             return {"message": f"Successfully updated career path status to {req.status}", "status": req.status}
             
     if published_doc:
-        await published_paths_collection.update_one(
-            {"_id": obj_id},
-            {"$set": {
-                "roadmap_data": roadmap_data,
-                "status": req.status,
-                "modifications": modifications,
-                "updated_at": datetime.datetime.now(datetime.timezone.utc)
-            }}
-        )
+        next_ver = int(published_doc.get("path_version") or 1) + (1 if diff_changes else 0)
+        versions_map = dict(published_doc.get("published_versions") or {})
+        versions_map[str(next_ver)] = roadmap_data
+        PUBLISHED_PATHS_MEMORY[path_id] = {
+            **published_doc,
+            "roadmap_data": roadmap_data,
+            "status": req.status,
+            "path_version": next_ver,
+            "published_versions": versions_map,
+            "modifications": modifications,
+        }
+        try:
+            await published_paths_collection.update_one(
+                {"_id": obj_id},
+                {"$set": {
+                    "roadmap_data": roadmap_data,
+                    "status": req.status,
+                    "path_version": next_ver,
+                    "published_versions": versions_map,
+                    "modifications": modifications,
+                    "updated_at": datetime.datetime.now(datetime.timezone.utc)
+                }}
+            )
+        except Exception as pub_upd_err:
+            print(f"[Publish Update DB Warning] {pub_upd_err}")
         if req.status == "published":
             asyncio.create_task(trigger_instant_node_sync(path_id))
 
-        return {"message": f"Successfully updated career path status to {req.status}", "status": req.status}
+        return {"message": f"Successfully updated career path status to {req.status}", "status": req.status, "path_version": next_ver}
         
     raise HTTPException(status_code=404, detail="Career path not found")
 
@@ -8885,11 +9294,19 @@ async def save_path(req: SavePathRequest):
         "createdBy": email
     }
     
-    insert_result = await pending_paths_collection.insert_one(path_doc)
-    
+    try:
+        insert_result = await pending_paths_collection.insert_one(path_doc)
+        db_id = str(insert_result.inserted_id)
+    except Exception as save_err:
+        print(f"[Save Path DB Warning] {save_err}")
+        gen_oid = ObjectId()
+        db_id = str(gen_oid)
+        path_doc["_id"] = gen_oid
+        PENDING_PATHS_MEMORY[db_id] = path_doc
+
     return {
         "message": "Path saved successfully for admin review",
-        "db_id": str(insert_result.inserted_id)
+        "db_id": db_id
     }
 
 

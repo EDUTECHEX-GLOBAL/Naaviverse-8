@@ -2,6 +2,8 @@ import React, { useState, useEffect } from "react";
 import "./StudentProgressDashboard.css";
 import "./StudentProgressDashboard.scss";
 
+const API = (import.meta.env.VITE_API_URL || (import.meta.env.DEV ? "http://127.0.0.1:8001" : "")).replace(/\/+$/, "");
+
 // SVG Icons
 function IconCheckCircle({ size = 16, color = "#10b981" }) {
   return (
@@ -88,8 +90,8 @@ function IconShieldCheck({ size = 15 }) {
 export default function StudentProgressDashboard({
   pathId = "default_path",
   activeRouteType = "standard_balanced",
-  destinationName = "UC Irvine (Computer Science)",
-  studentEmail = "cbse_pcm_student",
+  destinationName = "",
+  studentEmail = "",
   profile = null,
   onOpenReplanModal = () => {},
   onActivityStatusUpdate = () => {}
@@ -97,6 +99,7 @@ export default function StudentProgressDashboard({
   const [progressData, setProgressData] = useState(null);
   const [nextActionRec, setNextActionRec] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   // Modals state
   const [showUpdateModal, setShowUpdateModal] = useState(false);
@@ -129,13 +132,17 @@ export default function StudentProgressDashboard({
   const fetchProgress = async () => {
     try {
       setLoading(true);
-      const res = await fetch(`/api/student-progress/${pathId}/summary`);
-      if (res.ok) {
-        const data = await res.json();
-        setProgressData(data);
+      setError("");
+      const headers = studentEmail ? { "X-User-Email": studentEmail } : {};
+      const res = await fetch(`${API}/api/student-progress/${pathId}/summary`, { headers });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
       }
+      const data = await res.json();
+      setProgressData(data);
     } catch (e) {
       console.warn("Could not fetch progress from backend:", e);
+      setError("Unable to load live academic progress telemetry. Please retry.");
     } finally {
       setLoading(false);
     }
@@ -144,7 +151,8 @@ export default function StudentProgressDashboard({
   // Fetch Next Best Action
   const fetchNextAction = async () => {
     try {
-      const res = await fetch(`/api/path/${pathId}/next-actions`);
+      const headers = studentEmail ? { "X-User-Email": studentEmail } : {};
+      const res = await fetch(`${API}/api/path/${pathId}/next-actions`, { headers });
       if (res.ok) {
         const data = await res.json();
         setNextActionRec(data);
@@ -158,7 +166,7 @@ export default function StudentProgressDashboard({
   const fetchNotifications = async () => {
     try {
       const sId = studentEmail || "cbse_pcm_student";
-      const res = await fetch(`/api/notifications/${encodeURIComponent(sId)}`);
+      const res = await fetch(`${API}/api/notifications/${encodeURIComponent(sId)}`);
       if (res.ok) {
         const data = await res.json();
         setNotifications(data.notifications || []);
@@ -180,7 +188,7 @@ export default function StudentProgressDashboard({
   // Mark single notification read
   const handleMarkNotificationRead = async (notifId) => {
     try {
-      const res = await fetch(`/api/notifications/${notifId}/read`, { method: "POST" });
+      const res = await fetch(`${API}/api/notifications/${notifId}/read`, { method: "POST" });
       if (res.ok) {
         fetchNotifications();
       }
@@ -193,7 +201,7 @@ export default function StudentProgressDashboard({
   const handleMarkAllRead = async () => {
     try {
       const sId = studentEmail || "cbse_pcm_student";
-      const res = await fetch("/api/notifications/read-all", {
+      const res = await fetch(`${API}/api/notifications/read-all`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ student_id: sId })
@@ -219,7 +227,7 @@ export default function StudentProgressDashboard({
       const titleParam = encodeURIComponent(actTitle);
       const catParam = encodeURIComponent(profile?.activeSegment || "academic");
       const subParam = encodeURIComponent(profile?.subSegment || "");
-      const res = await fetch(`/api/marketplace/recommendations/${pathId}/${targetId}?title=${titleParam}&view=macro&budget_tier=free&content_category=${catParam}&sub_segment=${subParam}`);
+      const res = await fetch(`${API}/api/marketplace/recommendations/${pathId}/${targetId}?title=${titleParam}&view=macro&budget_tier=free&content_category=${catParam}&sub_segment=${subParam}`);
       if (res.ok) {
         const data = await res.json();
         setMarketplaceData({
@@ -284,7 +292,7 @@ export default function StudentProgressDashboard({
         standardized_testing_status: "PLANNED (Target SAT: 1500+)"
       };
 
-      const res = await fetch("/api/profile/validate", {
+      const res = await fetch(`${API}/api/profile/validate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -310,9 +318,12 @@ export default function StudentProgressDashboard({
   const handleUpdateMarks = async (e) => {
     e.preventDefault();
     try {
-      const res = await fetch("/api/student-progress/profile/update", {
+      const res = await fetch(`${API}/api/student-progress/profile/update`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(studentEmail ? { "X-User-Email": studentEmail } : {}),
+        },
         body: JSON.stringify({
           path_id: pathId,
           profile_data: {
@@ -350,20 +361,35 @@ export default function StudentProgressDashboard({
     }
   };
 
-  const progressPct = progressData?.progress_percentage || 0;
-  const completedCount = progressData?.completed_activities || 0;
-  const inProgressCount = progressData?.in_progress_count || 1;
-  const blockedCount = progressData?.blocked_count || 0;
-  const totalCount = progressData?.total_activities || 206;
-  const currentPhase = progressData?.current_phase || "Class 11 CBSE Academic Preparation";
+  const progressPct = progressData?.progress_percentage ?? 0;
+  const verifiedPct = progressData?.verified_progress_percentage ?? 0;
+  const completedCount = progressData?.completed_activities ?? 0;
+  const verifiedCount = progressData?.verified_completed_count ?? 0;
+  const reportedOnlyCount = progressData?.student_reported_completed_count ?? 0;
+  const inProgressCount = progressData?.in_progress_count ?? 0;
+  const blockedCount = progressData?.blocked_count ?? 0;
+  const totalCount = progressData?.total_activities ?? 0;
+  const pendingReconciliationCount = progressData?.pending_reconciliation_count ?? 0;
+  const totalWeight = progressData?.total_weight ?? 0;
+  const completedWeight = progressData?.completed_weight ?? 0;
+  const velocityWpw = progressData?.velocity_weight_per_week;
+  const scheduleHealth = progressData?.schedule_health_status || "ON_TRACK";
+  const spiVal = progressData?.schedule_performance_index;
+  const plannedRemMonths = progressData?.planned_remaining_duration_months ?? progressData?.remaining_months ?? 0;
+  const actualPaceRemMonths = progressData?.actual_pace_remaining_months;
+  const actualPaceEtaDate = progressData?.actual_pace_eta_date;
+  const etaReason = progressData?.eta_reason || "Insufficient timed completions (< 2)";
+  const expectedAdmissionDate = progressData?.expected_admission_date || "";
+  const resolvedDestination = destinationName || progressData?.target_destination || "Academic Target";
+  const currentPhase = progressData?.current_phase || "Not started";
   const hasReplan = progressData?.has_pending_replan || false;
 
-  // Active Next Action display data
-  const currentActionTitle = nextActionRec?.title || progressData?.next_recommended_action || "CBSE Class 11 Core Physics & Advanced Calculus Preparation";
-  const currentActionId = nextActionRec?.activity_id || "1";
-  const currentActionStage = nextActionRec?.academic_stage || "Class 11 CBSE Preparation";
-  const currentActionWhy = nextActionRec?.why_recommended || "Verified prerequisite topology satisfied. Ready to begin.";
-  const currentActionEffort = nextActionRec?.expected_effort_hours || 10.0;
+  // Active Next Action display data (no hardcoded fallback activity)
+  const currentActionTitle = nextActionRec?.title || progressData?.next_recommended_action || "No pending actions";
+  const currentActionId = nextActionRec?.activity_id || "";
+  const currentActionStage = nextActionRec?.academic_stage || currentPhase;
+  const currentActionWhy = nextActionRec?.why_recommended || "";
+  const currentActionEffort = nextActionRec?.expected_effort_hours ?? 0;
   const isBlocked = nextActionRec?.is_blocked || false;
 
   // Filtered resources
@@ -372,8 +398,43 @@ export default function StudentProgressDashboard({
     return true;
   });
 
+  if (loading && !progressData) {
+    return (
+      <div className="spd-container" data-testid="sjte-loading">
+        <div className="spd-progress-card">
+          <div className="spd-pct-label">Loading live academic telemetry...</div>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="spd-container" data-testid="sjte-error">
+        <div className="spd-progress-card" style={{ borderColor: "#ef4444" }}>
+          <div className="spd-progress-top">
+            <span className="spd-pct-label" style={{ color: "#dc2626" }}>{error}</span>
+            <button type="button" className="spd-replan-btn" onClick={fetchProgress} data-testid="sjte-retry-btn">
+              Retry
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!progressData || totalCount === 0) {
+    return (
+      <div className="spd-container" data-testid="sjte-empty">
+        <div className="spd-progress-card">
+          <div className="spd-pct-label">No academic milestones tracked yet for this pathway.</div>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="spd-container">
+    <div className="spd-container" data-testid="sjte-dashboard">
       {/* ── TOP BANNER: REPLANNING ALERT IF AVAILABLE ── */}
       {hasReplan && (
         <div className="spd-replan-banner">
@@ -402,7 +463,7 @@ export default function StudentProgressDashboard({
           <div className="spd-nav-icon"><IconNavigationArrow size={16} /></div>
           <div>
             <div className="spd-title">Student Progress & Real-Time Navigation</div>
-            <div className="spd-sub">Target Destination: <strong>{destinationName}</strong> · Route: <span className="spd-route-pill">{activeRouteType.replace('_', ' ').toUpperCase()}</span></div>
+            <div className="spd-sub">Target Destination: <strong>{resolvedDestination}</strong> · Route: <span className="spd-route-pill">{activeRouteType.replace('_', ' ').toUpperCase()}</span> · Health: <strong data-testid="sjte-health">{scheduleHealth}</strong></div>
           </div>
         </div>
         <div className="spd-header-actions">
@@ -430,14 +491,21 @@ export default function StudentProgressDashboard({
         </div>
       </div>
 
-      {/* ── OVERALL PROGRESS BAR ── */}
+      {/* ── OVERALL PROGRESS BAR (WEIGHTED + DUAL REPORTED/VERIFIED) ── */}
       <div className="spd-progress-card">
         <div className="spd-progress-top">
-          <span className="spd-pct-label">Journey Completion</span>
-          <span className="spd-pct-val">{progressPct}%</span>
+          <span className="spd-pct-label">Weighted Journey Completion (Reported: {completedWeight}/{totalWeight} wt)</span>
+          <span className="spd-pct-val" data-testid="sjte-reported-pct">{progressPct}%</span>
         </div>
         <div className="spd-progress-track">
           <div className="spd-progress-fill" style={{ width: `${progressPct}%` }} />
+        </div>
+        <div className="spd-progress-top" style={{ marginTop: "8px" }}>
+          <span className="spd-pct-label">Verified Progress ({verifiedCount} verified · {reportedOnlyCount} pending verification)</span>
+          <span className="spd-pct-val" data-testid="sjte-verified-pct">{verifiedPct}%</span>
+        </div>
+        <div className="spd-progress-track">
+          <div className="spd-progress-fill" style={{ width: `${verifiedPct}%`, background: "#059669" }} />
         </div>
         <div className="spd-stats-row">
           <div className="spd-stat-item">
@@ -456,6 +524,27 @@ export default function StudentProgressDashboard({
             <span><strong>{totalCount}</strong> Total Milestones</span>
           </div>
         </div>
+        <div className="spd-stats-row" style={{ marginTop: "6px", fontSize: "12px" }}>
+          <div className="spd-stat-item">
+            <span>Planned Remaining: <strong>{plannedRemMonths} mo</strong></span>
+          </div>
+          <div className="spd-stat-item" data-testid="sjte-actual-eta">
+            <span>Actual-Pace ETA: <strong>{actualPaceRemMonths != null ? `${actualPaceRemMonths} mo (${actualPaceEtaDate})` : etaReason}</strong></span>
+          </div>
+          <div className="spd-stat-item">
+            <span>Velocity: <strong>{velocityWpw != null ? `${velocityWpw} wt/wk` : "N/A"}</strong>{spiVal != null ? ` · SPI ${spiVal}` : ""}</span>
+          </div>
+          {expectedAdmissionDate && (
+            <div className="spd-stat-item">
+              <span>Admission Target: <strong>{expectedAdmissionDate}</strong></span>
+            </div>
+          )}
+        </div>
+        {pendingReconciliationCount > 0 && (
+          <div style={{ marginTop: "6px", fontSize: "12px", color: "#b45309" }} data-testid="sjte-reconciliation-alert">
+            {pendingReconciliationCount} milestone(s) flagged for manual reconciliation after path regeneration.
+          </div>
+        )}
       </div>
 
       {/* ── NOTIFICATIONS MODAL (PHASE 2.4) ── */}

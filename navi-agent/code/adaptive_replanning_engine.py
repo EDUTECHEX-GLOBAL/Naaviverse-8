@@ -241,14 +241,21 @@ class AdaptiveReplanningEngine:
 
         # Completed steps are strictly preserved at the beginning
         for c_step in completed_steps:
-            proposed_steps.append(c_step)
+            c_copy = copy.deepcopy(c_step)
+            c_copy["_source_space"] = "completed"
+            c_copy["_orig_id"] = str(c_step.get("step_id") or c_step.get("id"))
+            proposed_steps.append(c_copy)
 
         # If academic remediation is needed (e.g. Math drop), inject booster step
         if trigger_type == ReplanTriggerType.ACADEMIC_PERFORMANCE_DROP:
             max_id = max([int(str(s.get("id", 1)).replace("step_", "")) for s in proposed_steps], default=1)
+            booster_prereqs = [proposed_steps[-1].get("_orig_id")] if proposed_steps else []
             booster_step = {
                 "step_id": max_id + 1,
                 "id": max_id + 1,
+                "_source_space": "injected",
+                "_orig_id": f"injected_{max_id + 1}",
+                "canonical_step_id": f"replan_booster_{max_id + 1}",
                 "title": "CBSE Mathematics Foundations & Calculus Remediation Sprint",
                 "academic_stage": "Academic Foundations Reinforcement",
                 "subject": "Mathematics",
@@ -256,7 +263,7 @@ class AdaptiveReplanningEngine:
                 "description": "Targeted problem-solving sprint in differential calculus and algebraic trigonometry to address recent term assessment performance.",
                 "duration": "4 Weeks",
                 "duration_months": 1.0,
-                "prerequisites": [proposed_steps[-1].get("id")] if proposed_steps else [],
+                "prerequisites": booster_prereqs,
                 "mandatory_or_optional": "mandatory",
                 "evidence_confidence": "verified",
                 "progress_status": "not_started"
@@ -267,9 +274,13 @@ class AdaptiveReplanningEngine:
         # If SAT retake scheduled, inject SAT retake diagnostic sprint
         elif trigger_type == ReplanTriggerType.SAT_RETAKE_SCHEDULED:
             max_id = max([int(str(s.get("id", 1)).replace("step_", "")) for s in proposed_steps], default=1)
+            sat_prereqs = [proposed_steps[-1].get("_orig_id")] if proposed_steps else []
             sat_booster = {
                 "step_id": max_id + 1,
                 "id": max_id + 1,
+                "_source_space": "injected",
+                "_orig_id": f"injected_{max_id + 1}",
+                "canonical_step_id": f"replan_sat_{max_id + 1}",
                 "title": "Official Digital SAT Retake Diagnostic & Timed Section Drills",
                 "academic_stage": "Standardized Testing Preparation",
                 "subject": "Standardized Testing",
@@ -277,7 +288,7 @@ class AdaptiveReplanningEngine:
                 "description": "Khan Academy advanced score improvement drills, practice test analysis, and timing optimization for the upcoming SAT retake sitting.",
                 "duration": "3 Weeks",
                 "duration_months": 0.75,
-                "prerequisites": [proposed_steps[-1].get("id")] if proposed_steps else [],
+                "prerequisites": sat_prereqs,
                 "mandatory_or_optional": "mandatory",
                 "evidence_confidence": "verified",
                 "progress_status": "not_started"
@@ -285,8 +296,19 @@ class AdaptiveReplanningEngine:
             proposed_steps.append(sat_booster)
             added_steps.append(sat_booster)
 
-        # Append future uncompleted steps from candidate
+        # Append future uncompleted steps from candidate, preserving original prerequisites
         existing_titles = set(s.get("title", "").strip().lower() for s in proposed_steps)
+        completed_title_to_orig_id = {
+            s.get("title", "").strip().lower(): s.get("_orig_id")
+            for s in proposed_steps
+            if s.get("_source_space") == "completed" and s.get("title")
+        }
+        cand_space = "base" if new_route_type == current_route else "candidate"
+        cand_id_to_title = {
+            str(c.get("step_id") or c.get("id")): c.get("title", "").strip().lower()
+            for c in new_candidate_steps
+        }
+
         for cand in new_candidate_steps:
             c_title = cand.get("title", "").strip().lower()
             cand_id_str = str(cand.get("step_id") or cand.get("id"))
@@ -294,22 +316,60 @@ class AdaptiveReplanningEngine:
                 continue
 
             c_clone = copy.deepcopy(cand)
-            c_clone["step_id"] = len(proposed_steps) + 1
-            c_clone["id"] = len(proposed_steps) + 1
-            c_clone["prerequisites"] = [proposed_steps[-1].get("id")] if proposed_steps else []
+            c_clone["_source_space"] = cand_space
+            c_clone["_orig_id"] = cand_id_str
+            c_clone["canonical_step_id"] = cand.get("canonical_step_id") or f"step_{cand_id_str}"
+            c_clone["prerequisites"] = list(cand.get("prerequisites") or [])
             c_clone["progress_status"] = "not_started"
 
             proposed_steps.append(c_clone)
             existing_titles.add(c_title)
             rescheduled_steps.append(c_clone)
 
-        # Clean re-index to ensure strictly valid, acyclic DAG without self-loops or collisions
+        # Clean re-index while preserving ALL valid original DAG prerequisite relationships
+        id_remap: Dict[Tuple[str, str], int] = {}
+        completed_orig_remap: Dict[str, int] = {}
+        for idx, s in enumerate(proposed_steps, start=1):
+            space = s.get("_source_space", "base")
+            orig_id = str(s.get("_orig_id") or s.get("step_id") or s.get("id"))
+            id_remap[(space, orig_id)] = idx
+            if space == "completed":
+                completed_orig_remap[orig_id] = idx
+
         reindexed_steps: List[Dict[str, Any]] = []
         for idx, s in enumerate(proposed_steps, start=1):
             s_clean = copy.deepcopy(s)
+            space = s_clean.pop("_source_space", "base")
+            orig_id = str(s_clean.pop("_orig_id", s_clean.get("step_id") or s_clean.get("id")))
+            raw_prereqs = s_clean.get("prerequisites") or []
+            remapped_prereqs: List[int] = []
+
+            for p in raw_prereqs:
+                p_str = str(p).replace("step_", "")
+                mapped_id: Optional[int] = None
+                if space == "injected":
+                    mapped_id = completed_orig_remap.get(p_str)
+                elif space == "completed":
+                    mapped_id = completed_orig_remap.get(p_str)
+                elif space == "base":
+                    # Same ID space: prerequisite may be either a completed step or another base step
+                    mapped_id = id_remap.get(("base", p_str)) or completed_orig_remap.get(p_str)
+                else:
+                    # Candidate route ID space: check candidate first, then fallback to completed title match
+                    mapped_id = id_remap.get((space, p_str))
+                    if mapped_id is None:
+                        p_title = cand_id_to_title.get(p_str, "")
+                        comp_orig = completed_title_to_orig_id.get(p_title)
+                        if comp_orig is not None:
+                            mapped_id = completed_orig_remap.get(comp_orig)
+
+                if mapped_id is not None and mapped_id != idx and mapped_id not in remapped_prereqs:
+                    remapped_prereqs.append(mapped_id)
+
             s_clean["step_id"] = idx
             s_clean["id"] = idx
-            s_clean["prerequisites"] = [idx - 1] if idx > 1 else []
+            s_clean["canonical_step_id"] = s_clean.get("canonical_step_id") or f"step_{orig_id}"
+            s_clean["prerequisites"] = remapped_prereqs
             reindexed_steps.append(s_clean)
         proposed_steps = reindexed_steps
 
@@ -328,6 +388,10 @@ class AdaptiveReplanningEngine:
             include_hierarchical_edges=False,
             workload_constraints=constraints_obj
         )
+        has_cycle, cycle_paths = self.router.detect_cycles(graph.nodes, graph.adjacency_list)
+        if has_cycle:
+            raise ValueError(f"Proposed replan DAG contains cycle(s): {cycle_paths}")
+        _ = self.router.get_topological_sort_nodes(graph.nodes, graph.adjacency_list, graph.reverse_adjacency_list)
         graph_dict = self.router.to_dict(graph)
         proposed_rm["graph_data"] = graph_dict
 
@@ -487,6 +551,24 @@ class AdaptiveReplanningEngine:
             "decision_notes": student_decision_notes,
             "approved_at": datetime.now(timezone.utc).isoformat()
         })
+
+        # Emit PATH_REPLANNED telemetry event if supported
+        if hasattr(self.progress_service, "record_journey_event"):
+            await self.progress_service.record_journey_event(
+                path_id=path_id,
+                student_email=doc.student_email,
+                activity_id=None,
+                event_type="PATH_REPLANNED",
+                idempotency_key=f"replan_{prop.proposal_id}",
+                payload={
+                    "proposal_id": prop.proposal_id,
+                    "version_promoted": doc.current_version_number,
+                    "previous_route": prop.current_route_type,
+                    "new_route": prop.proposed_route_type,
+                    "trigger_type": prop.trigger_type.value,
+                },
+                applied_to_progress=True,
+            )
 
         # Clear pending proposal
         doc.pending_replan_proposal = None
