@@ -1000,7 +1000,12 @@ export default function Dashboard({ profile, pathData, userInput, initialCurrent
     });
     setSavingPath(true);
     try {
-      const res = await fetch(`${API}/api/paths/save`, {
+      // Use Vite's same-origin /api proxy in development to avoid browser CORS
+      // issues when the backend is running on 127.0.0.1:8001.
+      const savePathUrl = import.meta.env.DEV
+        ? "/api/paths/save"
+        : `${API}/api/paths/save`;
+      const res = await fetch(savePathUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -1012,7 +1017,23 @@ export default function Dashboard({ profile, pathData, userInput, initialCurrent
           alternative_name: activePath.option_name || null
         })
       });
-      if (!res.ok) throw new Error("Failed to save path");
+      if (!res.ok) {
+        let errorMessage = `Failed to save path (${res.status})`;
+        try {
+          const responseText = await res.text();
+          if (responseText) {
+            try {
+              const errorData = JSON.parse(responseText);
+              errorMessage = errorData.detail || errorData.message || errorMessage;
+            } catch {
+              errorMessage = responseText;
+            }
+          }
+        } catch {
+          // Keep the HTTP status message if the response body cannot be read.
+        }
+        throw new Error(errorMessage);
+      }
       const data = await res.json();
       console.log("[Naavi Dashboard] Save Path API success response:", data);
 

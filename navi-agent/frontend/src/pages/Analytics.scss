@@ -974,8 +974,220 @@ $shadow-hover:   0 4px 14px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0
     }
   }
 
+  // ── QUICK ADMIN REVIEW SIGNALS ───────────────────────────────────────────
+  .quick-review-strip {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 24px;
+  }
+
+  .quick-review-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+    transition: border-color 0.16s ease, box-shadow 0.16s ease;
+
+    &--interactive {
+      cursor: pointer;
+
+      &:hover {
+        border-color: #10b981;
+        box-shadow: 0 6px 16px rgba(16, 185, 129, 0.08);
+      }
+    }
+
+    .qr-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #64748b;
+    }
+
+    .qr-value-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .qr-value {
+      font-size: 22px;
+      font-weight: 700;
+      color: #0f172a;
+      line-height: 1.1;
+
+      &--warn {
+        color: #d97706;
+      }
+    }
+
+    .qr-sub {
+      font-size: 11.5px;
+      color: #64748b;
+      line-height: 1.35;
+    }
+  }
+
+  .qr-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    background: #f1f5f9;
+    color: #475569;
+    white-space: nowrap;
+
+    &--pub {
+      background: #ecfdf5;
+      color: #047857;
+    }
+
+    &--pend {
+      background: #fffbeb;
+      color: #b45309;
+    }
+  }
+
+  .top-goals-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .top-goal-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+    border: 1px solid #f1f5f9;
+    background: #f8fafc;
+    border-radius: 10px;
+
+    &__info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    &__stats {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+  }
+
+  .top-goal-rank {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #64748b;
+    width: 22px;
+  }
+
+  .top-goal-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: #0f172a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .top-goal-total {
+    font-size: 14px;
+    color: #0f172a;
+    min-width: 22px;
+    text-align: right;
+  }
+
+  .priority-queue-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .priority-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 11px 13px;
+    border: 1px solid #e2e8f0;
+    border-radius: 11px;
+    background: #ffffff;
+    cursor: pointer;
+    transition: border-color 0.16s ease, background 0.16s ease;
+
+    &:hover {
+      border-color: #10b981;
+      background: #f0fdf4;
+    }
+
+    &__main {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+
+      strong {
+        font-size: 13px;
+        color: #0f172a;
+      }
+    }
+
+    &__goal {
+      font-size: 12px;
+      color: #334155;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    &__meta {
+      font-size: 11px;
+      color: #64748b;
+    }
+
+    &__right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+  }
+
+  .priority-age-pill {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    color: #475569;
+
+    &.overdue {
+      background: #fef2f2;
+      color: #b91c1c;
+      border: 1px solid #fecaca;
+    }
+  }
+
   // ── RESPONSIVE BREAKPOINTS ───────────────────────────────────────────────
   @media (max-width: 1024px) {
+    .quick-review-strip {
+      grid-template-columns: repeat(2, 1fr);
+    }
     padding: 20px 20px 48px;
 
     .analytics-header {

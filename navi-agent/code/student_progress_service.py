@@ -825,15 +825,26 @@ class StudentProgressService:
                 1 for r in d.activities_progress.values()
                 if r.verification_state != VerificationState.VERIFIED_EVIDENCE and (len(r.uploaded_evidence) > 0 or r.status == ActivityStatus.COMPLETED)
             )
+            resolved_dest = (
+                (asgn.destination_coordinate if asgn and asgn.destination_coordinate else "")
+                or (asgn.path_title if asgn and asgn.path_title else "")
+                or (fut.target_destination if fut.target_destination and "::" not in str(fut.target_destination) and len(str(fut.target_destination)) != 24 else "")
+                or "Academic Pathway"
+            )
             rows.append({
                 "path_id": d.path_id,
                 "student_email": d.student_email,
                 "assigned_version": asgn.assigned_version if asgn else d.current_version_number,
                 "current_version_number": d.current_version_number,
-                "target_destination": fut.target_destination,
+                "current_coordinate": (asgn.current_coordinate if asgn else "") or curr.current_academic_phase,
+                "target_destination": resolved_dest,
+                "path_title": (asgn.path_title if asgn and asgn.path_title else resolved_dest),
                 "current_academic_stage": curr.current_academic_phase,
                 "overall_progress_percentage": curr.overall_progress_percentage,
                 "verified_progress_percentage": curr.verified_progress_percentage,
+                "completed_weight": getattr(curr, "completed_weight", 0.0),
+                "total_weight": getattr(curr, "total_weight", 0.0),
+                "remaining_months": getattr(fut, "planned_remaining_duration_months", 0.0),
                 "completed_activities_count": curr.completed_activities_count,
                 "total_activities_count": curr.total_activities_count,
                 "verified_completed_count": curr.verified_completed_count,
@@ -1317,15 +1328,26 @@ class StudentProgressService:
                 1 for r in d.activities_progress.values()
                 if r.verification_state != VerificationState.VERIFIED_EVIDENCE and (len(r.uploaded_evidence) > 0 or r.status == ActivityStatus.COMPLETED)
             )
+            resolved_dest = (
+                (asgn.destination_coordinate if asgn and asgn.destination_coordinate else "")
+                or (asgn.path_title if asgn and asgn.path_title else "")
+                or (fut.target_destination if fut.target_destination and "::" not in str(fut.target_destination) and len(str(fut.target_destination)) != 24 else "")
+                or "Academic Pathway"
+            )
             rows.append({
                 "path_id": d.path_id,
                 "student_email": d.student_email,
                 "assigned_version": asgn.assigned_version if asgn else d.current_version_number,
                 "current_version_number": d.current_version_number,
-                "target_destination": fut.target_destination,
+                "current_coordinate": (asgn.current_coordinate if asgn else "") or curr.current_academic_phase,
+                "target_destination": resolved_dest,
+                "path_title": (asgn.path_title if asgn and asgn.path_title else resolved_dest),
                 "current_academic_stage": curr.current_academic_phase,
                 "overall_progress_percentage": curr.overall_progress_percentage,
                 "verified_progress_percentage": curr.verified_progress_percentage,
+                "completed_weight": getattr(curr, "completed_weight", 0.0),
+                "total_weight": getattr(curr, "total_weight", 0.0),
+                "remaining_months": getattr(fut, "planned_remaining_duration_months", 0.0),
                 "completed_activities_count": curr.completed_activities_count,
                 "total_activities_count": curr.total_activities_count,
                 "verified_completed_count": curr.verified_completed_count,

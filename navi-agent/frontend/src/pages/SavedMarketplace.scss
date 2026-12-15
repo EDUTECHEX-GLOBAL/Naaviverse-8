@@ -453,3 +453,155 @@
     min-width: 180px;
   }
 }
+
+
+/* ── Library Controls & V2 Card Extensions ──────────────── */
+.saved-mp-controls-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin-bottom: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+}
+
+.saved-mp-top-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.saved-mp-search {
+  flex: 1;
+  min-width: 240px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #f8fafc;
+
+  input {
+    width: 100%;
+    border: none;
+    background: transparent;
+    font-size: 13px;
+    color: #0f172a;
+    outline: none;
+  }
+}
+
+.saved-mp-view-pills,
+.saved-mp-cat-pills {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.saved-mp-view-pill,
+.saved-mp-cat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+
+  &:hover {
+    border-color: #16a34a;
+    color: #15803d;
+  }
+
+  &.active {
+    background: #16a34a;
+    color: #ffffff;
+    border-color: #16a34a;
+
+    .cat-pill-num {
+      background: rgba(255, 255, 255, 0.22);
+      color: #ffffff;
+    }
+  }
+}
+
+.cat-pill-num {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.saved-mp-badges-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.saved-mp-cat-tag,
+.saved-mp-cost-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.saved-mp-cost-pill {
+  background: #f1f5f9;
+  color: #334155;
+}
+
+.saved-mp-card-desc {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #334155;
+  margin: 4px 0 8px;
+}
+
+.saved-mp-next-box {
+  font-size: 12px;
+  line-height: 1.45;
+  color: #1e293b;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 8px;
+  padding: 7px 10px;
+  margin-bottom: 10px;
+}
+
+.saved-mp-footer-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.saved-mp-visit-link,
+.saved-mp-copy-btn {
+  padding: 5px 10px;
+  border-radius: 7px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+
+  &:hover {
+    border-color: #16a34a;
+    color: #15803d;
+  }
+}

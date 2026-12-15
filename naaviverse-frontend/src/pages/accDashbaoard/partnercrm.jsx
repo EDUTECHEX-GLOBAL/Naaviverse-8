@@ -22,6 +22,36 @@ const getAvatarColor = (str = '', idx = 0) => {
   return AVATAR_COLORS[Math.abs(hash + idx) % AVATAR_COLORS.length];
 };
 
+const JetIcon = ({ size = 14 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z" />
+  </svg>
+);
+
+const getPathFlightMetrics = (pathObj) => {
+  if (!pathObj) return null;
+  const s = pathObj.sjte || {};
+  const totalSteps = pathObj.totalSteps || 0;
+  const doneSteps = pathObj.completedStepsCount || 0;
+  const totalDist = s.totalDistance ?? totalSteps;
+  const doneDist = s.completedDistance ?? doneSteps;
+  const remDist = s.remainingDistance ?? Math.max(0, Number((totalDist - doneDist).toFixed(1)));
+  const pct = s.progressPct ?? (totalDist > 0 ? Math.min(100, Number(((doneDist / totalDist) * 100).toFixed(1))) : 0);
+  const flightStatus = s.flightStatus || (pct >= 100 ? 'Landed' : doneSteps > 0 ? 'Cruising' : 'Pre-Flight');
+  return {
+    totalDist,
+    doneDist,
+    remDist,
+    pct,
+    flightStatus,
+    currentWaypoint: s.currentWaypoint || null,
+    nextWaypoint: s.nextWaypoint || null,
+    velocityPerWeek: s.velocityPerWeek ?? null,
+    etaText: s.etaText || (pct >= 100 ? 'Arrived (Completed)' : 'Calibrating pace (2+ steps)'),
+    unit: s.unit || 'mo',
+  };
+};
+
 // ─── DATE FORMATTER ─────────────────────────────────────────
 const fmtDate = (d) => {
   if (!d) return '—';
@@ -491,6 +521,29 @@ const CRMPage = ({
                                   </div>
                                 )}
 
+                                {/* Mini SJTE Flight Progress Strip */}
+                                {primaryPath && (() => {
+                                  const fm = getPathFlightMetrics(primaryPath);
+                                  return (
+                                    <div className="pcrm-card__flight-strip">
+                                      <div className="pcrm-card__flight-top">
+                                        <span className="pcrm-card__flight-pct">
+                                          <JetIcon size={11} /> {fm.pct}%
+                                        </span>
+                                        <span className="pcrm-card__flight-dist">
+                                          {fm.doneDist}/{fm.totalDist} {fm.unit}
+                                        </span>
+                                      </div>
+                                      <div className="pcrm-card__flight-track">
+                                        <div
+                                          className="pcrm-card__flight-fill"
+                                          style={{ width: `${fm.pct}%`, background: col.accent }}
+                                        />
+                                      </div>
+                                    </div>
+                                  );
+                                })()}
+
                                 {/* Bottom Row: Steps + Purchases */}
                                 <div className="pcrm-card__bottom">
                                   <span className="pcrm-card__steps">
@@ -546,26 +599,111 @@ const CRMPage = ({
                 </button>
               </div>
 
-              {/* Path Section */}
+              {/* Path Section — Private-Jet SJTE Flight Telemetry */}
               {selectedClient.selectedPaths?.length > 0 && (
                 <div className="pcrm-detail__section">
-                  <span className="pcrm-detail__label">PATH</span>
-                  {selectedClient.selectedPaths.map((p, idx) => (
-                    <div key={idx} className="pcrm-detail__path-block">
-                      <span className="pcrm-detail__path-name">{p.nameOfPath}</span>
-                      <div className="pcrm-detail__progress-bar">
-                        <div
-                          className="pcrm-detail__progress-fill"
-                          style={{
-                            width: `${Math.min(((p.completedStepsCount || 0) / (p.totalSteps || 1)) * 100, 100)}%`,
-                          }}
-                        />
+                  <span className="pcrm-detail__label">SJTE FLIGHT TELEMETRY</span>
+                  {selectedClient.selectedPaths.map((p, idx) => {
+                    const fm = getPathFlightMetrics(p);
+                    const prof = selectedClient.academicProfile || {};
+                    const originParts = [
+                      prof.grade ? `Grade ${prof.grade}` : '',
+                      prof.curriculum || '',
+                      prof.stream || '',
+                      selectedClient.city || selectedClient.country || '',
+                    ].filter(Boolean);
+                    const originLabel = originParts.length > 0 ? originParts.join(' • ') : 'Origin Coordinate';
+                    const jetLeftPct = Math.min(96, Math.max(4, fm.pct));
+
+                    return (
+                      <div key={idx} className="pcrm-flight-card">
+                        <div className="pcrm-flight-card__head">
+                          <span className="pcrm-flight-card__title">{p.nameOfPath}</span>
+                          <span className={`pcrm-flight-status pcrm-flight-status--${fm.flightStatus.toLowerCase().replace(/[^a-z]/g, '')}`}>
+                            {fm.flightStatus}
+                          </span>
+                        </div>
+
+                        <div className="pcrm-flight-route">
+                          <div className="pcrm-flight-endpoint">
+                            <span className="pcrm-flight-endpoint__tag">FROM</span>
+                            <span className="pcrm-flight-endpoint__val" title={originLabel}>{originLabel}</span>
+                          </div>
+                          <div className="pcrm-flight-endpoint pcrm-flight-endpoint--dest">
+                            <span className="pcrm-flight-endpoint__tag">DESTINATION</span>
+                            <span className="pcrm-flight-endpoint__val" title={p.destination || p.nameOfPath}>
+                              {p.destination || p.nameOfPath}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Visual Private-Jet Runway */}
+                        <div className="pcrm-runway">
+                          <div className="pcrm-runway__track">
+                            <div className="pcrm-runway__fill" style={{ width: `${fm.pct}%` }} />
+                            <div
+                              className="pcrm-runway__jet"
+                              style={{ left: `${jetLeftPct}%` }}
+                              title={`${fm.pct}% completed`}
+                            >
+                              <JetIcon size={14} />
+                            </div>
+                          </div>
+                          <div className="pcrm-runway__labels">
+                            <span>0 {fm.unit}</span>
+                            <strong>{fm.pct}% Flight Complete</strong>
+                            <span>{fm.totalDist} {fm.unit}</span>
+                          </div>
+                        </div>
+
+                        {/* 4 Telemetry Metrics */}
+                        <div className="pcrm-telemetry-grid">
+                          <div className="pcrm-telemetry-tile">
+                            <span className="pcrm-telemetry-lbl">Distance Covered</span>
+                            <strong className="pcrm-telemetry-val">{fm.doneDist} / {fm.totalDist} {fm.unit}</strong>
+                          </div>
+                          <div className="pcrm-telemetry-tile">
+                            <span className="pcrm-telemetry-lbl">Remaining</span>
+                            <strong className="pcrm-telemetry-val">{fm.remDist} {fm.unit}</strong>
+                          </div>
+                          <div className="pcrm-telemetry-tile">
+                            <span className="pcrm-telemetry-lbl">Flight Speed</span>
+                            <strong className="pcrm-telemetry-val">
+                              {fm.velocityPerWeek ? `${fm.velocityPerWeek} ${fm.unit}/wk` : 'Calibrating'}
+                            </strong>
+                          </div>
+                          <div className="pcrm-telemetry-tile">
+                            <span className="pcrm-telemetry-lbl">Dynamic ETA</span>
+                            <strong className="pcrm-telemetry-val">{fm.etaText}</strong>
+                          </div>
+                        </div>
+
+                        {/* Waypoints & Step Count */}
+                        <div className="pcrm-waypoints-box">
+                          <div className="pcrm-waypoint-row">
+                            <span className="pcrm-waypoint-tag">Current Waypoint</span>
+                            <span className="pcrm-waypoint-name">
+                              {fm.currentWaypoint
+                                ? `Step ${fm.currentWaypoint.stepNumber}: ${fm.currentWaypoint.title}`
+                                : `${p.completedStepsCount || 0}/${p.totalSteps || 0} steps completed`}
+                            </span>
+                          </div>
+                          {fm.nextWaypoint && (
+                            <div className="pcrm-waypoint-row">
+                              <span className="pcrm-waypoint-tag">Next Waypoint</span>
+                              <span className="pcrm-waypoint-name">
+                                Step {fm.nextWaypoint.stepNumber}: {fm.nextWaypoint.title}
+                              </span>
+                            </div>
+                          )}
+                          <div className="pcrm-waypoint-footer">
+                            <span>{p.completedStepsCount || 0} of {p.totalSteps || 0} steps completed</span>
+                            <span>{getStatusLabel(selectedClient)}</span>
+                          </div>
+                        </div>
                       </div>
-                      <span className="pcrm-detail__path-meta">
-                        {p.completedStepsCount || 0}/{p.totalSteps || 0} steps completed · {getStatusLabel(selectedClient)}
-                      </span>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
 
@@ -584,8 +722,20 @@ const CRMPage = ({
                     <line x1="2" y1="12" x2="22" y2="12" />
                     <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
                   </svg>
-                  <span>{selectedClient.country || 'India'}</span>
+                  <span>{selectedClient.city ? `${selectedClient.city}, ` : ''}{selectedClient.country || 'India'}</span>
                 </div>
+                {(selectedClient.academicProfile?.grade || selectedClient.academicProfile?.curriculum || selectedClient.academicProfile?.stream) && (
+                  <div className="pcrm-detail__contact-row">
+                    <JetIcon size={13} />
+                    <span>
+                      {[
+                        selectedClient.academicProfile.grade ? `Grade ${selectedClient.academicProfile.grade}` : '',
+                        selectedClient.academicProfile.curriculum || '',
+                        selectedClient.academicProfile.stream || '',
+                      ].filter(Boolean).join(' • ')}
+                    </span>
+                  </div>
+                )}
                 <span className="pcrm-detail__joined">
                   Joined {fmtDate(selectedClient.joinedAt)}
                 </span>

@@ -3,10 +3,16 @@ const Client = require("../models/ClientModel");
 const Purchase = require("../models/PurchaseModel");
 const Payment = require("../models/PaymentModel");
 const Path = require("../models/PathModel");
+const Step = require("../models/StepsModel");
 const UserPath = require("../models/UserPathsModel");
 const User = require("../models/UsersModel");
 const MarketplaceItem = require("../models/MarketplaceModel");
 const { validatePersonName } = require("../utils/emailValidator");
+const {
+  getOrderedStepsForPath,
+  buildSjteFlightMetrics,
+  syncAllActiveUserPathsToSjte,
+} = require("../utils/sjteSync");
 
 const router = express.Router();
 
@@ -141,6 +147,24 @@ router.get("/clients", async (req, res) => {
     // ── 4. Users who selected this partner's paths ──────────────────────
     let pathClients = [];
     if (partnerPathIds.length > 0) {
+      // Fetch step definitions for weighted SJTE distance & waypoint calculation
+      const allPartnerSteps = await Step.find({ path_id: { $in: partnerPathIds } })
+        .select("_id path_id name macro_name macro_length micro_length length step_order")
+        .lean();
+
+      const stepsByPathId = {};
+      for (const st of allPartnerSteps) {
+        const pid = String(st.path_id);
+        if (!stepsByPathId[pid]) stepsByPathId[pid] = [];
+        stepsByPathId[pid].push(st);
+      }
+
+      const orderedStepsByPathId = {};
+      for (const p of partnerPaths) {
+        const pid = String(p._id);
+        orderedStepsByPathId[pid] = getOrderedStepsForPath(p, stepsByPathId[pid] || []);
+      }
+
       // Find UserPath records
       const userPaths = await UserPath.find({
         pathId: { $in: partnerPathIds },
@@ -154,7 +178,7 @@ router.get("/clients", async (req, res) => {
       const legacyUsers = await User.find({
         selectedPath: { $in: pathIdStrings },
       })
-        .select("email username name phone phoneNumber country createdAt")
+        .select("email username name phone phoneNumber country city grade curriculum stream createdAt")
         .lean();
 
       // Collect user emails
@@ -173,16 +197,27 @@ router.get("/clients", async (req, res) => {
         }
         const pDoc = pathMap[String(up.pathId)];
         if (pDoc) {
+          const orderedSteps = orderedStepsByPathId[String(pDoc._id)] || [];
+          const completedIdsSet = new Set((up.completedSteps || []).map((id) => String(id)));
+          const sjte = buildSjteFlightMetrics({
+            pDoc,
+            orderedSteps,
+            completedIdsSet,
+            currentStepId: up.currentStep,
+            enrolledAt: up.createdAt,
+          });
           enrolledUserMap[em].paths.push({
             pathId: pDoc._id,
             nameOfPath: pDoc.nameOfPath || pDoc.name || "Career Path",
+            destination: pDoc.program || pDoc.nameOfPath || pDoc.name || "Target Goal",
             category: pDoc.path_cat || "General",
             type: pDoc.path_type || "career",
             enrolledAt: up.createdAt,
-            completedStepsCount: (up.completedSteps || []).length,
-            totalSteps: pDoc.total_steps || pDoc.the_ids?.length || 5,
+            completedStepsCount: completedIdsSet.size,
+            totalSteps: orderedSteps.length || pDoc.total_steps || pDoc.the_ids?.length || 5,
             currentStep: up.currentStep || "",
             status: up.status,
+            sjte,
           });
         }
         if (up.createdAt && new Date(up.createdAt) < new Date(enrolledUserMap[em].earliestDate)) {
@@ -196,6 +231,16 @@ router.get("/clients", async (req, res) => {
         const em = String(lu.email).toLowerCase().trim();
         if (!enrolledUserMap[em]) {
           const pDoc = pathMap[String(lu.selectedPath)];
+          const orderedSteps = pDoc ? (orderedStepsByPathId[String(pDoc._id)] || []) : [];
+          const sjte = pDoc
+            ? buildSjteFlightMetrics({
+                pDoc,
+                orderedSteps,
+                completedIdsSet: new Set(),
+                currentStepId: "",
+                enrolledAt: lu.createdAt,
+              })
+            : null;
           enrolledUserMap[em] = {
             email: lu.email,
             paths: pDoc
@@ -203,13 +248,15 @@ router.get("/clients", async (req, res) => {
                   {
                     pathId: pDoc._id,
                     nameOfPath: pDoc.nameOfPath || pDoc.name || "Career Path",
+                    destination: pDoc.program || pDoc.nameOfPath || pDoc.name || "Target Goal",
                     category: pDoc.path_cat || "General",
                     type: pDoc.path_type || "career",
                     enrolledAt: lu.createdAt,
                     completedStepsCount: 0,
-                    totalSteps: pDoc.total_steps || pDoc.the_ids?.length || 5,
+                    totalSteps: orderedSteps.length || pDoc.total_steps || pDoc.the_ids?.length || 5,
                     currentStep: "",
                     status: "active",
+                    sjte,
                   },
                 ]
               : [],
@@ -256,6 +303,12 @@ router.get("/clients", async (req, res) => {
             email: u.email || enrollment.email || em,
             phoneNumber: u.phone || u.phoneNumber || "—",
             country: u.country || "India",
+            city: u.city || "",
+            academicProfile: {
+              grade: u.grade || "",
+              curriculum: u.curriculum || "",
+              stream: u.stream || "",
+            },
             createdAt: enrollment.earliestDate || u.createdAt || new Date(),
             joinedAt: enrollment.earliestDate || u.createdAt || new Date(),
             pathsCount: enrollment.paths.length,
@@ -511,6 +564,108 @@ router.get("/purchases", async (req, res) => {
     console.error("CRM /purchases error:", err);
     res.json({ status: false, message: err.message });
   }
+});
+
+/* ---------------------------------------
+   SUPER ADMIN / PATH ADMIN: ALL STUDENT JOURNEYS (SJTE)
+   GET /api/crm/all-journeys
+   Returns every active UserPath enrollment across all paths
+   with full user details & Private-Jet SJTE Flight Telemetry,
+   and syncs them into Python Academic SJTE.
+---------------------------------------- */
+router.get("/all-journeys", async (req, res) => {
+  try {
+    const activeUserPaths = await UserPath.find({ status: "active" })
+      .sort({ updatedAt: -1, createdAt: -1 })
+      .lean();
+
+    if (!activeUserPaths.length) {
+      return res.json({ status: true, total: 0, data: [] });
+    }
+
+    const pathIds = [...new Set(activeUserPaths.map((up) => String(up.pathId)))];
+    const emails = [...new Set(activeUserPaths.map((up) => String(up.email || "").toLowerCase().trim()).filter(Boolean))];
+
+    const [paths, allSteps, users] = await Promise.all([
+      Path.find({ _id: { $in: pathIds } }).lean(),
+      Step.find({ path_id: { $in: pathIds } })
+        .select("_id path_id name macro_name macro_length micro_length length step_order")
+        .lean(),
+      User.find({
+        email: {
+          $in: emails.map((e) => new RegExp("^" + e.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "$", "i")),
+        },
+      })
+        .select("email username name phone phoneNumber country city grade curriculum stream createdAt")
+        .lean(),
+    ]);
+
+    const pathMap = {};
+    paths.forEach((p) => { pathMap[String(p._id)] = p; });
+
+    const stepsByPath = {};
+    allSteps.forEach((s) => {
+      const pid = String(s.path_id);
+      if (!stepsByPath[pid]) stepsByPath[pid] = [];
+      stepsByPath[pid].push(s);
+    });
+
+    const userMap = {};
+    users.forEach((u) => {
+      if (u.email) userMap[u.email.toLowerCase().trim()] = u;
+    });
+
+    const journeys = activeUserPaths.map((up) => {
+      const em = String(up.email || "").toLowerCase().trim();
+      const u = userMap[em] || {};
+      const pDoc = pathMap[String(up.pathId)] || {};
+      const orderedSteps = getOrderedStepsForPath(pDoc, stepsByPath[String(up.pathId)] || []);
+      const completedIdsSet = new Set((up.completedSteps || []).map((id) => String(id)));
+      const sjte = buildSjteFlightMetrics({
+        pDoc,
+        orderedSteps,
+        completedIdsSet,
+        currentStepId: up.currentStep,
+        enrolledAt: up.createdAt,
+      });
+
+      return {
+        id: String(up._id),
+        pathId: String(up.pathId),
+        studentName: u.username || u.name || em.split("@")[0],
+        studentEmail: u.email || up.email,
+        phone: u.phone || u.phoneNumber || "—",
+        city: u.city || "",
+        country: u.country || "India",
+        academicProfile: {
+          grade: u.grade || "",
+          curriculum: u.curriculum || "",
+          stream: u.stream || "",
+        },
+        nameOfPath: pDoc.nameOfPath || pDoc.name || "Career Path",
+        destination: pDoc.program || pDoc.nameOfPath || pDoc.name || "Target Goal",
+        pathCreatorEmail: pDoc.email || "Path Engine",
+        completedStepsCount: completedIdsSet.size,
+        totalSteps: orderedSteps.length || pDoc.total_steps || pDoc.the_ids?.length || 0,
+        enrolledAt: up.createdAt,
+        lastActiveAt: up.updatedAt || up.createdAt,
+        sjte,
+      };
+    });
+
+    // Keep Python Academic SJTE (localhost:5173 Student Monitoring) synced in background
+    syncAllActiveUserPathsToSjte().catch(() => {});
+
+    return res.json({ status: true, total: journeys.length, data: journeys });
+  } catch (err) {
+    console.error("CRM /all-journeys error:", err);
+    return res.status(500).json({ status: false, message: err.message });
+  }
+});
+
+router.post("/sync-sjte", async (req, res) => {
+  const result = await syncAllActiveUserPathsToSjte();
+  return res.json({ status: true, ...result });
 });
 
 module.exports = router;

@@ -180,6 +180,7 @@ published_paths_collection = db.published_paths
 generation_history_collection = db.generation_history
 admin_feedbacks_collection = db.admin_feedbacks
 marketplace_feedback_collection = db.marketplace_feedback
+saved_marketplace_collection = db.saved_marketplace
 research_evaluations_collection = db.research_evaluations
 student_progress_collection = db.student_progress
 path_versions_collection = db.path_versions
@@ -249,6 +250,15 @@ async def startup_db_init():
         await db_optimization_service.ensure_indexes()
     except Exception as e:
         print(f"[MongoDB Init Warning] Could not pre-create collections: {e}")
+
+    try:
+        loaded_count = await asyncio.to_thread(marketplace_service.load_aws_catalog)
+        if loaded_count:
+            print(f"[Marketplace] Loaded {loaded_count} resources from AWS S3.")
+        else:
+            print("[Marketplace] AWS S3 catalog is not configured; using the built-in catalog.")
+    except Exception as e:
+        print(f"[Marketplace Init Warning] Could not load AWS S3 catalog: {e}")
 
 # Models
 class PathGenerationRequest(BaseModel):
@@ -416,6 +426,9 @@ import secrets as _secrets
 import time as _time
 
 _AUTH_EPHEMERAL_SECRET = _secrets.token_urlsafe(32)
+_AUTH_DEV_SECRET = _hashlib.sha256(
+    f"naavi-dev-jwt:{os.environ.get('ADMIN_USERNAME', 'pathengine.admin@gmail.com')}:{os.environ.get('MONGODB_URI', 'local')}".encode("utf-8")
+).hexdigest()
 
 
 def _get_auth_signing_secret() -> str:
@@ -424,7 +437,7 @@ def _get_auth_signing_secret() -> str:
         return str(secret).strip()
     if os.environ.get("ENVIRONMENT", "development").lower() == "production":
         raise RuntimeError("JWT_SECRET (or AUTH_SECRET) must be configured in production and must be separate from INTERNAL_SERVICE_SECRET.")
-    return _AUTH_EPHEMERAL_SECRET
+    return _AUTH_DEV_SECRET
 
 
 def _b64url_encode(raw: bytes) -> str:
@@ -507,6 +520,17 @@ async def require_admin_access(
 
     return {"auth_type": "bearer", "user_email": sub_email, "role": role, "is_admin": True}
 
+class NodeUserPathSyncRequest(BaseModel):
+    student_email: str
+    path_id: str
+    path_title: Optional[str] = ""
+    current_coordinate: Optional[str] = ""
+    destination_coordinate: Optional[str] = ""
+    completed_step_orders: List[int] = Field(default_factory=list)
+    total_steps: int = 0
+    steps: List[Dict[str, Any]] = Field(default_factory=list)
+
+
 class MultiRouteGenerateRequest(BaseModel):
     current_position: str
     target_goal: str
@@ -565,6 +589,26 @@ class MarketplaceFeedbackRequest(BaseModel):
     provider_type: str
     action: str
 
+class SavedMarketplaceRequest(BaseModel):
+    name: str
+    type: Optional[str] = "Resource"
+    category: Optional[str] = "vendors"
+    view: Optional[str] = "macro"
+    why: Optional[str] = ""
+    next_step: Optional[str] = ""
+    cost: Optional[str] = ""
+    price: Optional[str] = ""
+    duration: Optional[str] = ""
+    value: Optional[str] = ""
+    expected_outcomes: Optional[str] = ""
+    session_details: Optional[str] = ""
+    url: Optional[str] = ""
+    tags: Optional[List[str]] = None
+    step_title: Optional[str] = ""
+    path_name: Optional[str] = ""
+    saved_by: Optional[str] = ""
+
+
 class FeedbackCreateRequest(BaseModel):
     admin_email: str
     target_goal: str
@@ -572,6 +616,17 @@ class FeedbackCreateRequest(BaseModel):
     feedback_text: str
     category: str = "general"
     path_id: Optional[str] = None
+    root_cause: Optional[str] = None
+    future_fix: Optional[str] = None
+    apply_to_future: bool = True
+
+
+class FeedbackUpdateRequest(BaseModel):
+    feedback_text: Optional[str] = None
+    category: Optional[str] = None
+    root_cause: Optional[str] = None
+    future_fix: Optional[str] = None
+    apply_to_future: Optional[bool] = None
 
 def serialize_mongo_doc(doc):
     if not doc:
@@ -2826,24 +2881,76 @@ def score_admin_feedback_match(doc: dict, goal_terms: List[str], profile: dict) 
     return score
 
 
+def _infer_learning_cause_and_fix(
+    feedback_text: str,
+    category: str = "general",
+    target_goal: str = "",
+) -> Dict[str, Any]:
+    raw = str(feedback_text or "").strip()
+    lower = raw.lower()
+    view_match = re.search(r"\[(macro|micro|nano)\s*view\]", lower)
+    view_label = f"{view_match.group(1).title()} View" if view_match else "Pathway Step"
+    cleaned_comment = re.sub(r"^\[[^\]]+\]\s*(comment:|helpful:|notrelevant|not relevant)?\s*", "", raw, flags=re.IGNORECASE).strip()
+
+    if "notrelevant" in lower or "not relevant" in lower or "not useful" in lower or "wrong" in lower or "irrelevant" in lower:
+        signal_type = "issue"
+        cause = (
+            f"{view_label} content was flagged as not relevant"
+            + (f" ({cleaned_comment})" if cleaned_comment else "")
+            + " for the student's target goal or current academic stage."
+        )
+        fix = (
+            f"In future generations for {target_goal or 'similar goals'}, strictly align {view_label.lower()} "
+            "steps and explanations to the student's exact grade, curriculum, and destination; omit generic or off-target steps."
+        )
+    elif "helpful" in lower or "great" in lower or "good" in lower:
+        signal_type = "positive"
+        cause = (
+            f"{view_label} guidance was validated as helpful and well-aligned"
+            + (f" ({cleaned_comment})" if cleaned_comment else "")
+            + "."
+        )
+        fix = (
+            f"Retain this {view_label.lower()} structure, level of specificity, and goal alignment "
+            f"when generating future pathways for {target_goal or 'matching profiles'}."
+        )
+    else:
+        signal_type = "guideline"
+        cause = cleaned_comment or f"Admin curation feedback recorded under {category or 'general'}."
+        fix = (
+            cleaned_comment
+            if cleaned_comment
+            else f"Apply this {category or 'general'} curation rule during future pathway synthesis."
+        )
+
+    return {
+        "signal_type": signal_type,
+        "root_cause": cause,
+        "future_fix": fix,
+    }
+
+
 def format_admin_feedback_prompt_section(feedback_items: List[dict]) -> str:
     if not feedback_items:
         return ""
 
     feedback_str = "\n\n==================================================\n"
-    feedback_str += "LEARN FROM PAST EXPERT ADMIN FEEDBACK / INSTRUCTIONS:\n"
+    feedback_str += "LEARN FROM PAST ADMIN & STUDENT FEEDBACK (CAUSES & REQUIRED FIXES):\n"
     feedback_str += (
-        "Admins have previously edited pathways for similar target goals or student profiles. "
-        "You MUST strictly incorporate these learnings when structuring this new pathway. "
-        "Treat them as persistent curation rules for matching future generations:\n"
+        "You MUST apply these verified learnings when generating this pathway. "
+        "Address each recorded Cause by following its Required Future Fix:\n"
     )
     for item in feedback_items:
+        cause = item.get("root_cause") or "Prior feedback recorded."
+        fix = item.get("future_fix") or item.get("feedback_text") or ""
         feedback_str += (
-            f"- [{item['category'].upper()}] "
-            f"(For Target: '{item['target_goal']}', Grade: {item['profile_grade'] or 'N/A'}, "
-            f"Curriculum: {item['profile_curriculum'] or 'N/A'}, "
-            f"Stream: {item['profile_stream'] or 'N/A'}, Match Score: {item.get('match_score', 0)}):\n"
-            f"  \"{item['feedback_text']}\"\n"
+            f"- [{str(item.get('category') or 'general').upper()}] "
+            f"(Target: '{item.get('target_goal')}', Grade: {item.get('profile_grade') or 'N/A'}, "
+            f"Curriculum: {item.get('profile_curriculum') or 'N/A'}, "
+            f"Stream: {item.get('profile_stream') or 'N/A'}, Match Score: {item.get('match_score', 0)}):\n"
+            f"  Feedback: \"{item.get('feedback_text')}\"\n"
+            f"  Cause: {cause}\n"
+            f"  Required Future Fix: {fix}\n"
         )
     feedback_str += "==================================================\n"
     return feedback_str
@@ -2879,17 +2986,27 @@ async def get_relevant_admin_feedback(target_goal: str, profile: dict) -> List[d
     try:
         cursor = admin_feedbacks_collection.find(query).sort("timestamp", -1).limit(50)
         async for doc in cursor:
+            if doc.get("apply_to_future") is False:
+                continue
             feedback_text = doc.get("feedback_text")
             if not feedback_text:
                 continue
             match_score = score_admin_feedback_match(doc, goal_terms, profile)
             if query_clauses and match_score <= 0:
                 continue
+            inferred = _infer_learning_cause_and_fix(
+                feedback_text,
+                doc.get("category", "general"),
+                doc.get("target_goal", ""),
+            )
             feedbacks.append({
                 "id": str(doc.get("_id")),
                 "feedback_text": feedback_text,
                 "category": doc.get("category", "general"),
                 "target_goal": doc.get("target_goal"),
+                "root_cause": doc.get("root_cause") or inferred["root_cause"],
+                "future_fix": doc.get("future_fix") or inferred["future_fix"],
+                "signal_type": doc.get("signal_type") or inferred["signal_type"],
                 "profile_grade": doc.get("student_profile", {}).get("grade"),
                 "profile_curriculum": doc.get("student_profile", {}).get("curriculum"),
                 "profile_stream": doc.get("student_profile", {}).get("stream"),
@@ -5088,14 +5205,15 @@ async def _assert_path_access(path_id: str, sec: dict) -> None:
 
 async def _resolve_pathway_roadmap(path_id: str) -> Tuple[Optional[dict], Optional[dict]]:
     """Helper to fetch document and roadmap_data for a given path_id."""
-    if path_id in PUBLISHED_PATHS_MEMORY:
-        mem_pub = PUBLISHED_PATHS_MEMORY[path_id]
+    base_path_id = str(path_id).split("::", 1)[0].strip()
+    if base_path_id in PUBLISHED_PATHS_MEMORY:
+        mem_pub = PUBLISHED_PATHS_MEMORY[base_path_id]
         return mem_pub, mem_pub.get("roadmap_data") or {}
-    if path_id in PENDING_PATHS_MEMORY:
-        mem_pend = PENDING_PATHS_MEMORY[path_id]
+    if base_path_id in PENDING_PATHS_MEMORY:
+        mem_pend = PENDING_PATHS_MEMORY[base_path_id]
         return mem_pend, mem_pend.get("roadmap_data") or {}
     try:
-        obj_id = ObjectId(path_id)
+        obj_id = ObjectId(base_path_id)
         doc = await pending_paths_collection.find_one({"_id": obj_id})
         if not doc:
             doc = await published_paths_collection.find_one({"_id": obj_id})
@@ -5104,6 +5222,93 @@ async def _resolve_pathway_roadmap(path_id: str) -> Tuple[Optional[dict], Option
     except Exception:
         pass
     return None, None
+
+
+@app.post("/api/internal/sjte/sync-userpath")
+async def api_internal_sync_node_userpath(
+    req: NodeUserPathSyncRequest,
+    _admin=Depends(require_admin_access),
+):
+    """
+    Synchronizes a student's path selection and completed steps from Node (localhost:3000/4545)
+    into Academic SJTE (student_path_assignments, student_progress, journey_events).
+    Idempotent: safe to call repeatedly on selectpath, completeStep, and backfill syncs.
+    """
+    student_norm = (req.student_email or "").strip().lower()
+    if not student_norm or not req.path_id:
+        raise HTTPException(status_code=400, detail="student_email and path_id are required")
+
+    sjte_path_id = f"{req.path_id.strip()}::{student_norm}"
+    doc, roadmap_data = await _resolve_pathway_roadmap(req.path_id.strip())
+
+    # If path was created directly in Node/naaviverse-frontend (not in Python DB),
+    # synthesize a lightweight roadmap_data from req.steps so SJTE weights & waypoints work.
+    if not roadmap_data or not (roadmap_data.get("steps") or (roadmap_data.get("alternatives") or [{}])[0].get("steps")):
+        synth_steps = []
+        for idx, st in enumerate(req.steps or []):
+            order_num = int(st.get("step_order") or (idx + 1))
+            synth_steps.append({
+                "id": order_num,
+                "title": st.get("title") or f"Step {order_num}",
+                "description": st.get("description") or "",
+                "duration": st.get("duration") or "1 Month",
+                "prerequisites": [order_num - 1] if order_num > 1 else [],
+            })
+        roadmap_data = {
+            "path_title": req.path_title or req.destination_coordinate or "Academic Pathway",
+            "steps": synth_steps,
+        }
+
+    # Normalize alternatives[0].steps into top-level steps if needed
+    if not roadmap_data.get("steps") and isinstance(roadmap_data.get("alternatives"), list) and roadmap_data["alternatives"]:
+        roadmap_data = {
+            **roadmap_data,
+            "steps": roadmap_data["alternatives"][0].get("steps") or [],
+        }
+
+    dest_label = (
+        req.destination_coordinate
+        or (doc.get("target_goal") if doc else None)
+        or roadmap_data.get("path_title")
+        or req.path_title
+        or "Academic Goal"
+    )
+    curr_label = req.current_coordinate or (doc.get("current_position") if doc else "") or ""
+
+    await student_progress_service.assign_published_path(
+        student_id=student_norm,
+        path_id=sjte_path_id,
+        assigned_version=int((doc or {}).get("path_version") or 1),
+        assigned_by="node_user_flow",
+        academic_category=(doc or {}).get("content_category") or "academics",
+        current_coordinate=curr_label,
+        destination_coordinate=dest_label,
+        path_title=req.path_title or roadmap_data.get("path_title") or dest_label,
+        roadmap_data=roadmap_data,
+    )
+
+    synced_steps = 0
+    for order_num in (req.completed_step_orders or []):
+        act_id = f"step_{int(order_num)}"
+        idem = f"node-sync:{student_norm}:{req.path_id.strip()}:{int(order_num)}"
+        try:
+            await student_progress_service.update_activity_progress(
+                path_id=sjte_path_id,
+                activity_id=act_id,
+                status=ActivityStatus.COMPLETED,
+                roadmap_data=roadmap_data,
+                idempotency_key=idem,
+            )
+            synced_steps += 1
+        except Exception as step_err:
+            print(f"[SJTE Node Sync Step Warning] {act_id}: {step_err}")
+
+    return {
+        "status": True,
+        "sjte_path_id": sjte_path_id,
+        "student_email": student_norm,
+        "synced_completed_steps": synced_steps,
+    }
 
 
 @app.post("/api/student-progress/activity/update")
@@ -8306,20 +8511,25 @@ async def get_admin_analytics(
     elif range_clean == "90d":
         cutoff_date = now_utc - datetime.timedelta(days=90)
 
-    # 2. Fetch all raw pathway records (excluding large heavy steps)
+    # 2. Fetch all raw pathway records (excluding heavy step descriptions/marketplace where not needed)
     projection = {
         "_id": 1,
         "current_position": 1,
         "target_goal": 1,
         "profile": 1,
+        "student_email": 1,
+        "user_email": 1,
+        "email": 1,
         "category": 1,
         "content_category": 1,
         "focus": 1,
         "status": 1,
+        "admin_edits": 1,
         "created_at": 1,
         "published_at": 1,
         "updated_at": 1,
         "roadmap_data.steps": 1,
+        "roadmap_data.alternatives": 1,
     }
 
     pending_docs = []
@@ -8458,7 +8668,116 @@ async def get_admin_analytics(
         },
     ]
 
-    # Recent Pathway Activity (sorted latest first)
+    # Recent Pathway Activity (sorted latest first) + Quick Review Admin Intelligence
+    def _extract_steps_count(doc_obj: Dict[str, Any]) -> int:
+        rm = doc_obj.get("roadmap_data") or {}
+        st = rm.get("steps") or []
+        if st:
+            return len(st)
+        alts = rm.get("alternatives") or []
+        if alts and isinstance(alts, list) and isinstance(alts[0], dict):
+            return len(alts[0].get("steps") or [])
+        return 0
+
+    def _format_duration_compact(seconds: Optional[float]) -> str:
+        if seconds is None or seconds < 0:
+            return "—"
+        if seconds < 60:
+            return f"{int(seconds)}s"
+        if seconds < 3600:
+            return f"{round(seconds / 60, 1)}m"
+        if seconds < 86400:
+            return f"{round(seconds / 3600, 1)}h"
+        return f"{round(seconds / 86400, 1)}d"
+
+    unique_students = set()
+    total_steps_curated = 0
+    edited_paths_count = 0
+    goal_buckets: Dict[str, Dict[str, Any]] = {}
+    pending_ages: List[Tuple[float, Dict[str, Any]]] = []
+
+    for doc in filtered_docs:
+        prof = doc.get("profile") or {}
+        student_key = (
+            doc.get("student_email")
+            or doc.get("user_email")
+            or doc.get("email")
+            or prof.get("email")
+            or prof.get("name")
+            or ""
+        ).strip().lower()
+        if student_key:
+            unique_students.add(student_key)
+
+        sc = _extract_steps_count(doc)
+        total_steps_curated += sc
+
+        if doc.get("admin_edits"):
+            edited_paths_count += 1
+
+        raw_goal = (doc.get("target_goal") or "").strip()
+        if raw_goal:
+            g_key = raw_goal.lower()
+            if g_key not in goal_buckets:
+                goal_buckets[g_key] = {
+                    "goal": raw_goal,
+                    "count": 0,
+                    "published_count": 0,
+                    "pending_count": 0,
+                }
+            goal_buckets[g_key]["count"] += 1
+            if doc["status"] == "published":
+                goal_buckets[g_key]["published_count"] += 1
+            else:
+                goal_buckets[g_key]["pending_count"] += 1
+
+        if doc["status"] == "under_admin_review":
+            c_dt = doc.get("_parsed_created_at")
+            age_sec = (now_utc - c_dt).total_seconds() if c_dt else 0.0
+            pending_ages.append((max(0.0, age_sec), doc))
+
+    avg_steps_count = round(total_steps_curated / total_generated, 1) if total_generated > 0 else 0
+    edit_rate_pct = round((edited_paths_count / total_generated) * 100) if total_generated > 0 else 0
+    pending_over_24h_count = sum(1 for age_s, _ in pending_ages if age_s >= 86400)
+    oldest_pending_sec = max((age_s for age_s, _ in pending_ages), default=None)
+    oldest_pending_age_formatted = _format_duration_compact(oldest_pending_sec)
+
+    pending_ages.sort(key=lambda item: item[0], reverse=True)
+    pending_priority = []
+    for age_s, doc in pending_ages[:5]:
+        prof = doc.get("profile") or {}
+        cat_key = classify_pathway_category(doc)
+        c_dt = doc.get("_parsed_created_at")
+        pending_priority.append({
+            "id": str(doc["_id"]),
+            "student_name": prof.get("name") or doc.get("student_email") or "Anonymous Student",
+            "target_goal": doc.get("target_goal") or "Target Pathway Goal",
+            "category_label": ANALYTICS_CATEGORY_META[cat_key]["label"],
+            "steps_count": _extract_steps_count(doc),
+            "waiting_formatted": _format_duration_compact(age_s) if c_dt else "—",
+            "is_overdue": age_s >= 86400,
+            "created_at": c_dt.isoformat() if c_dt else None,
+        })
+
+    top_goals = sorted(goal_buckets.values(), key=lambda g: g["count"], reverse=True)[:5]
+
+    ai_learnings_count = 0
+    try:
+        ai_learnings_count = await admin_feedbacks_collection.count_documents({})
+    except Exception:
+        ai_learnings_count = 0
+
+    active_student_journeys = 0
+    pending_evidence_verifications = 0
+    try:
+        active_student_journeys = await student_progress_collection.count_documents({})
+        pending_evidence_verifications = await student_progress_collection.count_documents({
+            "steps.evidence_status": "submitted"
+        })
+    except Exception:
+        active_student_journeys = 0
+        pending_evidence_verifications = 0
+
     sorted_paths = sorted(
         filtered_docs,
         key=lambda x: x.get("_parsed_created_at") or datetime.datetime.min.replace(tzinfo=datetime.timezone.utc),
@@ -8471,8 +8790,6 @@ async def get_admin_analytics(
         student_name = prof.get("name") or "Anonymous Student"
         goal = doc.get("target_goal") or "Target Pathway Goal"
         current_pos = doc.get("current_position") or "Current Starting Point"
-        roadmap = doc.get("roadmap_data") or {}
-        steps = roadmap.get("steps") or []
         cat_key = classify_pathway_category(doc)
         created_iso = doc.get("_parsed_created_at").isoformat() if doc.get("_parsed_created_at") else None
         pub_iso = doc.get("_parsed_published_at").isoformat() if doc.get("_parsed_published_at") else None
@@ -8486,7 +8803,7 @@ async def get_admin_analytics(
             "category_label": ANALYTICS_CATEGORY_META[cat_key]["label"],
             "status": doc["status"],
             "status_label": "Published" if doc["status"] == "published" else "Pending Review",
-            "steps_count": len(steps),
+            "steps_count": _extract_steps_count(doc),
             "created_at": created_iso,
             "published_at": pub_iso,
         })
@@ -8502,6 +8819,20 @@ async def get_admin_analytics(
             "this_week_count": this_week_count,
             "avg_review_time_seconds": avg_review_seconds,
             "avg_review_time_formatted": formatted_review_time,
+        },
+        "quick_review": {
+            "unique_students_count": len(unique_students),
+            "avg_steps_count": avg_steps_count,
+            "total_steps_curated": total_steps_curated,
+            "edited_paths_count": edited_paths_count,
+            "edit_rate_pct": edit_rate_pct,
+            "pending_over_24h_count": pending_over_24h_count,
+            "oldest_pending_age_formatted": oldest_pending_age_formatted,
+            "ai_learnings_count": ai_learnings_count,
+            "active_student_journeys": active_student_journeys,
+            "pending_evidence_verifications": pending_evidence_verifications,
+            "top_goals": top_goals,
+            "pending_priority": pending_priority,
         },
         "lifecycle_funnel": funnel,
         "monthly_trend": monthly_trend,
@@ -9263,7 +9594,9 @@ async def save_path(req: SavePathRequest):
     email = profile.get("email") if profile else None
     
     original_roadmap = None
-    if req.generation_id and req.alternative_name:
+    # Generation IDs normally come from MongoDB, but route generation can also
+    # produce UUIDs. Only query generation_history when the ID is a valid ObjectId.
+    if req.generation_id and req.alternative_name and ObjectId.is_valid(req.generation_id):
         try:
             gen_history_doc = await generation_history_collection.find_one({"_id": ObjectId(req.generation_id)})
             if gen_history_doc and "alternatives" in gen_history_doc:
@@ -9273,10 +9606,11 @@ async def save_path(req: SavePathRequest):
                         break
         except Exception as e:
             print(f"[MongoDB Save Snap Warning] Could not retrieve original roadmap snapshot: {e}")
-            
-    if not original_roadmap:
-        original_roadmap = roadmap_data
-    original_roadmap = normalize_roadmap_marketplaces_for_storage(original_roadmap)
+
+    if original_roadmap is not None:
+        original_roadmap = normalize_roadmap_marketplaces_for_storage(original_roadmap)
+        if original_roadmap == roadmap_data:
+            original_roadmap = None
     
     path_doc = {
         "query": f"Current: {current}. Goal: {goal}.",
@@ -9322,6 +9656,7 @@ class StepPatchRequest(BaseModel):
     marketplace_section: Optional[str] = None
     marketplace_category: Optional[str] = None
     marketplace_item_index: Optional[int] = None
+    marketplace_item_name: Optional[str] = None
     content_category: Optional[str] = None
     sub_segment: Optional[str] = None
 
@@ -9462,8 +9797,31 @@ def normalize_marketplace_item(item: dict, category: Optional[str] = None, secti
     if resolved_section not in MARKETPLACE_SECTIONS:
         resolved_section = None
 
+    default_type_by_cat = {
+        "mentors": "Mentor",
+        "vendors": "Platform",
+        "institutions": "Institution",
+        "distributors": "Guide",
+    }
     normalized["category"] = resolved_category
     normalized["provider_type"] = resolved_category
+    if not str(normalized.get("type") or "").strip():
+        candidate_type = str(normalized.get("resource_type") or normalized.get("structure") or "").strip()
+        normalized["type"] = candidate_type or default_type_by_cat.get(resolved_category, "Resource")
+    if not str(normalized.get("why") or "").strip():
+        normalized["why"] = str(
+            normalized.get("why_recommended")
+            or normalized.get("relevance_explanation")
+            or normalized.get("description")
+            or normalized.get("value")
+            or ""
+        ).strip()
+    if not str(normalized.get("next_step") or "").strip():
+        normalized["next_step"] = str(
+            normalized.get("action")
+            or normalized.get("session_details")
+            or ""
+        ).strip()
     if resolved_section:
         normalized["section"] = resolved_section
         normalized["view"] = MARKETPLACE_SECTION_TO_VIEW.get(resolved_section)
@@ -9496,29 +9854,38 @@ def normalize_marketplace_schema(marketplace: Optional[dict]) -> dict:
 
     seen_by_category = {category: set() for category in MARKETPLACE_CATEGORIES}
 
-    for category in MARKETPLACE_CATEGORIES:
-        provider_items = source.get(category)
-        if isinstance(provider_items, list):
-            for item in provider_items:
+    # Process explicit section arrays first when present so Admin edits in
+    # macro_free / micro_structured / nano_expert always take precedence over
+    # legacy unedited copies in category arrays.
+    has_section_arrays = any(
+        isinstance(source.get(sec), list) and len(source.get(sec)) > 0
+        for sec in MARKETPLACE_SECTIONS
+    )
+
+    if has_section_arrays:
+        for section in MARKETPLACE_SECTIONS:
+            section_items = source.get(section) if isinstance(source.get(section), list) else []
+            for item in section_items:
                 if not isinstance(item, dict):
                     continue
-                tagged = normalize_marketplace_item(item, category=category)
+                tagged = normalize_marketplace_item(item, section=section)
+                category = tagged["category"]
                 identity = item_identity(tagged)
                 if identity not in seen_by_category[category]:
                     normalized[category].append(tagged)
                     seen_by_category[category].add(identity)
-
-    for section in MARKETPLACE_SECTIONS:
-        section_items = source.get(section) if isinstance(source.get(section), list) else []
-        for item in section_items:
-            if not isinstance(item, dict):
-                continue
-            tagged = normalize_marketplace_item(item, section=section)
-            category = tagged["category"]
-            identity = item_identity(tagged)
-            if identity not in seen_by_category[category]:
-                normalized[category].append(tagged)
-                seen_by_category[category].add(identity)
+    else:
+        for category in MARKETPLACE_CATEGORIES:
+            provider_items = source.get(category)
+            if isinstance(provider_items, list):
+                for item in provider_items:
+                    if not isinstance(item, dict):
+                        continue
+                    tagged = normalize_marketplace_item(item, category=category)
+                    identity = item_identity(tagged)
+                    if identity not in seen_by_category[category]:
+                        normalized[category].append(tagged)
+                        seen_by_category[category].add(identity)
 
     all_recs = []
     for cat in ["mentors", "vendors", "institutions", "distributors"]:
@@ -9961,6 +10328,22 @@ async def patch_step(req: StepPatchRequest):
             if isinstance(item, dict) and marketplace_item_category(item) == category
         ]
         replacement_index = req.marketplace_item_index
+        requested_item_name = (req.marketplace_item_name or "").strip().casefold()
+        if requested_item_name:
+            matched_index = next(
+                (
+                    index for index, item in enumerate(current_category_items)
+                    if str(item.get("name") or item.get("title") or "").strip().casefold() == requested_item_name
+                ),
+                None,
+            )
+            if matched_index is not None:
+                replacement_index = matched_index
+            else:
+                raise HTTPException(
+                    status_code=400,
+                    detail="This marketplace item is not part of the selected pathway view. Refresh the page and try again.",
+                )
         is_item_replacement = isinstance(replacement_index, int)
         qty_intent = parse_marketplace_quantity_intent(req.instruction)
         is_add_intent = bool(qty_intent) or any(k in req.instruction.lower() for k in ["add", "more", "extra", "additional", "plus"])
@@ -9983,10 +10366,11 @@ async def patch_step(req: StepPatchRequest):
         else:
             prompt_current_items = current_category_items
             generation_rule = (
-                f'Return a dynamic, tailored selection of 2 to 4 fresh, relevant, high-quality real-world recommendations '
-                f'for ONLY the "{category}" category in "{section}", dynamically tailored to the student\'s path goals ({req.target_goal}) '
+                f'Return a dynamic, step-appropriate number of fresh, relevant, high-quality real-world recommendations '
+                f'(do NOT use a fixed count; decide dynamically based on step depth) '
+                f'for ONLY the "{category}" category in "{section}", tailored to the student\'s path goals ({req.target_goal}) '
                 f'and step requirements ({req.current_step.get("title", "")}). '
-                f'Provide a strong, diverse set of choices.'
+                f'Every item MUST include non-empty "name", "type", "why", and "next_step" fields.'
             )
 
         prompt = MARKETPLACE_CATEGORY_PATCH_PROMPT.format(
@@ -10031,6 +10415,21 @@ async def patch_step(req: StepPatchRequest):
             new_marketplace = merge_marketplace_category(
                 current_marketplace, section, category, generated_items
             )
+        # Keep nested view marketplace synchronized so legacy view readers never
+        # resurrect stale/replaced items from macro_view/micro_view/nano_view.
+        view_key = f"{MARKETPLACE_SECTION_TO_VIEW.get(section, 'macro')}_view"
+        existing_view_obj = updated_step.get(view_key)
+        section_mkt_map = {
+            cat_k: [
+                it for it in (new_marketplace.get(cat_k) or [])
+                if isinstance(it, dict) and it.get("section") == section
+            ]
+            for cat_k in MARKETPLACE_CATEGORIES
+        }
+        if isinstance(existing_view_obj, dict):
+            updated_step[view_key] = {**existing_view_obj, "marketplace": section_mkt_map}
+        else:
+            updated_step[view_key] = {"description": str(existing_view_obj or ""), "marketplace": section_mkt_map}
 
         profile = req.profile or {}
         name_tokens = build_name_patterns(profile, req.current_position)
@@ -10114,7 +10513,18 @@ async def get_feedbacks():
     try:
         cursor = admin_feedbacks_collection.find({}).sort("timestamp", -1)
         async for doc in cursor:
-            feedbacks.append(serialize_mongo_doc(doc))
+            serialized = serialize_mongo_doc(doc)
+            inferred = _infer_learning_cause_and_fix(
+                serialized.get("feedback_text", ""),
+                serialized.get("category", "general"),
+                serialized.get("target_goal", ""),
+            )
+            serialized["root_cause"] = serialized.get("root_cause") or inferred["root_cause"]
+            serialized["future_fix"] = serialized.get("future_fix") or inferred["future_fix"]
+            serialized["signal_type"] = serialized.get("signal_type") or inferred["signal_type"]
+            if "apply_to_future" not in serialized:
+                serialized["apply_to_future"] = True
+            feedbacks.append(serialized)
     except Exception as e:
         print(f"[Feedback API Error] {e}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -10123,6 +10533,11 @@ async def get_feedbacks():
 @app.post("/api/feedbacks")
 async def create_feedback(req: FeedbackCreateRequest):
     try:
+        inferred = _infer_learning_cause_and_fix(
+            req.feedback_text,
+            req.category,
+            req.target_goal,
+        )
         feedback_doc = {
             "timestamp": datetime.datetime.now(datetime.timezone.utc),
             "admin_email": req.admin_email,
@@ -10130,13 +10545,59 @@ async def create_feedback(req: FeedbackCreateRequest):
             "student_profile": req.student_profile or {},
             "feedback_text": req.feedback_text.strip(),
             "category": req.category,
-            "path_id": req.path_id
+            "path_id": req.path_id,
+            "root_cause": (req.root_cause or "").strip() or inferred["root_cause"],
+            "future_fix": (req.future_fix or "").strip() or inferred["future_fix"],
+            "signal_type": inferred["signal_type"],
+            "apply_to_future": req.apply_to_future,
         }
         res = await admin_feedbacks_collection.insert_one(feedback_doc)
         feedback_doc["id"] = str(res.inserted_id)
         return {"message": "Feedback saved successfully", "feedback": serialize_mongo_doc(feedback_doc)}
     except Exception as e:
         print(f"[Feedback Create API Error] {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.patch("/api/feedbacks/{feedback_id}")
+async def update_feedback(feedback_id: str, req: FeedbackUpdateRequest):
+    try:
+        obj_id = ObjectId(feedback_id)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid feedback ID format")
+
+    update_fields: Dict[str, Any] = {"updated_at": datetime.datetime.now(datetime.timezone.utc)}
+    if req.feedback_text is not None:
+        update_fields["feedback_text"] = req.feedback_text.strip()
+    if req.category is not None:
+        update_fields["category"] = req.category.strip()
+    if req.root_cause is not None:
+        update_fields["root_cause"] = req.root_cause.strip()
+    if req.future_fix is not None:
+        update_fields["future_fix"] = req.future_fix.strip()
+    if req.apply_to_future is not None:
+        update_fields["apply_to_future"] = req.apply_to_future
+
+    try:
+        res = await admin_feedbacks_collection.update_one({"_id": obj_id}, {"$set": update_fields})
+        if res.matched_count == 0:
+            raise HTTPException(status_code=404, detail="Feedback not found")
+        updated_doc = await admin_feedbacks_collection.find_one({"_id": obj_id})
+        serialized = serialize_mongo_doc(updated_doc)
+        inferred = _infer_learning_cause_and_fix(
+            serialized.get("feedback_text", ""),
+            serialized.get("category", "general"),
+            serialized.get("target_goal", ""),
+        )
+        serialized["root_cause"] = serialized.get("root_cause") or inferred["root_cause"]
+        serialized["future_fix"] = serialized.get("future_fix") or inferred["future_fix"]
+        serialized["signal_type"] = serialized.get("signal_type") or inferred["signal_type"]
+        if "apply_to_future" not in serialized:
+            serialized["apply_to_future"] = True
+        return {"message": "AI learning updated successfully", "feedback": serialized}
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"[Feedback Update API Error] {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.delete("/api/feedbacks/{feedback_id}")
@@ -10206,6 +10667,94 @@ async def delete_marketplace_feedback(feedback_id: str):
         return {"message": "Marketplace feedback deleted successfully"}
     except Exception as e:
         print(f"[Marketplace Feedback Delete API Error] {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# ─── SAVED MARKETPLACE LIBRARY ENDPOINTS (REUSABLE BY ADMIN) ──────────────
+@app.get("/api/saved-marketplace")
+async def get_saved_marketplace(
+    category: Optional[str] = Query(None),
+    view: Optional[str] = Query(None),
+):
+    items = []
+    query: Dict[str, Any] = {}
+    if category and category.lower() != "all":
+        query["category"] = category.lower().strip()
+    if view and view.lower() != "all":
+        query["view"] = view.lower().strip()
+    try:
+        cursor = saved_marketplace_collection.find(query).sort("timestamp", -1)
+        async for doc in cursor:
+            items.append(serialize_mongo_doc(doc))
+    except Exception as e:
+        print(f"[Saved Marketplace Get Error] {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+    return items
+
+
+@app.post("/api/saved-marketplace")
+async def save_marketplace_resource(req: SavedMarketplaceRequest):
+    clean_name = (req.name or "").strip()
+    if not clean_name:
+        raise HTTPException(status_code=400, detail="Resource name is required")
+
+    clean_cat = (req.category or "vendors").lower().strip()
+    clean_view = (req.view or "macro").lower().strip()
+    dedup_key = f"{clean_name.lower()}|{clean_cat}|{clean_view}"
+
+    doc = {
+        "dedup_key": dedup_key,
+        "name": clean_name,
+        "type": (req.type or "Resource").strip(),
+        "category": clean_cat,
+        "view": clean_view,
+        "why": (req.why or "").strip(),
+        "next_step": (req.next_step or "").strip(),
+        "cost": (req.cost or "").strip(),
+        "price": (req.price or "").strip(),
+        "duration": (req.duration or "").strip(),
+        "value": (req.value or "").strip(),
+        "expected_outcomes": (req.expected_outcomes or "").strip(),
+        "session_details": (req.session_details or "").strip(),
+        "url": (req.url or "").strip(),
+        "tags": req.tags or [],
+        "step_title": (req.step_title or "").strip(),
+        "path_name": (req.path_name or "").strip(),
+        "saved_by": (req.saved_by or "Admin").strip(),
+        "timestamp": datetime.datetime.now(datetime.timezone.utc),
+    }
+
+    try:
+        existing = await saved_marketplace_collection.find_one({"dedup_key": dedup_key})
+        if existing:
+            await saved_marketplace_collection.update_one({"_id": existing["_id"]}, {"$set": doc})
+            updated = await saved_marketplace_collection.find_one({"_id": existing["_id"]})
+            return {"message": "Saved marketplace resource updated", "item": serialize_mongo_doc(updated)}
+
+        res = await saved_marketplace_collection.insert_one(doc)
+        doc["id"] = str(res.inserted_id)
+        return {"message": "Marketplace resource saved to library", "item": serialize_mongo_doc(doc)}
+    except Exception as e:
+        print(f"[Saved Marketplace Save Error] {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.delete("/api/saved-marketplace/{item_id}")
+async def delete_saved_marketplace_resource(item_id: str):
+    try:
+        obj_id = ObjectId(item_id)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid saved marketplace ID format")
+
+    try:
+        res = await saved_marketplace_collection.delete_one({"_id": obj_id})
+        if res.deleted_count == 0:
+            raise HTTPException(status_code=404, detail="Saved marketplace item not found")
+        return {"message": "Saved marketplace item removed"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"[Saved Marketplace Delete Error] {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 

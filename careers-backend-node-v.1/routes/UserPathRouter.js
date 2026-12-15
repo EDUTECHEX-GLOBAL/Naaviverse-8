@@ -16,6 +16,7 @@ const UserPath = require("../models/UserPathsModel");   // ← THE SOURCE OF TRU
 const Purchase = require("../models/PurchaseModel");    // ← For CRM clients
 const { getUserActivity } = require("../controllers/UserActivityController");
 const { getUserPath, completeStep, failedStep } = require("../controllers/UserPathsController");
+const { pushUserPathToPythonSjte } = require("../utils/sjteSync");
 
 // ─────────────────────────────────────────────────────────────────────────────
 // SELECT A PATH FOR THE USER
@@ -85,6 +86,9 @@ router.post("/selectpath", async (req, res) => {
     // ── 5. Keep naavi_users.selectedPath pointing to latest selection ─────
     user.selectedPath = pathId;
     await user.save();
+
+    // Sync selection into Python Academic SJTE in background
+    pushUserPathToPythonSjte(newUserPath).catch(() => {});
 
     return res.status(200).json({
       status:  true,

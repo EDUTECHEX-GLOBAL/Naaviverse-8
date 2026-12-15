@@ -8,6 +8,7 @@ const pathModel     = require('../models/PathModel');
 const userPathModel = require('../models/UserPathsModel');
 const userModel     = require('../models/UsersModel');
 const mongoose      = require('mongoose');
+const { pushUserPathToPythonSjte } = require('../utils/sjteSync');
 
 // ─────────────────────────────────────────────────────────────────────────────
 // ADD / SELECT A PATH
@@ -260,6 +261,8 @@ const completeStep = async (req, res) => {
     if (!updated) {
         return res.json({ status: false, message: "User path not found" });
     }
+    // Sync step completion into Python Academic SJTE in background
+    pushUserPathToPythonSjte(updated).catch(() => {});
     return res.json({ status: true, message: "Step completed", data: updated });
 };
 

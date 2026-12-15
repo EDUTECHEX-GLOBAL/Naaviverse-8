@@ -853,3 +853,279 @@
     padding: 12px 14px;
   }
 }
+
+
+/* ── Super Admin Student Journeys (SJTE) ─────────────────── */
+.acrm-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.acrm-sync-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: 1px solid #a7f3d0;
+  background: #ecfdf5;
+  color: #047857;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+
+  &:hover {
+    background: #d1fae5;
+  }
+}
+
+.acrm-sjte-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  padding: 12px 16px;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.acrm-sjte-kpi {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  span {
+    font-size: 11px;
+    font-weight: 600;
+    color: #64748b;
+    text-transform: uppercase;
+  }
+
+  strong {
+    font-size: 20px;
+    font-weight: 700;
+    color: #0f172a;
+  }
+}
+
+.acrm-thead--journeys,
+.acrm-row--journeys {
+  display: grid;
+  grid-template-columns: 1.5fr 1.6fr 1.1fr 0.9fr 1.5fr 1fr 0.7fr;
+  gap: 12px;
+  align-items: center;
+}
+
+.acrm-sub-email {
+  font-size: 11px;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.acrm-j-path {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.acrm-j-path-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.acrm-j-path-creator {
+  font-size: 11px;
+  color: #64748b;
+}
+
+.acrm-j-prog {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.acrm-j-prog-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.acrm-j-status {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+
+  &--preflight {
+    background: #eef2ff;
+    color: #4338ca;
+  }
+
+  &--cruising {
+    background: #ecfdf5;
+    color: #047857;
+  }
+
+  &--landed {
+    background: #dcfce7;
+    color: #15803d;
+  }
+}
+
+.acrm-j-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+}
+
+.acrm-j-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #10b981 0%, #0ea5e9 100%);
+}
+
+.acrm-flight-modal {
+  max-width: 560px;
+  width: 92%;
+}
+
+.acrm-flight-route-box {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 10px 12px;
+  background: #f1f5f9;
+  border-radius: 10px;
+  margin-bottom: 14px;
+}
+
+.acrm-fr-lbl {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.acrm-fr-val {
+  font-size: 12.5px;
+  color: #0f172a;
+}
+
+.acrm-runway-wrap {
+  margin-bottom: 14px;
+}
+
+.acrm-runway-track {
+  position: relative;
+  height: 9px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  margin-bottom: 8px;
+}
+
+.acrm-runway-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #10b981 0%, #0ea5e9 100%);
+}
+
+.acrm-runway-jet {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%) rotate(90deg);
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #0f172a;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.25);
+}
+
+.acrm-runway-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: #64748b;
+
+  strong {
+    color: #047857;
+  }
+}
+
+.acrm-telemetry-4 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.acrm-t-tile {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 10px 12px;
+
+  span {
+    display: block;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #64748b;
+    text-transform: uppercase;
+  }
+
+  strong {
+    font-size: 14px;
+    color: #0f172a;
+  }
+}
+
+.acrm-wp-card {
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 10px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  p {
+    margin: 2px 0 0;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #0f172a;
+  }
+}
+
+.acrm-wp-tag {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #15803d;
+}
+
+.acrm-wp-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: #475569;
+  border-top: 1px dashed #bbf7d0;
+  padding-top: 6px;
+}

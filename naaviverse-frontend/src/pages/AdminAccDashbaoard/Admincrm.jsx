@@ -93,6 +93,12 @@ const HandshakeIcon = ({ size = 15 }) => (
   </svg>
 );
 
+const JetIcon = ({ size = 14 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z" />
+  </svg>
+);
+
 /* Arrow icon for the activity trigger button */
 const ArrowIcon = ({ size = 13 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -227,11 +233,44 @@ const AdminCRM = () => {
   const [tab, setTab] = useState("Users");
   const [userData, setUserData] = useState([]);
   const [partnerData, setPartnerData] = useState([]);
+  const [journeyData, setJourneyData] = useState([]);
   const [userLoading, setUserLoading] = useState(false);
   const [partnerLoading, setPartnerLoading] = useState(false);
+  const [journeyLoading, setJourneyLoading] = useState(false);
+  const [syncMsg, setSyncMsg] = useState("");
+  const [selectedJourney, setSelectedJourney] = useState(null);
   const [search, setSearch] = useState("");
   const [popupItem, setPopupItem] = useState(null);
   const [popupType, setPopupType] = useState("user");
+
+  const loadAllJourneys = () => {
+    setJourneyLoading(true);
+    axios
+      .get(`${BASE_URL}/api/crm/all-journeys`)
+      .then((res) => {
+        setJourneyData(res?.data?.data || []);
+      })
+      .catch(() => setJourneyData([]))
+      .finally(() => setJourneyLoading(false));
+  };
+
+  useEffect(() => {
+    loadAllJourneys();
+  }, []);
+
+  const handleSyncToSjte = async () => {
+    setSyncMsg("Syncing...");
+    try {
+      const res = await axios.post(`${BASE_URL}/api/crm/sync-sjte`);
+      const count = res?.data?.synced ?? 0;
+      setSyncMsg(`Synced ${count} journey${count === 1 ? "" : "s"} to Path Engine`);
+      loadAllJourneys();
+      setTimeout(() => setSyncMsg(""), 3500);
+    } catch {
+      setSyncMsg("Sync failed");
+      setTimeout(() => setSyncMsg(""), 3000);
+    }
+  };
 
   useEffect(() => {
     setUserLoading(true);
@@ -270,6 +309,11 @@ const AdminCRM = () => {
       (f || "").toLowerCase().includes(q)
     )
   );
+  const filteredJourneys = journeyData.filter((j) =>
+    [j?.studentName, j?.studentEmail, j?.nameOfPath, j?.pathCreatorEmail, j?.sjte?.flightStatus].some((f) =>
+      (f || "").toLowerCase().includes(q)
+    )
+  );
 
   const openPopup = (item, type) => { setPopupItem(item); setPopupType(type); };
 
@@ -285,23 +329,39 @@ const AdminCRM = () => {
           <button className={tab === "Partners" ? "active" : ""} onClick={() => { setTab("Partners"); setSearch(""); }}>
             Partners
           </button>
+          <button className={tab === "Journeys" ? "active" : ""} onClick={() => { setTab("Journeys"); setSearch(""); }}>
+            Student Journeys ({journeyData.length})
+          </button>
         </div>
 
-        <div className="acrm-search">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" strokeWidth="2.2">
-            <circle cx="11" cy="11" r="8" />
-            <line x1="21" y1="21" x2="16.65" y2="16.65" />
-          </svg>
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={tab === "Users" ? "Search users…" : "Search partners…"}
-          />
-          {search && (
-            <button className="srch-x" onClick={() => setSearch("")} aria-label="Clear search">
-              <SvgClose size={14} />
+        <div className="acrm-topbar-right">
+          {tab === "Journeys" && (
+            <button type="button" className="acrm-sync-btn" onClick={handleSyncToSjte}>
+              <JetIcon size={13} /> {syncMsg || "Sync SJTE"}
             </button>
           )}
+          <div className="acrm-search">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" strokeWidth="2.2">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={
+                tab === "Users"
+                  ? "Search users…"
+                  : tab === "Partners"
+                    ? "Search partners…"
+                    : "Search student, path, or creator…"
+              }
+            />
+            {search && (
+              <button className="srch-x" onClick={() => setSearch("")} aria-label="Clear search">
+                <SvgClose size={14} />
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -401,11 +461,192 @@ const AdminCRM = () => {
             </>
           )}
 
+          {/* Student Journeys (SJTE Private-Jet Telemetry) */}
+          {tab === "Journeys" && (
+            <>
+              <div className="acrm-sjte-summary">
+                <div className="acrm-sjte-kpi">
+                  <span>Active Journeys</span>
+                  <strong>{journeyData.length}</strong>
+                </div>
+                <div className="acrm-sjte-kpi">
+                  <span>Cruising</span>
+                  <strong>{journeyData.filter((j) => j.sjte?.flightStatus === "Cruising").length}</strong>
+                </div>
+                <div className="acrm-sjte-kpi">
+                  <span>Pre-Flight</span>
+                  <strong>{journeyData.filter((j) => j.sjte?.flightStatus === "Pre-Flight").length}</strong>
+                </div>
+                <div className="acrm-sjte-kpi">
+                  <span>Landed</span>
+                  <strong>{journeyData.filter((j) => j.sjte?.flightStatus === "Landed").length}</strong>
+                </div>
+              </div>
+
+              <div className="acrm-thead acrm-thead--journeys">
+                <div>Student</div>
+                <div>Selected Path</div>
+                <div>Flight Progress</div>
+                <div>Distance</div>
+                <div>Current Waypoint</div>
+                <div>ETA</div>
+                <div>Telemetry</div>
+              </div>
+
+              <div className="acrm-tbody">
+                {journeyLoading
+                  ? Array(6).fill("").map((_, i) => <SkelRow key={i} />)
+                  : filteredJourneys.length === 0
+                    ? <div className="acrm-empty">No active student journeys found</div>
+                    : filteredJourneys.map((j, i) => {
+                      const s = j.sjte || {};
+                      const pct = s.progressPct ?? 0;
+                      const wp = s.currentWaypoint;
+                      return (
+                        <div className="acrm-row acrm-row--journeys" key={j.id || i}>
+                          <div className="cell-name">
+                            <div className="row-av" style={{ background: USER_GRADIENTS[i % USER_GRADIENTS.length] }}>
+                              {initial(j.studentName)}
+                            </div>
+                            <div style={{ minWidth: 0 }}>
+                              <div className="row-nm">{j.studentName}</div>
+                              <div className="acrm-sub-email">{j.studentEmail}</div>
+                            </div>
+                          </div>
+                          <div className="acrm-j-path">
+                            <span className="acrm-j-path-title" title={j.nameOfPath}>{j.nameOfPath}</span>
+                            <span className="acrm-j-path-creator">By: {j.pathCreatorEmail}</span>
+                          </div>
+                          <div className="acrm-j-prog">
+                            <div className="acrm-j-prog-top">
+                              <span><JetIcon size={11} /> {pct}%</span>
+                              <span className={`acrm-j-status acrm-j-status--${(s.flightStatus || "preflight").toLowerCase().replace(/[^a-z]/g, "")}`}>
+                                {s.flightStatus || "Pre-Flight"}
+                              </span>
+                            </div>
+                            <div className="acrm-j-bar">
+                              <div className="acrm-j-fill" style={{ width: `${pct}%` }} />
+                            </div>
+                          </div>
+                          <div className="cell-txt">
+                            <strong>{s.completedDistance ?? 0}</strong> / {s.totalDistance ?? 0} {s.unit || "mo"}
+                            <div className="acrm-sub-email">{j.completedStepsCount}/{j.totalSteps} steps</div>
+                          </div>
+                          <div className="cell-txt" title={wp ? `Step ${wp.stepNumber}: ${wp.title}` : "—"}>
+                            {wp ? `Step ${wp.stepNumber}: ${wp.title}` : "—"}
+                          </div>
+                          <div className="cell-txt">{s.etaText || "Calibrating"}</div>
+                          <div>
+                            <button className="act-btn" onClick={() => setSelectedJourney(j)}>
+                              Inspect <ArrowIcon size={12} />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+              </div>
+            </>
+          )}
+
         </div>{/* end acrm-scroll-inner */}
       </div>
 
       {/* Popup */}
       <ActivityPopup item={popupItem} type={popupType} onClose={() => setPopupItem(null)} />
+
+      {/* Super Admin SJTE Flight Telemetry Modal */}
+      {selectedJourney && (() => {
+        const s = selectedJourney.sjte || {};
+        const pct = s.progressPct ?? 0;
+        const jetLeft = Math.min(96, Math.max(4, pct));
+        const prof = selectedJourney.academicProfile || {};
+        const originText = [
+          prof.grade ? `Grade ${prof.grade}` : "",
+          prof.curriculum || "",
+          prof.stream || "",
+          selectedJourney.city || selectedJourney.country || "",
+        ].filter(Boolean).join(" • ") || "Origin Coordinate";
+        return (
+          <div className="acrm-overlay" onClick={() => setSelectedJourney(null)}>
+            <div className="acrm-modal acrm-flight-modal" onClick={(e) => e.stopPropagation()}>
+              <div className="acrm-modal-head">
+                <div className="acrm-modal-identity">
+                  <div className="modal-av" style={{ background: "linear-gradient(135deg,#10b981,#0ea5e9)" }}>
+                    <JetIcon size={18} />
+                  </div>
+                  <div>
+                    <div className="modal-name">{selectedJourney.studentName}</div>
+                    <div className="modal-sub">{selectedJourney.studentEmail} • {selectedJourney.phone}</div>
+                  </div>
+                </div>
+                <button className="modal-x" onClick={() => setSelectedJourney(null)}><SvgClose size={14} /></button>
+              </div>
+              <div className="acrm-modal-body">
+                <div className="acrm-flight-route-box">
+                  <div>
+                    <span className="acrm-fr-lbl">FROM</span>
+                    <strong className="acrm-fr-val">{originText}</strong>
+                  </div>
+                  <div style={{ textAlign: "right" }}>
+                    <span className="acrm-fr-lbl">DESTINATION</span>
+                    <strong className="acrm-fr-val">{selectedJourney.destination || selectedJourney.nameOfPath}</strong>
+                  </div>
+                </div>
+
+                <div className="acrm-runway-wrap">
+                  <div className="acrm-runway-track">
+                    <div className="acrm-runway-fill" style={{ width: `${pct}%` }} />
+                    <div className="acrm-runway-jet" style={{ left: `${jetLeft}%` }}>
+                      <JetIcon size={14} />
+                    </div>
+                  </div>
+                  <div className="acrm-runway-labels">
+                    <span>0 {s.unit || "mo"}</span>
+                    <strong>{pct}% Flight Complete</strong>
+                    <span>{s.totalDistance ?? 0} {s.unit || "mo"}</span>
+                  </div>
+                </div>
+
+                <div className="acrm-telemetry-4">
+                  <div className="acrm-t-tile">
+                    <span>Distance Covered</span>
+                    <strong>{s.completedDistance ?? 0} / {s.totalDistance ?? 0} {s.unit || "mo"}</strong>
+                  </div>
+                  <div className="acrm-t-tile">
+                    <span>Remaining</span>
+                    <strong>{s.remainingDistance ?? 0} {s.unit || "mo"}</strong>
+                  </div>
+                  <div className="acrm-t-tile">
+                    <span>Flight Speed</span>
+                    <strong>{s.velocityPerWeek ? `${s.velocityPerWeek} ${s.unit || "mo"}/wk` : "Calibrating"}</strong>
+                  </div>
+                  <div className="acrm-t-tile">
+                    <span>Dynamic ETA</span>
+                    <strong>{s.etaText || "Calibrating pace"}</strong>
+                  </div>
+                </div>
+
+                <div className="acrm-wp-card">
+                  <div>
+                    <span className="acrm-wp-tag">Current Waypoint</span>
+                    <p>{s.currentWaypoint ? `Step ${s.currentWaypoint.stepNumber}: ${s.currentWaypoint.title}` : "—"}</p>
+                  </div>
+                  {s.nextWaypoint && (
+                    <div>
+                      <span className="acrm-wp-tag">Next Waypoint</span>
+                      <p>Step {s.nextWaypoint.stepNumber}: {s.nextWaypoint.title}</p>
+                    </div>
+                  )}
+                  <div className="acrm-wp-meta">
+                    <span>Steps: {selectedJourney.completedStepsCount} / {selectedJourney.totalSteps}</span>
+                    <span>Path Creator: {selectedJourney.pathCreatorEmail}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };

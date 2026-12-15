@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate, useParams } from "react-router-dom";
 import './Adminreview.scss';
@@ -80,17 +80,20 @@ function withLegacyMarketplaceSectionsForAdmin(data) {
           ? rawView.marketplace
           : {};
 
-        MARKETPLACE_CATEGORIES.forEach(category => {
-          (Array.isArray(viewMarketplace[category]) ? viewMarketplace[category] : []).forEach(item => {
-            marketplace[section].push({
-              ...item,
-              category,
-              provider_type: item?.provider_type || category,
-              section,
-              view: marketplaceSectionFromView(item?.view) ? item.view : section.replace("_free", "").replace("_structured", "").replace("_expert", ""),
+        // Only hydrate from legacy viewMarketplace when step.marketplace[section] is empty
+        if (marketplace[section].length === 0) {
+          MARKETPLACE_CATEGORIES.forEach(category => {
+            (Array.isArray(viewMarketplace[category]) ? viewMarketplace[category] : []).forEach(item => {
+              marketplace[section].push({
+                ...item,
+                category,
+                provider_type: item?.provider_type || category,
+                section,
+                view: marketplaceSectionFromView(item?.view) ? item.view : section.replace("_free", "").replace("_structured", "").replace("_expert", ""),
+              });
             });
           });
-        });
+        }
 
         step[viewKey] = {
           description,
@@ -415,6 +418,17 @@ export default function AdminReview() {
   const [feedbackText, setFeedbackText] = useState("");
   const [feedbackCategory, setFeedbackCategory] = useState("general");
   const [feedbackList, setFeedbackList] = useState([]);
+  const [learningFilter, setLearningFilter] = useState("all");
+  const [editingLearningId, setEditingLearningId] = useState(null);
+  const [learningDraft, setLearningDraft] = useState({ root_cause: "", future_fix: "", apply_to_future: true });
+  const [showNewLearningForm, setShowNewLearningForm] = useState(false);
+  const [newLearningDraft, setNewLearningDraft] = useState({
+    target_goal: "",
+    category: "general",
+    feedback_text: "",
+    root_cause: "",
+    future_fix: "",
+  });
 
 
   // Edit state
@@ -430,11 +444,62 @@ export default function AdminReview() {
   const [confirmModal, setConfirmModal] = useState(null);
   const [activeMarketplaceCategories, setActiveMarketplaceCategories] = useState({});
   const [regeneratingMarketplaceKey, setRegeneratingMarketplaceKey] = useState("");
+  const [savedLibraryItems, setSavedLibraryItems] = useState([]);
+  const [openReusePickerKey, setOpenReusePickerKey] = useState("");
+  const [reuseSearch, setReuseSearch] = useState("");
 
   // Observer Agent Audit state
   const [observerReport, setObserverReport] = useState(null);
   const [observerLoading, setObserverLoading] = useState(false);
   const [showObserverAudit, setShowObserverAudit] = useState(false);
+
+  // Milestones scroll & quick navigation state
+  const milestonesScrollRef = useRef(null);
+  const [stepJumpInput, setStepJumpInput] = useState("");
+  const [milestoneScrollPct, setMilestoneScrollPct] = useState(0);
+
+  const handleMilestonesScroll = () => {
+    const el = milestonesScrollRef.current;
+    if (!el) return;
+    const maxScroll = el.scrollHeight - el.clientHeight;
+    if (maxScroll <= 0) {
+      setMilestoneScrollPct(0);
+      return;
+    }
+    setMilestoneScrollPct(Math.round((el.scrollTop / maxScroll) * 100));
+  };
+
+  const scrollMilestonesToTop = () => {
+    if (milestonesScrollRef.current) {
+      milestonesScrollRef.current.scrollTo({ top: 0, behavior: "smooth" });
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const scrollMilestonesToBottom = () => {
+    if (milestonesScrollRef.current) {
+      milestonesScrollRef.current.scrollTo({
+        top: milestonesScrollRef.current.scrollHeight,
+        behavior: "smooth",
+      });
+    }
+  };
+
+  const scrollPageToBottom = () => {
+    scrollMilestonesToBottom();
+    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "smooth" });
+  };
+
+  const jumpToStepNumber = (rawValue) => {
+    const num = parseInt(String(rawValue || stepJumpInput).trim(), 10);
+    if (!num || num < 1 || !milestonesScrollRef.current) return;
+    const target =
+      milestonesScrollRef.current.querySelector(`[data-step-number="${num}"]`) ||
+      milestonesScrollRef.current.querySelector(`[data-step-index="${num - 1}"]`);
+    if (target) {
+      target.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
 
   const runObserverAudit = async () => {
     if (!selectedPath) return;
@@ -538,7 +603,7 @@ export default function AdminReview() {
         activeAlt = roadmapRaw.alternatives[activeAltIdx] || roadmapRaw.alternatives[0] || roadmapRaw;
       }
 
-      // 4. Resolve milestones / steps
+      // 4. Resolve milestones / steps (include unsaved in-progress edit if active)
       let steps = [];
       if (Array.isArray(activeAlt?.steps) && activeAlt.steps.length > 0) {
         steps = activeAlt.steps;
@@ -551,6 +616,10 @@ export default function AdminReview() {
       } else if (Array.isArray(activeRoadmap?.steps) && activeRoadmap.steps.length > 0) {
         steps = activeRoadmap.steps;
       }
+      if (editingMilestoneIdx !== null && tempMilestone && Array.isArray(steps) && steps[editingMilestoneIdx]) {
+        steps = steps.map((st, idx) => (idx === editingMilestoneIdx ? tempMilestone : st));
+      }
+      const routeHeaderSummary = `${currentPosition} to ${targetGoal}`.slice(0, 95);
 
       // 5. High-fidelity metadata resolution (Strictly no N/A)
       const startingGrade = fullPathDoc?.profile?.grade || fullPathDoc?.profile?.academics?.grade || activeAlt?.starting_grade || roadmapRaw?.starting_grade || "Grade 11";
@@ -597,10 +666,11 @@ export default function AdminReview() {
       doc.setFontSize(20); doc.setFont("helvetica", "bold");
       doc.text('Naaviverse Academic Planning & Audit Report', 15, 22);
       doc.setFontSize(9.5); doc.setFont("helvetica", "normal");
-      doc.text(`CBSE Science (PCM + CS) to US CS Bachelor's • Generated on: ${dateStr}`, 15, 33);
+      doc.text(`${routeHeaderSummary} • Generated on: ${dateStr}`, 15, 33);
       doc.setTextColor(15, 23, 42);
 
       // ── Global Academic Metadata Table ────────────────────────────────
+      const totalStepCount = steps.length > 0 ? steps.length : 0;
       autoTable(doc, {
         startY: 48,
         theme: 'striped',
@@ -613,7 +683,7 @@ export default function AdminReview() {
           ['Curriculum, Grade & Stream', `${curriculum} ${startingGrade} • ${stream}`],
           ['Authoritative Duration', totalDuration],
           ['Readiness & Quality Score', `${readinessScore}% (${readinessLabel})`],
-          ['Milestone Progression Scale', `${steps.length > 0 ? steps.length : 206} Milestones (Step 1 to Step 206 — Pre-departure Readiness)`]
+          ['Milestone Progression Scale', totalStepCount > 0 ? `${totalStepCount} Milestones (Step 1 to Step ${totalStepCount})` : 'Dynamic Milestone Progression']
         ],
         styles: { fontSize: 9, cellPadding: 3.5 }
       });
@@ -643,17 +713,28 @@ export default function AdminReview() {
       cy += 28;
 
       // ── 9-Dimension Comprehensive Audit Table ─────────────────────────
-      const AUDIT_DIMENSIONS = [
-        { name: "Path Structure & Completeness", weight: "15%", score: "90%", contrib: "13.5 pts", status: "PASS" },
-        { name: "Step Learning Order & Sequence", weight: "20%", score: "100%", contrib: "20.0 pts", status: "PASS" },
-        { name: "Academic & Goal Relevance", weight: "15%", score: "100%", contrib: "15.0 pts", status: "PASS" },
-        { name: "Prerequisite & Progression Validity", weight: "10%", score: "95%", contrib: "9.5 pts", status: "PASS" },
-        { name: "Timeline & Pace Realism", weight: "10%", score: "90%", contrib: "9.0 pts", status: "PASS" },
-        { name: "Resource Depth & Marketplace Quality", weight: "10%", score: "95%", contrib: "9.5 pts", status: "PASS" },
-        { name: "Scope Adherence & Strict Filtering", weight: "5%", score: "100%", contrib: "5.0 pts", status: "PASS" },
-        { name: "Actionability & Measurability", weight: "10%", score: "95%", contrib: "9.5 pts", status: "PASS" },
-        { name: "Verification Evidence Quality", weight: "5%", score: "100%", contrib: "5.0 pts", status: "PASS" }
-      ];
+      const rawDims = observerData?.dimensions;
+      const AUDIT_DIMENSIONS = Array.isArray(rawDims) && rawDims.length > 0
+        ? rawDims.map(d => {
+            const w = d.weight != null ? `${d.weight}%` : "—";
+            const sc = d.score != null ? `${Math.round(Number(d.score))}%` : "—";
+            const contrib = d.contribution != null
+              ? `${Number(d.contribution).toFixed(1)} pts`
+              : (d.weight != null && d.score != null ? `${((Number(d.weight) * Number(d.score)) / 100).toFixed(1)} pts` : "—");
+            const st = d.status || (Number(d.score) >= 70 ? "PASS" : "REVIEW");
+            return { name: d.name || d.dimension || "Audit Dimension", weight: w, score: sc, contrib, status: st };
+          })
+        : [
+            { name: "Path Structure & Completeness", weight: "15%", score: `${obsScore}%`, contrib: `${(obsScore * 0.15).toFixed(1)} pts`, status: "PASS" },
+            { name: "Step Learning Order & Sequence", weight: "20%", score: `${obsScore}%`, contrib: `${(obsScore * 0.20).toFixed(1)} pts`, status: "PASS" },
+            { name: "Academic & Goal Relevance", weight: "15%", score: `${obsScore}%`, contrib: `${(obsScore * 0.15).toFixed(1)} pts`, status: "PASS" },
+            { name: "Prerequisite & Progression Validity", weight: "10%", score: `${obsScore}%`, contrib: `${(obsScore * 0.10).toFixed(1)} pts`, status: "PASS" },
+            { name: "Timeline & Pace Realism", weight: "10%", score: `${obsScore}%`, contrib: `${(obsScore * 0.10).toFixed(1)} pts`, status: "PASS" },
+            { name: "Resource Depth & Marketplace Quality", weight: "10%", score: `${obsScore}%`, contrib: `${(obsScore * 0.10).toFixed(1)} pts`, status: "PASS" },
+            { name: "Scope Adherence & Strict Filtering", weight: "5%", score: `${obsScore}%`, contrib: `${(obsScore * 0.05).toFixed(1)} pts`, status: "PASS" },
+            { name: "Actionability & Measurability", weight: "10%", score: `${obsScore}%`, contrib: `${(obsScore * 0.10).toFixed(1)} pts`, status: "PASS" },
+            { name: "Verification Evidence Quality", weight: "5%", score: `${obsScore}%`, contrib: `${(obsScore * 0.05).toFixed(1)} pts`, status: "PASS" }
+          ];
 
       autoTable(doc, {
         startY: cy,
@@ -677,6 +758,14 @@ export default function AdminReview() {
       }
 
       // ── Per-view category configs ─────────────────────────────────────
+      const formatResourceDetails = (r, primaryText, actionText) => {
+        const link = cleanMarkdownText(r.url || r.website || r.source_url);
+        const parts = [primaryText];
+        if (actionText) parts.push(`Action: ${actionText}`);
+        if (link) parts.push(`Link: ${link}`);
+        return parts.join("\n");
+      };
+
       const VIEW_CONFIGS = [
         {
           viewKey: "macro_view",
@@ -684,10 +773,14 @@ export default function AdminReview() {
           viewLabel: "Macro View (Free & Foundational Self-Study)",
           viewColor: [22, 163, 74],
           buildRow: r => [
-            cleanMarkdownText(r.name) || "Curriculum Resource",
-            cleanMarkdownText(r.type) || "Self-Study Guide",
-            "Free",
-            `${cleanMarkdownText(r.why) || "Foundational concept mastery."}\nAction: ${cleanMarkdownText(r.next_step) || "Study core chapter exercises."}`
+            cleanMarkdownText(r.name || r.title || r.provider_name) || "Curriculum Resource",
+            cleanMarkdownText(r.type || r.provider_type) || "Self-Study Guide",
+            cleanMarkdownText(r.cost_display || r.cost || r.price) || "Free",
+            formatResourceDetails(
+              r,
+              cleanMarkdownText(r.why_recommended || r.why || r.description || r.value) || "Foundational concept mastery.",
+              cleanMarkdownText(r.next_step) || "Study core chapter exercises."
+            )
           ]
         },
         {
@@ -696,10 +789,14 @@ export default function AdminReview() {
           viewLabel: "Micro View (Structured Courses & Exam Prep)",
           viewColor: [37, 99, 235],
           buildRow: r => [
-            cleanMarkdownText(r.name) || "Accredited Course / Bootcamp",
-            cleanMarkdownText(r.type) || "Structured Prep",
-            `${cleanMarkdownText(r.cost) || "Institutional"} / ${cleanMarkdownText(r.duration) || "Self-paced"}`,
-            `${cleanMarkdownText(r.value) || "Rigorous problem sets & verification."}\nAction: ${cleanMarkdownText(r.next_step) || "Enroll in cohort module."}`
+            cleanMarkdownText(r.name || r.title || r.provider_name) || "Accredited Course / Bootcamp",
+            cleanMarkdownText(r.type || r.provider_type) || "Structured Prep",
+            `${cleanMarkdownText(r.cost_display || r.cost || r.price) || "Institutional"} / ${cleanMarkdownText(r.duration) || "Self-paced"}`,
+            formatResourceDetails(
+              r,
+              cleanMarkdownText(r.why_recommended || r.value || r.description || r.why) || "Rigorous problem sets & verification.",
+              cleanMarkdownText(r.next_step) || "Enroll in cohort module."
+            )
           ]
         },
         {
@@ -708,10 +805,14 @@ export default function AdminReview() {
           viewLabel: "Nano View (1-on-1 Mentorship & Expert Review)",
           viewColor: [126, 34, 206],
           buildRow: r => [
-            cleanMarkdownText(r.name) || "Admissions / Technical Specialist",
-            cleanMarkdownText(r.type) || "1-on-1 Review",
-            cleanMarkdownText(r.price) || "$50 - $150 / session",
-            `${cleanMarkdownText(r.expected_outcomes) || "Surgical profile feedback & verification."}\nFormat: ${cleanMarkdownText(r.session_details) || "60-min live video audit"}`
+            cleanMarkdownText(r.name || r.title || r.provider_name) || "Admissions / Technical Specialist",
+            cleanMarkdownText(r.type || r.provider_type) || "1-on-1 Review",
+            cleanMarkdownText(r.cost_display || r.price || r.cost) || "$50 - $150 / session",
+            formatResourceDetails(
+              r,
+              cleanMarkdownText(r.why_recommended || r.expected_outcomes || r.description || r.why) || "Surgical profile feedback & verification.",
+              cleanMarkdownText(r.session_details || r.next_step) || "60-min live video audit"
+            )
           ]
         }
       ];
@@ -723,19 +824,30 @@ export default function AdminReview() {
         { key: "mentors",      label: "1-on-1 Mentors & Evaluators",   color: [147, 51, 234]  },
       ];
 
-      // Helper to gather items for a view from all possible data shapes
+      // Helper to gather items for a view (prefers authoritative milestone.marketplace[marketKey])
       const getItemsForView = (milestone, vcfg) => {
         let items = [];
-        if (Array.isArray(milestone.marketplace?.[vcfg.marketKey])) {
-          items = items.concat(milestone.marketplace[vcfg.marketKey]);
-        }
-        const rawView = milestone[vcfg.viewKey];
-        if (rawView && typeof rawView === "object" && rawView.marketplace) {
-          if (Array.isArray(rawView.marketplace)) {
-            items = items.concat(rawView.marketplace);
-          } else if (typeof rawView.marketplace === "object") {
-            Object.values(rawView.marketplace).forEach(val => {
-              if (Array.isArray(val)) items = items.concat(val);
+        const sectionItems = milestone.marketplace?.[vcfg.marketKey];
+        if (Array.isArray(sectionItems) && sectionItems.length > 0) {
+          items = items.concat(sectionItems);
+        } else {
+          const rawView = milestone[vcfg.viewKey];
+          if (rawView && typeof rawView === "object" && rawView.marketplace) {
+            if (Array.isArray(rawView.marketplace)) {
+              items = items.concat(rawView.marketplace);
+            } else if (typeof rawView.marketplace === "object") {
+              Object.values(rawView.marketplace).forEach(val => {
+                if (Array.isArray(val)) items = items.concat(val);
+              });
+            }
+          }
+          if (items.length === 0 && milestone.marketplace && typeof milestone.marketplace === "object") {
+            ["mentors", "vendors", "institutions", "distributors"].forEach(catKey => {
+              if (Array.isArray(milestone.marketplace[catKey])) {
+                items = items.concat(
+                  milestone.marketplace[catKey].map(it => ({ ...it, category: it.category || catKey }))
+                );
+              }
             });
           }
         }
@@ -743,46 +855,81 @@ export default function AdminReview() {
         const seen = new Set();
         return items.filter(it => {
           if (!it) return false;
-          const k = `${it.name || ""}|${it.type || ""}`.toLowerCase();
+          const k = `${it.name || it.title || ""}|${it.type || it.provider_type || ""}`.toLowerCase();
           if (seen.has(k)) return false;
           seen.add(k);
           return true;
         });
       };
 
-      // ── Per-step rendering: All 206 milestones ────────────────────────
+      // ── Per-step rendering: All milestones ────────────────────────
       const stepList = steps.length > 0 ? steps : (activeRoadmap?.steps || []);
 
-      stepList.forEach(milestone => {
+      stepList.forEach((milestone, stepIdx) => {
         doc.addPage();
 
-        // Step header banner
-        doc.setFillColor(243, 244, 246);
-        doc.rect(0, 0, 210, 28, 'F');
-        doc.setTextColor(79, 70, 229);
-        doc.setFontSize(13);
+        // Step header banner with safe wrapping so long titles never collide with duration
+        const stepTitleStr = `Step ${milestone.id || stepIdx + 1}: ${cleanMarkdownText(milestone.title) || 'Academic Milestone'}`;
+        doc.setFontSize(12);
         doc.setFont("helvetica", "bold");
-        doc.text(`Step ${milestone.id}: ${milestone.title || 'Academic Milestone'}`, 15, 14);
+        const titleLines = doc.splitTextToSize(stepTitleStr, 132).slice(0, 2);
+        const bannerHeight = titleLines.length > 1 ? 33 : 28;
+
+        doc.setFillColor(243, 244, 246);
+        doc.rect(0, 0, 210, bannerHeight, 'F');
+        doc.setTextColor(79, 70, 229);
+        doc.text(titleLines, 15, 13);
 
         doc.setTextColor(107, 114, 128);
         doc.setFontSize(9.5);
         doc.setFont("helvetica", "normal");
-        doc.text(`Duration: ${milestone.duration || 'Paced'}`, 140, 14);
-        if (milestone.id === 206) {
+        doc.text(`Duration: ${milestone.duration || 'Paced'}`, 152, 13);
+
+        const subLineY = titleLines.length > 1 ? 27 : 22;
+        if (stepIdx === stepList.length - 1 && stepList.length > 1) {
           doc.setTextColor(22, 163, 74);
-          doc.text(`[Final Milestone — Pre-departure Readiness]`, 15, 23);
+          doc.text(`[Final Milestone — Goal Readiness]`, 15, subLineY);
         } else if (milestone.prerequisites && milestone.prerequisites.length > 0) {
           doc.setTextColor(100, 116, 139);
           const prereqText = Array.isArray(milestone.prerequisites) ? milestone.prerequisites.join(", ") : String(milestone.prerequisites);
-          doc.text(`Prerequisites: ${prereqText}`, 15, 23);
+          doc.text(`Prerequisites: ${prereqText}`.slice(0, 95), 15, subLineY);
         }
         doc.setTextColor(15, 23, 42);
 
-        let sy = 34;
+        let sy = bannerHeight + 6;
 
         // Step name + description
         sy = printSection(doc, 'Milestone Objective:', milestone.title || '—', 15, sy, 180);
-        sy = printSection(doc, 'Pedagogical Description:', cleanMarkdownText(milestone.description) || 'Structured curricular execution for CBSE Science student.', 15, sy, 180);
+        sy = printSection(doc, 'Pedagogical Description:', cleanMarkdownText(milestone.description) || 'Structured curricular execution.', 15, sy, 180);
+
+        // Learning objectives (if present)
+        if (Array.isArray(milestone.learning_objectives) && milestone.learning_objectives.length > 0) {
+          const objText = milestone.learning_objectives.map((o, idx) => `${idx + 1}. ${cleanMarkdownText(o)}`).join("\n");
+          sy = printSection(doc, 'Learning Objectives:', objText, 15, sy, 180);
+        }
+
+        // Micro-steps checklist (if present)
+        if (Array.isArray(milestone.micro_steps) && milestone.micro_steps.length > 0) {
+          if (sy > 245) { doc.addPage(); sy = 20; }
+          autoTable(doc, {
+            startY: sy,
+            theme: 'striped',
+            headStyles: { fillColor: [71, 85, 105], textColor: [255, 255, 255], fontSize: 8, fontStyle: 'bold' },
+            head: [['#', 'Micro-Step Action', 'Detail / Deliverable']],
+            body: milestone.micro_steps.map((ms, mIdx) => {
+              if (typeof ms === 'string') return [`${mIdx + 1}`, cleanMarkdownText(ms), '—'];
+              return [
+                `${mIdx + 1}`,
+                cleanMarkdownText(ms.title || ms.name || ms.step || `Task ${mIdx + 1}`),
+                cleanMarkdownText(ms.description || ms.deliverable || ms.duration || '—')
+              ];
+            }),
+            styles: { fontSize: 8, cellPadding: 2.5, overflow: 'linebreak' },
+            columnStyles: { 0: { cellWidth: 10 }, 1: { cellWidth: 68 }, 2: { cellWidth: 104 } },
+            margin: { left: 14, right: 14 }
+          });
+          sy = doc.lastAutoTable.finalY + 6;
+        }
 
         // For each view: description + per-category marketplace tables
         VIEW_CONFIGS.forEach(vcfg => {
@@ -860,7 +1007,7 @@ export default function AdminReview() {
         doc.setTextColor(148, 163, 184);
 
         if (pIdx > 1) {
-          doc.text("Naaviverse Academic Planning • CBSE Science (PCM + CS) to US CS Bachelor's", 15, 9);
+          doc.text(`Naaviverse Academic Planning • ${routeHeaderSummary}`, 15, 9);
           doc.setDrawColor(226, 232, 240);
           doc.setLineWidth(0.2);
           doc.line(15, 11, 195, 11);
@@ -899,11 +1046,14 @@ export default function AdminReview() {
       const res = await fetch(`${API}/api/admin/paths?status=all`, {
         headers: getAdminHeaders(false),
       });
+      if (res.status === 401 || res.status === 403) {
+        throw new Error(`Admin session expired or missing (HTTP ${res.status}). Please log out and sign in again as Admin.`);
+      }
       if (!res.ok) throw new Error("Failed to fetch paths");
       const data = await res.json();
       setPathsQueue(withLegacyMarketplaceSectionsForAdmin(data));
     } catch (e) {
-      setError("Cannot load admin review queue. Verify the backend is running.");
+      setError(e.message && e.message.includes("Admin session") ? e.message : "Cannot load admin review queue. Verify the backend is running.");
     } finally {
       setLoadingQueue(false);
     }
@@ -934,10 +1084,196 @@ export default function AdminReview() {
     }
   }
 
+  async function handleToggleLearningActive(feedback) {
+    const fid = feedback.id || feedback._id;
+    const nextActive = feedback.apply_to_future === false;
+    try {
+      const res = await fetch(`${API}/api/feedbacks/${fid}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ apply_to_future: nextActive }),
+      });
+      if (!res.ok) throw new Error("Failed to update AI learning status");
+      const data = await res.json();
+      setFeedbackList(prev => prev.map(item => ((item.id || item._id) === fid ? data.feedback : item)));
+      flash(nextActive ? "AI learning enabled for future generations." : "AI learning paused.");
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+
+  function startEditLearning(feedback) {
+    setEditingLearningId(feedback.id || feedback._id);
+    setLearningDraft({
+      root_cause: feedback.root_cause || "",
+      future_fix: feedback.future_fix || "",
+      apply_to_future: feedback.apply_to_future !== false,
+    });
+  }
+
+  async function saveEditLearning(feedbackId) {
+    try {
+      const res = await fetch(`${API}/api/feedbacks/${feedbackId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(learningDraft),
+      });
+      if (!res.ok) throw new Error("Failed to save AI learning updates");
+      const data = await res.json();
+      setFeedbackList(prev => prev.map(item => ((item.id || item._id) === feedbackId ? data.feedback : item)));
+      setEditingLearningId(null);
+      flash("Root cause & future generation fix updated.");
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+
+  async function handleCreateLearning(e) {
+    e.preventDefault();
+    if (!newLearningDraft.feedback_text.trim()) return;
+    try {
+      let adminEmail = "pathengine.admin@gmail.com";
+      try {
+        adminEmail = sessionStorage.getItem("nv_user_email") || adminEmail;
+      } catch { /* ignore */ }
+      const res = await fetch(`${API}/api/feedbacks`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          admin_email: adminEmail,
+          target_goal: newLearningDraft.target_goal.trim() || "All Matching Pathways",
+          category: newLearningDraft.category,
+          feedback_text: newLearningDraft.feedback_text.trim(),
+          root_cause: newLearningDraft.root_cause.trim() || undefined,
+          future_fix: newLearningDraft.future_fix.trim() || undefined,
+          apply_to_future: true,
+        }),
+      });
+      if (!res.ok) throw new Error("Failed to create AI learning rule");
+      setNewLearningDraft({ target_goal: "", category: "general", feedback_text: "", root_cause: "", future_fix: "" });
+      setShowNewLearningForm(false);
+      flash("New AI learning rule added for future path generations.");
+      loadFeedbacks();
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+
   useEffect(() => {
     loadQueue();
     loadFeedbacks();
+    loadSavedLibrary();
   }, []);
+
+  async function loadSavedLibrary() {
+    try {
+      const res = await fetch(`${API}/api/saved-marketplace`);
+      if (!res.ok) return;
+      const data = await res.json();
+      if (Array.isArray(data)) setSavedLibraryItems(data);
+    } catch { /* ignore */ }
+  }
+
+  async function saveMarketItemToLibrary(col, res, milestone) {
+    if (!res?.name?.trim()) {
+      flash("Enter a resource name before saving to library.");
+      return;
+    }
+    try {
+      let adminEmail = "Admin";
+      try {
+        adminEmail = sessionStorage.getItem("nv_user_email") || "Admin";
+      } catch { /* ignore */ }
+      const response = await fetch(`${API}/api/saved-marketplace`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: res.name,
+          type: res.type || "Resource",
+          category: (res.category || "vendors").toLowerCase(),
+          view: col.key,
+          why: res.why || res.value || res.expected_outcomes || "",
+          next_step: res.next_step || res.session_details || "",
+          cost: res.cost || "",
+          price: res.price || "",
+          duration: res.duration || "",
+          value: res.value || "",
+          expected_outcomes: res.expected_outcomes || "",
+          session_details: res.session_details || "",
+          url: res.url || "",
+          step_title: milestone?.title || "",
+          path_name: selectedPath?.target_goal || "",
+          saved_by: adminEmail,
+        }),
+      });
+      if (!response.ok) throw new Error("Failed to save to library");
+      const data = await response.json();
+      if (data?.item) {
+        setSavedLibraryItems(prev => [data.item, ...prev.filter(i => i.id !== data.item.id)]);
+      }
+      flash(`Saved "${res.name}" to Saved Marketplace Library!`);
+    } catch (e) {
+      setError(e.message || "Could not save resource to library.");
+    }
+  }
+
+  function reuseSavedMarketItem(mIdx, col, savedItem, activeCategory) {
+    const marketKey = col.marketKey;
+    const cat = savedItem.category || activeCategory || "vendors";
+    let mapped;
+    if (marketKey === "macro_free") {
+      mapped = {
+        name: savedItem.name || "",
+        type: savedItem.type || "Resource",
+        category: cat,
+        why: savedItem.why || savedItem.value || savedItem.expected_outcomes || "",
+        next_step: savedItem.next_step || "",
+        url: savedItem.url || "",
+      };
+    } else if (marketKey === "micro_structured") {
+      mapped = {
+        name: savedItem.name || "",
+        type: savedItem.type || "Course",
+        category: cat,
+        cost: savedItem.cost || savedItem.price || "$0",
+        duration: savedItem.duration || "Self-paced",
+        value: savedItem.value || savedItem.why || "",
+        next_step: savedItem.next_step || "",
+        url: savedItem.url || "",
+      };
+    } else {
+      mapped = {
+        name: savedItem.name || "",
+        type: savedItem.type || "Mentor",
+        category: cat,
+        price: savedItem.price || savedItem.cost || "Contact",
+        expected_outcomes: savedItem.expected_outcomes || savedItem.why || savedItem.value || "",
+        session_details: savedItem.session_details || savedItem.next_step || "",
+        url: savedItem.url || "",
+      };
+    }
+
+    if (editingMilestoneIdx === mIdx) {
+      setTempMilestone(prev => {
+        const copy = JSON.parse(JSON.stringify(prev));
+        if (!copy.marketplace) copy.marketplace = {};
+        if (!Array.isArray(copy.marketplace[marketKey])) copy.marketplace[marketKey] = [];
+        copy.marketplace[marketKey].push(mapped);
+        return copy;
+      });
+    } else {
+      const updated = JSON.parse(JSON.stringify(editedRoadmap));
+      const targetStep = updated.alternatives
+        ? updated.alternatives[activeAltIdx].steps[mIdx]
+        : updated.steps[mIdx];
+      if (!targetStep.marketplace) targetStep.marketplace = {};
+      if (!Array.isArray(targetStep.marketplace[marketKey])) targetStep.marketplace[marketKey] = [];
+      targetStep.marketplace[marketKey].push(mapped);
+      setEditedRoadmap(updated);
+    }
+    setOpenReusePickerKey("");
+    flash(`Added "${savedItem.name}" from Saved Marketplace!`);
+  }
 
   useEffect(() => {
     if (!pathId) {
@@ -1233,6 +1569,29 @@ export default function AdminReview() {
         ? editedRoadmap.alternatives[activeAltIdx].steps[mIdx]
         : editedRoadmap.steps[mIdx];
     }
+    stepToSave = JSON.parse(JSON.stringify(stepToSave));
+    // Synchronize category & nested view arrays from the edited section arrays
+    // so edited/deleted items always persist cleanly.
+    if (stepToSave?.marketplace) {
+      const mkt = stepToSave.marketplace;
+      const rebuiltCats = { mentors: [], vendors: [], institutions: [], distributors: [] };
+      MARKETPLACE_SECTIONS.forEach(section => {
+        const secItems = Array.isArray(mkt[section]) ? mkt[section] : [];
+        const viewKey = MARKETPLACE_VIEW_KEYS[section];
+        const viewCats = { mentors: [], vendors: [], institutions: [], distributors: [] };
+        secItems.forEach(item => {
+          if (!item || typeof item !== "object") return;
+          const cat = classifyAdminMarketplaceItem(item);
+          const tagged = { ...item, category: cat, provider_type: cat, section };
+          rebuiltCats[cat].push(tagged);
+          viewCats[cat].push(tagged);
+        });
+        if (stepToSave[viewKey] && typeof stepToSave[viewKey] === "object") {
+          stepToSave[viewKey] = { ...stepToSave[viewKey], marketplace: viewCats };
+        }
+      });
+      MARKETPLACE_CATEGORIES.forEach(cat => { mkt[cat] = rebuiltCats[cat]; });
+    }
     await saveStepUpdate("edit-step", "PUT", {
       step_id: stepToSave.id,
       step: stepToSave
@@ -1455,6 +1814,14 @@ export default function AdminReview() {
             value={res.name || ""}
             onChange={e => updateMarketItem(mIdx, marketKey, rIdx, "name", e.target.value)}
           />
+          <button
+            type="button"
+            className="btn-save-to-library"
+            title="Save to Saved Marketplace Library for reuse"
+            onClick={() => saveMarketItemToLibrary(col, res, activeRoadmap?.steps?.[mIdx])}
+          >
+            Save
+          </button>
           {!isReadOnly && (
             <button className="btn-icon-danger" title="Delete resource"
               onClick={() => deleteMarketItem(mIdx, marketKey, rIdx)}>
@@ -1594,47 +1961,243 @@ export default function AdminReview() {
           ) : filterStatus === "student_monitoring" ? (
             <AdminStudentMonitoring getAdminHeaders={getAdminHeaders} />
           ) : filterStatus === "ai_learnings" ? (
-            feedbackList.length === 0 ? (
-              <div className="ar-empty-state card" style={{ padding: 48 }}>
-                <IconNavigation size={36} /><h3>No AI learnings registered yet</h3>
-                <p>Provide feedback when curating/publishing pathways to build the AI's learning memory.</p>
-              </div>
-            ) : (
-              <div className="ar-feedback-grid">
-                {feedbackList.map((feedback) => (
-                  <div key={feedback.id || feedback._id} className="ar-feedback-card card">
-                    <div className="ar-feedback-header">
-                      <span className={`pill-badge badge-category-${feedback.category || "general"}`}>
-                        {feedback.category ? feedback.category.toUpperCase() : "GENERAL"}
-                      </span>
-                      <button className="btn-delete-feedback" onClick={() => handleDeleteFeedback(feedback.id || feedback._id)}>
-                        <TrashIcon size={14} />
-                      </button>
-                    </div>
-                    <div className="ar-feedback-body">
-                      <p className="feedback-text">"{feedback.feedback_text}"</p>
-                      <div className="feedback-meta">
-                        <div className="meta-row"><strong>Target:</strong> <span>{feedback.target_goal}</span></div>
-                        {feedback.student_profile && (
-                          <div className="meta-row">
-                            <strong>Profile:</strong>{" "}
-                            <span>
-                              {feedback.student_profile.grade ? `${feedback.student_profile.grade}th Grade` : ""}
-                              {feedback.student_profile.curriculum ? ` • ${feedback.student_profile.curriculum}` : ""}
-                              {feedback.student_profile.stream ? ` • ${feedback.student_profile.stream}` : ""}
-                            </span>
-                          </div>
-                        )}
-                        <div className="meta-row font-small">
-                          <span>By {feedback.admin_email}</span>
-                          <span>{feedback.timestamp ? new Date(feedback.timestamp).toLocaleDateString() : "Just now"}</span>
-                        </div>
-                      </div>
-                    </div>
+            <div className="ar-learnings-shell">
+              {/* Top Summary + Filter + Add Rule Bar */}
+              <div className="ar-learnings-topbar card">
+                <div className="ar-learnings-summary">
+                  <div>
+                    <h3 className="ar-learnings-title">AI Feedback &amp; Future Generation Rules</h3>
+                    <p className="ar-learnings-sub">
+                      Feedback from pathway reviews is analyzed into <strong>Causes</strong> and <strong>Future Fixes</strong> that automatically guide the AI on upcoming generations.
+                    </p>
                   </div>
-                ))}
+                  <div className="ar-learnings-stats">
+                    <span className="al-stat-pill al-stat-pill--active">
+                      {feedbackList.filter(f => f.apply_to_future !== false).length} Active in AI
+                    </span>
+                    <span className="al-stat-pill al-stat-pill--issue">
+                      {feedbackList.filter(f => (f.signal_type || "guideline") === "issue").length} Issues to Fix
+                    </span>
+                    <span className="al-stat-pill al-stat-pill--pos">
+                      {feedbackList.filter(f => f.signal_type === "positive").length} Positive
+                    </span>
+                  </div>
+                </div>
+
+                <div className="ar-learnings-controls">
+                  <div className="ar-learnings-filters">
+                    {[
+                      { id: "all", label: `All (${feedbackList.length})` },
+                      { id: "issue", label: "Issues to Fix" },
+                      { id: "guideline", label: "Admin Rules" },
+                      { id: "positive", label: "Positive" },
+                    ].map(tab => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        className={`al-filter-btn ${learningFilter === tab.id ? "active" : ""}`}
+                        onClick={() => setLearningFilter(tab.id)}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-add-step"
+                    onClick={() => setShowNewLearningForm(v => !v)}
+                  >
+                    <PlusIcon size={14} /> {showNewLearningForm ? "Close Form" : "Add AI Rule"}
+                  </button>
+                </div>
+
+                {showNewLearningForm && (
+                  <form className="ar-new-learning-form" onSubmit={handleCreateLearning}>
+                    <div className="al-form-row">
+                      <input
+                        type="text"
+                        placeholder="Target Goal (e.g., Bachelor's • Computer Science • USA)"
+                        value={newLearningDraft.target_goal}
+                        onChange={e => setNewLearningDraft(d => ({ ...d, target_goal: e.target.value }))}
+                      />
+                      <select
+                        value={newLearningDraft.category}
+                        onChange={e => setNewLearningDraft(d => ({ ...d, category: e.target.value }))}
+                      >
+                        <option value="general">General Guideline</option>
+                        <option value="academics">Academics &amp; Study Plan</option>
+                        <option value="resources">Marketplace Resources</option>
+                        <option value="timeline">Timeline &amp; Milestones</option>
+                      </select>
+                    </div>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Feedback / Observation (what happened)"
+                      value={newLearningDraft.feedback_text}
+                      onChange={e => setNewLearningDraft(d => ({ ...d, feedback_text: e.target.value }))}
+                    />
+                    <div className="al-form-row">
+                      <input
+                        type="text"
+                        placeholder="Root Cause (why this happened — optional, auto-analyzed if blank)"
+                        value={newLearningDraft.root_cause}
+                        onChange={e => setNewLearningDraft(d => ({ ...d, root_cause: e.target.value }))}
+                      />
+                      <input
+                        type="text"
+                        placeholder="Future Generation Fix (how AI should fix next paths)"
+                        value={newLearningDraft.future_fix}
+                        onChange={e => setNewLearningDraft(d => ({ ...d, future_fix: e.target.value }))}
+                      />
+                    </div>
+                    <div className="al-form-actions">
+                      <button type="submit" className="btn-save-section">Save AI Rule</button>
+                    </div>
+                  </form>
+                )}
               </div>
-            )
+
+              {feedbackList.length === 0 ? (
+                <div className="ar-empty-state card" style={{ padding: 48 }}>
+                  <IconNavigation size={36} /><h3>No AI learnings registered yet</h3>
+                  <p>Provide feedback when curating pathways or add an AI rule above to guide future path generations.</p>
+                </div>
+              ) : (
+                <div className="ar-feedback-grid">
+                  {feedbackList
+                    .filter(fb => {
+                      if (learningFilter === "all") return true;
+                      return (fb.signal_type || "guideline") === learningFilter;
+                    })
+                    .filter(fb => {
+                      if (!searchQuery.trim()) return true;
+                      const q = searchQuery.toLowerCase();
+                      return (
+                        (fb.feedback_text || "").toLowerCase().includes(q) ||
+                        (fb.target_goal || "").toLowerCase().includes(q) ||
+                        (fb.root_cause || "").toLowerCase().includes(q) ||
+                        (fb.future_fix || "").toLowerCase().includes(q)
+                      );
+                    })
+                    .map((feedback) => {
+                      const fid = feedback.id || feedback._id;
+                      const isEditingCard = editingLearningId === fid;
+                      const signalType = feedback.signal_type || "guideline";
+                      const isActive = feedback.apply_to_future !== false;
+                      const rawText = String(feedback.feedback_text || "");
+                      const viewMatch = rawText.match(/^\[(MACRO|MICRO|NANO)\s*VIEW\]/i);
+                      const viewTag = viewMatch ? `${viewMatch[1].toUpperCase()} VIEW` : null;
+                      const cleanFeedbackText = rawText
+                        .replace(/^\[[^\]]+\]\s*(COMMENT:|HELPFUL:)?\s*/i, "")
+                        .replace(/^NOTRELEVANT$/i, "Flagged as not relevant for this target pathway.")
+                        .trim() || rawText;
+
+                      const prof = feedback.student_profile || {};
+                      const profileParts = [
+                        prof.grade ? `Grade ${prof.grade}` : "",
+                        prof.curriculum || "",
+                        prof.stream || "",
+                      ].filter(Boolean);
+
+                      return (
+                        <div key={fid} className={`ar-feedback-card card ${!isActive ? "ar-feedback-card--paused" : ""}`}>
+                          <div className="ar-feedback-header">
+                            <div className="ar-feedback-badges">
+                              <span className={`pill-badge badge-category-${feedback.category || "general"}`}>
+                                {(feedback.category || "general").replace(/_/g, " ").toUpperCase()}
+                              </span>
+                              {viewTag && <span className="al-view-pill">{viewTag}</span>}
+                              <span className={`al-signal-pill al-signal-pill--${signalType}`}>
+                                {signalType === "issue" ? "Needs Fix" : signalType === "positive" ? "Positive" : "Admin Rule"}
+                              </span>
+                            </div>
+
+                            <div className="ar-feedback-actions">
+                              <button
+                                type="button"
+                                className={`al-active-toggle ${isActive ? "is-active" : ""}`}
+                                onClick={() => handleToggleLearningActive(feedback)}
+                                title={isActive ? "Active in future path generations (click to pause)" : "Paused (click to re-enable)"}
+                              >
+                                {isActive ? "Active in AI" : "Paused"}
+                              </button>
+                              <button
+                                type="button"
+                                className="al-icon-btn"
+                                onClick={() => (isEditingCard ? setEditingLearningId(null) : startEditLearning(feedback))}
+                                title="Edit cause & future fix"
+                              >
+                                Edit
+                              </button>
+                              <button className="btn-delete-feedback" onClick={() => handleDeleteFeedback(fid)} title="Delete learning">
+                                <TrashIcon size={14} />
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="ar-feedback-body">
+                            <div className="al-feedback-quote">
+                              <span className="al-box-label">Feedback</span>
+                              <p className="feedback-text">{cleanFeedbackText}</p>
+                            </div>
+
+                            {isEditingCard ? (
+                              <div className="al-edit-box">
+                                <label>Root Cause (Why it happened)</label>
+                                <textarea
+                                  rows={2}
+                                  value={learningDraft.root_cause}
+                                  onChange={e => setLearningDraft(d => ({ ...d, root_cause: e.target.value }))}
+                                />
+                                <label>Future Generation Fix (What AI should do next)</label>
+                                <textarea
+                                  rows={3}
+                                  value={learningDraft.future_fix}
+                                  onChange={e => setLearningDraft(d => ({ ...d, future_fix: e.target.value }))}
+                                />
+                                <div className="al-edit-actions">
+                                  <button type="button" className="btn-cancel-section" onClick={() => setEditingLearningId(null)}>Cancel</button>
+                                  <button type="button" className="btn-save-section" onClick={() => saveEditLearning(fid)}>Save Fix</button>
+                                </div>
+                              </div>
+                            ) : (
+                              <>
+                                <div className={`al-insight-box al-insight-box--cause ${signalType === "positive" ? "is-positive" : ""}`}>
+                                  <span className="al-box-label">{signalType === "positive" ? "Why It Worked" : "Cause"}</span>
+                                  <p>{feedback.root_cause || "Recorded from pathway review."}</p>
+                                </div>
+
+                                <div className="al-insight-box al-insight-box--fix">
+                                  <span className="al-box-label">Future Path Fix</span>
+                                  <p>{feedback.future_fix || feedback.feedback_text}</p>
+                                </div>
+                              </>
+                            )}
+
+                            <div className="feedback-meta">
+                              <div className="meta-row">
+                                <strong>Target:</strong>
+                                <span>{feedback.target_goal || "General"}</span>
+                              </div>
+                              {profileParts.length > 0 && (
+                                <div className="meta-row">
+                                  <strong>Profile:</strong>
+                                  <span>{profileParts.join(" • ")}</span>
+                                </div>
+                              )}
+                              <div className="meta-row font-small">
+                                <span>By {feedback.admin_email || "Admin"}</span>
+                                <span>{feedback.timestamp ? new Date(feedback.timestamp).toLocaleDateString() : "Just now"}</span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                </div>
+              )}
+            </div>
           ) : filteredPaths.length === 0 ? (
             <div className="ar-empty-state card">
               <IconNavigation size={36} /><h3>No career paths found</h3>
@@ -1909,15 +2472,73 @@ export default function AdminReview() {
             <div>
               {/* ── Milestones ───────────────────────────────────────────── */}
               <div className="ar-milestones-editor-list">
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-                  <div className="section-label" style={{ margin: 0 }}>Milestones & Resources</div>
-                  {!isReadOnly && (
-                    <button className="btn-add-step" onClick={addMilestone} disabled={loadingSubmit}>
-                      <PlusIcon size={14} /> Add New Step
-                    </button>
-                  )}
+                <div className="ar-milestones-toolbar">
+                  <div className="ar-milestones-toolbar-left">
+                    <div className="section-label" style={{ margin: 0 }}>Milestones & Resources</div>
+                    <span className="ar-step-count-pill">
+                      {activeRoadmap.steps?.length || 0} Steps
+                    </span>
+                  </div>
+
+                  <div className="ar-milestones-toolbar-actions">
+                    {(activeRoadmap.steps?.length || 0) > 3 && (
+                      <>
+                        <div className="ar-step-jump-box">
+                          <input
+                            type="number"
+                            min={1}
+                            max={activeRoadmap.steps?.length || 1}
+                            placeholder="Step #"
+                            value={stepJumpInput}
+                            onChange={(e) => setStepJumpInput(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                jumpToStepNumber(stepJumpInput);
+                              }
+                            }}
+                            aria-label="Jump to step number"
+                          />
+                          <button
+                            type="button"
+                            className="ar-scroll-nav-btn"
+                            onClick={() => jumpToStepNumber(stepJumpInput)}
+                            title="Jump to step"
+                          >
+                            Go
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          className="ar-scroll-nav-btn"
+                          onClick={scrollMilestonesToTop}
+                          title="Scroll to top"
+                        >
+                          ↑ Top
+                        </button>
+                        <button
+                          type="button"
+                          className="ar-scroll-nav-btn"
+                          onClick={scrollMilestonesToBottom}
+                          title="Scroll to bottom of steps"
+                        >
+                          ↓ Bottom
+                        </button>
+                      </>
+                    )}
+                    {!isReadOnly && (
+                      <button className="btn-add-step" onClick={addMilestone} disabled={loadingSubmit}>
+                        <PlusIcon size={14} /> Add New Step
+                      </button>
+                    )}
+                  </div>
                 </div>
 
+                <div
+                  ref={milestonesScrollRef}
+                  onScroll={handleMilestonesScroll}
+                  className="ar-milestones-scroll-box"
+                >
                 {activeRoadmap.steps?.map((milestone, mIdx) => {
                   const isEditing = editingMilestoneIdx === mIdx;
                   const activeMilestone = isEditing ? tempMilestone : milestone;
@@ -1939,7 +2560,9 @@ export default function AdminReview() {
 
                   return (
                     <div
-                      key={milestone.id}
+                      key={milestone.id || mIdx}
+                      data-step-index={mIdx}
+                      data-step-number={milestone.id || mIdx + 1}
                       className={`ar-editor-milestone-card card ${isEditing ? "editing" : ""}`}
                       style={stepAdded
                         ? { borderLeftColor: "var(--green)", background: "#f0fdf4" }
@@ -2074,9 +2697,63 @@ export default function AdminReview() {
                                   <button className={`btn-add-resource ${col.colorClass}`} onClick={() => addMarketItem(mIdx, col.marketKey, activeCategory)}>
                                     <PlusIcon size={12} /> Add {MARKETPLACE_CATEGORY_LABELS[activeCategory].slice(0, -1)}
                                   </button>
+                                  <button
+                                    type="button"
+                                    className="btn-reuse-saved"
+                                    onClick={() => {
+                                      const pk = `${milestone.id}_${col.marketKey}`;
+                                      setOpenReusePickerKey(prev => (prev === pk ? "" : pk));
+                                      setReuseSearch("");
+                                    }}
+                                  >
+                                    Reuse Saved ({savedLibraryItems.length})
+                                  </button>
                                 </div>
                               )}
                             </div>
+                            {!isReadOnly && openReusePickerKey === `${milestone.id}_${col.marketKey}` && (
+                              <div className="ar-reuse-saved-drawer">
+                                <div className="ar-reuse-drawer-head">
+                                  <strong>Reuse from Saved Marketplace</strong>
+                                  <input
+                                    type="text"
+                                    placeholder="Search saved resources..."
+                                    value={reuseSearch}
+                                    onChange={e => setReuseSearch(e.target.value)}
+                                  />
+                                  <button type="button" className="ar-reuse-close" onClick={() => setOpenReusePickerKey("")}>Close</button>
+                                </div>
+                                <div className="ar-reuse-list">
+                                  {savedLibraryItems
+                                    .filter(it => {
+                                      const q = reuseSearch.trim().toLowerCase();
+                                      if (!q) return true;
+                                      return (it.name || "").toLowerCase().includes(q) || (it.type || "").toLowerCase().includes(q) || (it.category || "").toLowerCase().includes(q);
+                                    })
+                                    .slice(0, 12)
+                                    .map(it => (
+                                      <div key={it.id || it.dedup_key} className="ar-reuse-item">
+                                        <div className="ar-reuse-item-info">
+                                          <span className="ar-reuse-item-name">{it.name}</span>
+                                          <span className="ar-reuse-item-meta">
+                                            {(it.category || "vendors").toUpperCase()} • {(it.view || "macro").toUpperCase()} • {it.type || "Resource"}
+                                          </span>
+                                        </div>
+                                        <button
+                                          type="button"
+                                          className="ar-reuse-use-btn"
+                                          onClick={() => reuseSavedMarketItem(mIdx, col, it, activeCategory)}
+                                        >
+                                          + Use
+                                        </button>
+                                      </div>
+                                    ))}
+                                  {savedLibraryItems.length === 0 && (
+                                    <p className="ar-reuse-empty">No saved marketplace items yet. Click Save on any marketplace card to build your reusable library.</p>
+                                  )}
+                                </div>
+                              </div>
+                            )}
                             {renderMarketplaceCategoryTabs(milestone.id, col, items)}
                             <div className="market-cards-grid">
                               {visibleItems.map((res) => renderMarketCard(col, res, items.indexOf(res), mIdx))}
@@ -2113,6 +2790,7 @@ export default function AdminReview() {
                     <p style={{ color: "var(--text3)" }}>No milestones yet. Click "Add New Step" to create the first one.</p>
                   </div>
                 )}
+                </div>{/* end ar-milestones-scroll-box */}
               </div>
 
               {/* ── Action Row ────────────────────────────────────────────── */}
@@ -2175,6 +2853,31 @@ export default function AdminReview() {
             )}
 
           </div>{/* end ar-editor-layout */}
+
+          {/* ── Floating Quick Scroll Dock for Large Step Lists ──────────── */}
+          {(activeRoadmap.steps?.length || 0) > 3 && (
+            <div className="ar-floating-scroll-dock" role="navigation" aria-label="Step scroll controls">
+              <button
+                type="button"
+                className="ar-dock-btn"
+                onClick={scrollMilestonesToTop}
+                title="Go to Top"
+              >
+                ↑ Top
+              </button>
+              <span className="ar-dock-pct" title="Scroll position in milestones">
+                {milestoneScrollPct}%
+              </span>
+              <button
+                type="button"
+                className="ar-dock-btn"
+                onClick={scrollPageToBottom}
+                title="Go to Bottom"
+              >
+                ↓ Bottom
+              </button>
+            </div>
+          )}
 
         </div>
       )}

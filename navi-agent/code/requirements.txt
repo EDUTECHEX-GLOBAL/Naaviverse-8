@@ -6,3 +6,5 @@ motor
 dnspython
 sentence-transformers
 numpy
+boto3
+openpyxl

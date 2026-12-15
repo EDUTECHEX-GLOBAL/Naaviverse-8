@@ -155,10 +155,11 @@ function extractMarketplaceItems(step, stepObjectId, pathObjectId, partnerEmail)
         arr.forEach(item => {
           let mappedCat = 'vendor';
 
-          // 1. Trust explicit category from agent data
-          const explicitCat = (item.category || '').toLowerCase().trim();
-          if (['mentor', 'vendor', 'distributor', 'institution', 'resource'].includes(explicitCat)) {
-            mappedCat = explicitCat === 'resource' ? 'vendor' : explicitCat;
+          // 1. Trust explicit category from agent data (handle plural and singular)
+          const rawCat = (item.category || '').toLowerCase().trim();
+          const singularCat = rawCat.endsWith('s') ? rawCat.slice(0, -1) : rawCat;
+          if (['mentor', 'vendor', 'distributor', 'institution', 'resource'].includes(singularCat)) {
+            mappedCat = singularCat === 'resource' ? 'vendor' : singularCat;
           } else {
             // 2. Fallback: keyword match on type and role
             const typeLower = `${item.type || ""} ${item.role || ""}`.toLowerCase();
@@ -183,12 +184,17 @@ function extractMarketplaceItems(step, stepObjectId, pathObjectId, partnerEmail)
 // ─────────────────────────────────────────────────────────────────────────────
 // SYNC: Pull published paths from agent and save to local DB on-the-fly
 // ─────────────────────────────────────────────────────────────────────────────
+function getAgentAuthHeaders() {
+  const apiKey = process.env.AGENT_API_KEY || process.env.GRAPH_API_KEY || 'naavi-graph-sec-token';
+  return { 'x-api-key': apiKey };
+}
+
 async function syncAgentPaths() {
   try {
     console.log(`[AgentSync] Fetching published paths from agent API: ${AGENT_API_URL}`);
     const agentRes = await axios.get(
       `${AGENT_API_URL}/api/admin/paths?status=published`,
-      { timeout: 10000 }
+      { headers: getAgentAuthHeaders(), timeout: 10000 }
     );
 
     const rawPaths = Array.isArray(agentRes.data) ? agentRes.data : [];
@@ -212,18 +218,22 @@ async function syncAgentPaths() {
       console.log(`[AgentSync] Fetching details for agent path ID: ${agentIdStr}`);
       const detailsRes = await axios.get(
         `${AGENT_API_URL}/api/paths/${agentIdStr}`,
-        { timeout: 10000 }
+        { headers: getAgentAuthHeaders(), timeout: 10000 }
       );
 
       const fullAgentPath = detailsRes.data;
       const roadmap = fullAgentPath.roadmap_data || {};
       const original = fullAgentPath.original_roadmap_data || {};
+      const primaryAlt = Array.isArray(roadmap.alternatives) && roadmap.alternatives.length > 0 ? roadmap.alternatives[0] : {};
       const profile = fullAgentPath.profile || {};
 
-      // Look in roadmap.steps, original_roadmap_data.steps, or roadmap.macro_path from full detail JSON
-      const steps = roadmap.steps || original.steps || roadmap.macro_path || [];
+      // Look in roadmap.steps, alternatives[0].steps, original_roadmap_data.steps, or roadmap.macro_path
+      const steps = roadmap.steps || primaryAlt.steps || original.steps || roadmap.macro_path || [];
+      const resolvedPathTitle = roadmap.path_title || primaryAlt.path_title || fullAgentPath.target_goal || 'AI Generated Path';
+      const resolvedPathDesc = roadmap.path_description || primaryAlt.path_description || '';
+      const resolvedDuration = roadmap.total_duration || primaryAlt.total_duration || '';
 
-      console.log(`[AgentSync] Importing path "${roadmap.path_title}" with ${steps.length} steps`);
+      console.log(`[AgentSync] Importing path "${resolvedPathTitle}" with ${steps.length} steps`);
 
       // 3. Parse personality to match PathModel enum
       let parsedPersonality = undefined;
@@ -311,12 +321,12 @@ async function syncAgentPaths() {
       const pathDoc = {
         _id: pathObjectId,
         email: creatorEmail,
-        nameOfPath: roadmap.path_title || fullAgentPath.target_goal || 'AI Generated Path',
-        name: roadmap.path_title || fullAgentPath.target_goal || 'AI Generated Path',
-        description: roadmap.path_description || '',
-        program: roadmap.path_title || fullAgentPath.target_goal || 'AI Generated Path',
+        nameOfPath: resolvedPathTitle,
+        name: resolvedPathTitle,
+        description: resolvedPathDesc,
+        program: resolvedPathTitle,
         status: 'active',
-        length: roadmap.total_duration ? parseInt(roadmap.total_duration) || 36 : 36,
+        length: resolvedDuration ? parseInt(resolvedDuration) || 36 : 36,
         total_steps: steps.length || 5,
         grade: cleanedGrades,
         curriculum: cleanedCurriculums,

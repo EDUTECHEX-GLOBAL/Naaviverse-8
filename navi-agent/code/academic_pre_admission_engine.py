@@ -780,22 +780,55 @@ class PreAdmissionPathwayEngine:
     
         rng = random.Random(entropy_seed)
         seen_titles = set()
-    
+        uni_title_mentions = [0]
+        MAX_UNI_TITLE_MENTIONS = 2
+        clean_uni_name = (target_destination or "").strip()
+
+        def _strip_excess_university_from_title(text: str) -> str:
+            if not clean_uni_name or len(clean_uni_name) <= 3:
+                return text
+            if clean_uni_name.lower() not in text.lower():
+                return text
+            if uni_title_mentions[0] < MAX_UNI_TITLE_MENTIONS:
+                uni_title_mentions[0] += 1
+                return text
+
+            escaped_uni = re.escape(clean_uni_name)
+            # Replace `<preposition> <Uni> <following noun>` -> `<preposition> Target <following noun>`
+            # or remove `<preposition> <Uni>` when at end of title
+            updated = re.sub(
+                rf"\b(?:for|at|from|to|by|in|with|of)\s+{escaped_uni}(?=\s+[A-Za-z0-9])",
+                "for Target",
+                text,
+                flags=re.IGNORECASE,
+            )
+            updated = re.sub(
+                rf"\s*\b(?:for|at|from|to|by|in|with|of)?\s*{escaped_uni}\b",
+                "",
+                updated,
+                flags=re.IGNORECASE,
+            )
+            updated = re.sub(r"\s{2,}", " ", updated).strip(" ,;:-")
+            # Remove dangling trailing prepositions if any
+            updated = re.sub(r"\s+\b(?:for|at|from|to|by|in|with|of)\s*$", "", updated, flags=re.IGNORECASE).strip()
+            return updated or text
+
         verbs = [
             "Master", "Analyze", "Execute", "Design", "Formulate", "Calibrate", "Synthesize",
             "Evaluate", "Implement", "Solve", "Simulate", "Optimize", "Verify", "Audit",
             "Benchmark", "Investigate", "Construct", "Deploy", "Structure", "Establish"
         ]
-    
+
         def make_unique_title(base_title: str) -> str:
-            words = base_title.split()
+            trimmed_base = _strip_excess_university_from_title(base_title)
+            words = trimmed_base.split()
             if words and words[0] in verbs:
                 verb = words[0]
                 core = " ".join(words[1:])
             else:
                 verb = rng.choice(verbs)
-                core = base_title
-    
+                core = trimmed_base
+
             candidate = f"{verb} {core}"
             norm = re.sub(r'[^a-z0-9 ]', '', candidate.lower()).strip()
             attempts = 0
@@ -804,7 +837,7 @@ class PreAdmissionPathwayEngine:
                 candidate = f"{verb} {core}"
                 norm = re.sub(r'[^a-z0-9 ]', '', candidate.lower()).strip()
                 attempts += 1
-            
+
             seen_titles.add(norm)
             return candidate
     
@@ -1549,7 +1582,7 @@ class PreAdmissionPathwayEngine:
             app_system = "Common Application Portal"
             flight_dest = "Indianapolis International Airport (IND)"
         else:
-            dept_name = f"Department of {target_major} at {target_destination}"
+            dept_name = f"the Department of {target_major} at {target_destination}"
             supp_name = f"{target_destination} Institutional Supplemental Essays"
             app_system = "Common Application Portal"
             flight_dest = "the nearest international airport in the United States"

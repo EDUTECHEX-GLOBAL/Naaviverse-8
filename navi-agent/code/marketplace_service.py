@@ -9,6 +9,9 @@ free official resources from paid commercial providers.
 =============================================================================
 """
 
+import io
+import os
+import re
 import uuid
 from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, Field
@@ -40,10 +43,107 @@ class MarketplaceService:
     def __init__(self, db=None):
         self.db = db
         self._catalog: Dict[str, MarketplaceResource] = {}
+        self._aws_catalog: Dict[str, MarketplaceResource] = {}
         self._seed_verified_catalog()
 
     def set_db(self, db):
         self.db = db
+
+    def load_aws_catalog(self) -> int:
+        """Load the configured Excel directory from S3 into the cached catalog."""
+        bucket = os.environ.get("AWS_S3_BUCKET", "").strip()
+        object_key = os.environ.get(
+            "AWS_MARKETPLACE_OBJECT_KEY",
+            "US_Class9_12_College_Prep_Institutions_1000_v2.xlsx",
+        ).strip()
+        if not bucket:
+            return 0
+
+        import boto3
+        from openpyxl import load_workbook
+
+        s3 = boto3.client("s3", region_name=os.environ.get("AWS_REGION") or None)
+        response = s3.get_object(Bucket=bucket, Key=object_key)
+        workbook = load_workbook(io.BytesIO(response["Body"].read()), read_only=True, data_only=True)
+        worksheet = next(
+            (sheet for sheet in workbook.worksheets if "prep directory" in sheet.title.lower()),
+            max(workbook.worksheets, key=lambda sheet: sheet.max_row),
+        )
+
+        rows = worksheet.iter_rows(values_only=True)
+        headers = [str(value or "").strip() for value in next(rows, ())]
+        header_index = {name.lower(): index for index, name in enumerate(headers)}
+
+        def value(row, header):
+            index = header_index.get(header.lower())
+            return str(row[index]).strip() if index is not None and index < len(row) and row[index] is not None else ""
+
+        category_map = {
+            "mentor network / advisory": "mentors",
+            "institution (prep/boarding school)": "institutions",
+            "vendor (test prep/platform)": "vendors",
+            "distributor / educational agency": "distributors",
+        }
+        loaded = {}
+        for row in rows:
+            name = value(row, "Organization Name")
+            if not name:
+                continue
+
+            source_category = value(row, "Category")
+            category = category_map.get(source_category.lower())
+            if not category:
+                continue
+
+            services = value(row, "Services Offered")
+            grade_focus = value(row, "Grade Focus")
+            target_universities = value(row, "Target US Universities")
+            notes = value(row, "Notes & Description")
+            website = value(row, "Website")
+            cost = value(row, "Est. Annual Program Fee (USD)")
+            resource_id = value(row, "ID") or f"aws_{category}_{len(loaded) + 1}"
+            keywords = list(dict.fromkeys(
+                part.strip().lower()
+                for part in re.split(r"[,;|/]", f"{name}, {services}, {grade_focus}, {target_universities}")
+                if len(part.strip()) > 2
+            ))
+            cost_match = re.search(r"[0-9][0-9,]*(?:\.[0-9]+)?", cost)
+            try:
+                estimated_cost = float(cost_match.group(0).replace(",", "")) if cost_match else 0.0
+            except ValueError:
+                estimated_cost = 0.0
+
+            loaded[resource_id] = MarketplaceResource(
+                resource_id=resource_id,
+                title=name,
+                provider_name=name,
+                provider_type=source_category,
+                category=category,
+                target_keywords=keywords,
+                is_free=bool(cost and estimated_cost == 0 and "free" in cost.lower()),
+                cost_display=cost or "Contact provider",
+                estimated_cost_usd=estimated_cost,
+                source_url=website,
+                description=" ".join(part for part in (services, grade_focus, notes) if part),
+                relevance_explanation=services or notes or f"Listed for {grade_focus or 'students'} in the AWS directory.",
+            )
+
+        self._aws_catalog = loaded
+        workbook.close()
+        return len(loaded)
+
+    @staticmethod
+    def _display_category(resource: MarketplaceResource) -> str:
+        category = resource.category.lower()
+        if category in {"mentors", "vendors", "institutions", "distributors"}:
+            return category
+        if any(token in category for token in ("mentor", "advis", "counsel", "essay", "portfolio")):
+            return "mentors"
+        if any(token in category for token in ("institution", "university", "visa", "consular")):
+            return "institutions"
+        if any(token in category for token in ("distributor", "free_educational", "community")):
+            return "distributors"
+        return "vendors"
 
     def _seed_verified_catalog(self):
         """
@@ -289,11 +389,11 @@ class MarketplaceService:
         limit: int = 20
     ) -> List[Dict[str, Any]]:
         """Queries marketplace resources with filtering."""
-        res_list = list(self._catalog.values())
+        res_list = list(self._catalog.values()) + list(self._aws_catalog.values())
 
         if category:
             cat_clean = category.strip().lower()
-            res_list = [r for r in res_list if r.category.lower() == cat_clean]
+            res_list = [r for r in res_list if r.category.lower() == cat_clean or self._display_category(r) == cat_clean]
 
         if is_free_only:
             res_list = [r for r in res_list if r.is_free]
@@ -314,7 +414,9 @@ class MarketplaceService:
         self,
         activity_data: Dict[str, Any],
         student_budget_tier: str = "standard",
-        limit: int = 3
+        limit: int = 3,
+        category: Optional[str] = None,
+        exclude_resource_ids: Optional[List[str]] = None,
     ) -> List[Dict[str, Any]]:
         """
         Matches activity content, subject, and stage to verified marketplace resources.
@@ -327,9 +429,15 @@ class MarketplaceService:
         combined_text = f"{title} {desc} {stage} {subject}"
 
         scored_candidates: List[tuple[float, MarketplaceResource]] = []
+        excluded_ids = set(exclude_resource_ids or [])
 
-        for r in self._catalog.values():
+        catalog = list(self._catalog.values()) + list(self._aws_catalog.values())
+        for r in catalog:
             if not r.is_active:
+                continue
+            if r.resource_id in excluded_ids:
+                continue
+            if category and self._display_category(r) != category.strip().lower():
                 continue
 
             score = 0.0
@@ -361,6 +469,11 @@ class MarketplaceService:
             if student_budget_tier == "low_cost" and r.is_free:
                 score += 2.0
             elif r.is_free:
+                score += 1.0
+
+            # A selected category tab should still show relevant entries from
+            # that AWS category when the step text has no exact keyword match.
+            if category:
                 score += 1.0
 
             if score > 0:

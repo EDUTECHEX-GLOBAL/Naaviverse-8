@@ -564,9 +564,6 @@ const MarketplaceCard = ({
       </div>
 
     </div>
-        </div >
-      )}
-    </div >
   );
 };
 
@@ -797,9 +794,6 @@ const MarketplaceFilterBar = ({
       </div>
 
     </div>
-        </div >
-      )}
-    </div >
   );
 };
 
@@ -872,9 +866,6 @@ const MarketplaceGrid = ({
       })}
 
     </div>
-        </div >
-      )}
-    </div >
   );
 };
 
@@ -949,9 +940,6 @@ const CartDrawer = ({ cart, onRemove, onClose, onCheckout }) => {
       </div>
 
     </div>
-        </div >
-      )}
-    </div >
   );
 };
 
@@ -987,9 +975,6 @@ const StepBar = ({ currentPage, onStepChange }) => {
       })}
 
     </div>
-        </div >
-      )}
-    </div >
   );
 };
 
@@ -1491,9 +1476,6 @@ const CheckoutPage = ({ cart, onConfirm, onBack }) => {
       </form>
 
     </div>
-        </div >
-      )}
-    </div >
   );
 };
 

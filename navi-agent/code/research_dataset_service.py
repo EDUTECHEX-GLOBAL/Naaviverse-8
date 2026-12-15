@@ -90,9 +90,19 @@ class ResearchDatasetService:
                 import asyncio
                 coll = getattr(db, "research_evaluations", None)
                 if coll is not None:
+                    # Full pathway snapshots are kept in the local JSON/JSONL
+                    # research archive above. Keep Mongo's queryable record
+                    # compact so each generation does not store several MB of
+                    # repeated step content in the free Atlas cluster.
+                    mongo_record = record.model_dump()
+                    for snapshot_key in ("raw_pathway_snapshot", "repaired_pathway_snapshot"):
+                        snapshot = mongo_record.get(snapshot_key)
+                        if isinstance(snapshot, dict):
+                            snapshot.pop("steps", None)
+
                     async def _do_insert():
                         try:
-                            await coll.insert_one(record.model_dump())
+                            await coll.insert_one(mongo_record)
                         except Exception as ins_err:
                             print(f"[Research Dataset Insert Notice] {ins_err}")
                     asyncio.create_task(_do_insert())

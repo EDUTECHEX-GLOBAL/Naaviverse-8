@@ -234,7 +234,7 @@ function formatDisplayPrice(item) {
   return "Price unavailable";
 }
 
-function formatCardItem(item, sourceIndex, view, category) {
+function formatCardItem(item, sourceIndex, view, category, fromRecommendationCatalog = false) {
   if (!item) return null;
   const sourceType = item.source_type || "generated";
   const isGenerated = sourceType === "generated";
@@ -276,6 +276,7 @@ function formatCardItem(item, sourceIndex, view, category) {
     url: url,
     website: url,
     isRecommended: !isGenerated && (sourceType === "dataset" || Boolean(item.verified)),
+    fromRecommendationCatalog,
     _raw: item,
   };
 }
@@ -311,6 +312,63 @@ export default function Marketplace({ step, view, pathId, userInput, profile, on
   const apiCacheRef = useRef(new Map());
   const pathDisplayedIdsRef = useRef(new Map());
   const activePathScopeRef = useRef("");
+  const [savedResourceKeys, setSavedResourceKeys] = useState(new Set());
+  const [savingItemKey, setSavingItemKey] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`${API}/api/saved-marketplace`)
+      .then((res) => (res.ok ? res.json() : []))
+      .then((list) => {
+        if (cancelled || !Array.isArray(list)) return;
+        const keys = new Set(
+          list.map((it) => `${(it.name || "").toLowerCase()}|${(it.category || "vendors").toLowerCase()}|${(it.view || "macro").toLowerCase()}`)
+        );
+        setSavedResourceKeys(keys);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
+
+  async function handleSaveMarketplaceItem(displayItem) {
+    if (!displayItem?.name) return;
+    const cat = (displayItem.category || currentCategory || "vendors").toLowerCase();
+    const viewName = (activeView || "macro").toLowerCase();
+    const key = `${displayItem.name.trim().toLowerCase()}|${cat}|${viewName}`;
+    setSavingItemKey(key);
+    try {
+      const res = await fetch(`${API}/api/saved-marketplace`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: displayItem.name,
+          type: displayItem.type || displayItem.role || "Resource",
+          category: cat,
+          view: viewName,
+          why: displayItem.why || displayItem.description || "",
+          next_step: displayItem.next_step || "",
+          cost: displayItem.cost || (displayItem.price === "Free" ? "Free" : ""),
+          price: displayItem.price || "",
+          duration: displayItem.duration || "",
+          value: displayItem.value || "",
+          expected_outcomes: displayItem.expected_outcomes || "",
+          session_details: displayItem.session_details || "",
+          url: displayItem.url || "",
+          tags: Array.isArray(displayItem.tags) ? displayItem.tags : [],
+          step_title: step?.title || "",
+          path_name: userInput?.goal || "",
+          saved_by: userScope !== "anonymous" ? userScope : "Admin",
+        }),
+      });
+      if (!res.ok) throw new Error("Failed to save marketplace resource");
+      setSavedResourceKeys((prev) => new Set([...prev, key]));
+      setRegenSuccess(`Saved "${displayItem.name}" to Saved Marketplace.`);
+    } catch (err) {
+      setRegenError(err.message || "Could not save resource.");
+    } finally {
+      setSavingItemKey("");
+    }
+  }
 
   // Synchronize view state if prop changes
   useEffect(() => {
@@ -456,9 +514,14 @@ export default function Marketplace({ step, view, pathId, userInput, profile, on
       merged.push(candidate);
     }
 
-    const matchedDynamic = merged.map((item, sourceIndex) =>
-      formatCardItem(item, sourceIndex, activeView, currentCategory)
+    const apiKeySet = new Set(
+      filteredApi.map(it => String(it.id || it.resourceId || it._id || it.name || it.title || "").toLowerCase().trim())
     );
+    const matchedDynamic = merged.map((item, sourceIndex) => {
+      const itemKey = String(item.id || item.resourceId || item._id || item.name || item.title || "").toLowerCase().trim();
+      const fromCatalog = apiKeySet.has(itemKey) && rawEmbedded.length === 0;
+      return formatCardItem(item, sourceIndex, activeView, currentCategory, fromCatalog);
+    });
 
     // Apply search filter
     return matchedDynamic.filter(item => {
@@ -497,6 +560,47 @@ export default function Marketplace({ step, view, pathId, userInput, profile, on
 
     try {
       const categoryLabel = activeCat?.label || currentCategory;
+      if (item.fromRecommendationCatalog) {
+        const excludedIds = existingHistory
+          .map(version => version?._raw?.resource_id || version?._raw?.id || version?.id)
+          .filter(Boolean);
+        const params = new URLSearchParams({
+          title: step.title || "",
+          stage: step.academic_stage || "",
+          budget_tier: activeView === "macro" ? "low_cost" : "standard",
+          category: currentCategory,
+        });
+        [...new Set(excludedIds)].forEach(id => params.append("exclude_resource_id", id));
+        const response = await fetch(
+          `${API}/api/marketplace/recommendations/${pathId || "default"}/${step.id}?${params.toString()}`
+        );
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(data.detail || "Could not load another catalog recommendation.");
+        }
+
+        const nextRaw = (data.recommendations || []).find(candidate =>
+          !excludedIds.includes(candidate.resource_id || candidate.id)
+        );
+        if (!nextRaw) {
+          throw new Error(`No more ${categoryLabel.toLowerCase()} options are available for this step.`);
+        }
+
+        const formattedNext = formatCardItem(
+          nextRaw,
+          item.sourceIndex,
+          activeView,
+          currentCategory,
+          true
+        );
+        const nextHistory = [...existingHistory, formattedNext];
+        setGenerationHistory(prev => ({ ...prev, [itemKey]: nextHistory }));
+        setActiveHistoryVersion(prev => ({ ...prev, [itemKey]: nextHistory.length - 1 }));
+        setSearch("");
+        setRegenSuccess(`New next-best ${categoryLabel} option generated from the catalog.`);
+        return;
+      }
+
       const res = await fetch(`${API}/api/path/patch-step`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -511,6 +615,7 @@ export default function Marketplace({ step, view, pathId, userInput, profile, on
           marketplace_section: getSectionForView(activeView),
           marketplace_category: currentCategory,
           marketplace_item_index: item.sourceIndex,
+          marketplace_item_name: item.name,
           content_category: userInput?.content_category || profile?.activeSegment || "",
           sub_segment: userInput?.sub_segment || profile?.subSegment || "",
         }),
@@ -797,6 +902,20 @@ export default function Marketplace({ step, view, pathId, userInput, profile, on
                     <RotateCwIcon size={14} />
                     {regeneratingItemKey === `${activeView}_${currentCategory}_${item.sourceIndex}` ? "Generating..." : "Generate Next Best"}
                   </button>
+                  {(() => {
+                    const saveKey = `${(displayItem.name || "").trim().toLowerCase()}|${(displayItem.category || currentCategory || "vendors").toLowerCase()}|${activeView}`;
+                    const isSaved = savedResourceKeys.has(saveKey);
+                    return (
+                      <button
+                        type="button"
+                        className={`mp-card-save-btn ${isSaved ? "is-saved" : ""}`}
+                        onClick={() => handleSaveMarketplaceItem(displayItem)}
+                        disabled={savingItemKey === saveKey}
+                      >
+                        {savingItemKey === saveKey ? "Saving..." : isSaved ? "✓ Saved in Library" : "Save Resource"}
+                      </button>
+                    );
+                  })()}
                 </div>
               );
             })}
@@ -910,6 +1029,20 @@ export default function Marketplace({ step, view, pathId, userInput, profile, on
                     <RotateCwIcon size={14} />
                     {regeneratingItemKey === `${activeView}_${currentCategory}_${item.sourceIndex}` ? "Generating..." : "Generate Next Best"}
                   </button>
+                  {(() => {
+                    const saveKey = `${(displayItem.name || "").trim().toLowerCase()}|${(displayItem.category || currentCategory || "vendors").toLowerCase()}|${activeView}`;
+                    const isSaved = savedResourceKeys.has(saveKey);
+                    return (
+                      <button
+                        type="button"
+                        className={`mp-card-save-btn ${isSaved ? "is-saved" : ""}`}
+                        onClick={() => handleSaveMarketplaceItem(displayItem)}
+                        disabled={savingItemKey === saveKey}
+                      >
+                        {savingItemKey === saveKey ? "Saving..." : isSaved ? "✓ Saved in Library" : "Save Resource"}
+                      </button>
+                    );
+                  })()}
                 </div>
               );
             })}
@@ -965,6 +1098,20 @@ export default function Marketplace({ step, view, pathId, userInput, profile, on
                     <span className="mp-price-lbl">Investment</span>
                     <span className={`mp-card-price ${gItem.price === "Free" ? "mp-price-free" : ""}`}>{gItem.price}</span>
                   </div>
+                  {(() => {
+                    const saveKey = `${(gItem.name || "").trim().toLowerCase()}|${(gItem.category || currentCategory || "vendors").toLowerCase()}|${activeView}`;
+                    const isSaved = savedResourceKeys.has(saveKey);
+                    return (
+                      <button
+                        type="button"
+                        className={`mp-card-save-btn ${isSaved ? "is-saved" : ""}`}
+                        onClick={() => handleSaveMarketplaceItem(gItem)}
+                        disabled={savingItemKey === saveKey}
+                      >
+                        {savingItemKey === saveKey ? "Saving..." : isSaved ? "✓ Saved in Library" : "Save Resource"}
+                      </button>
+                    );
+                  })()}
                 </div>
               </div>
             ))}
@@ -1148,6 +1295,29 @@ export default function Marketplace({ step, view, pathId, userInput, profile, on
           cursor: not-allowed;
           transform: none;
           box-shadow: none;
+        }
+        .mp-card-save-btn {
+          width: 100%;
+          padding: 7px 12px;
+          border-radius: 8px;
+          border: 1px solid #cbd5e1;
+          background: #ffffff;
+          color: #334155;
+          font-size: 12.5px;
+          font-weight: 600;
+          cursor: pointer;
+          transition: all 0.16s ease;
+          margin-top: 6px;
+        }
+        .mp-card-save-btn:hover:not(:disabled) {
+          border-color: #16a34a;
+          color: #15803d;
+          background: #f0fdf4;
+        }
+        .mp-card-save-btn.is-saved {
+          border-color: #86efac;
+          background: #ecfdf5;
+          color: #15803d;
         }
         .mp-regen-status {
           margin: 0 0 16px;

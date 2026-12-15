@@ -126,7 +126,20 @@ export default function Analytics() {
     setError(null);
     try {
       const apiUrl = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? "http://127.0.0.1:8001" : "");
-      const res = await fetch(`${apiUrl}/api/admin/analytics?range=${selectedRange}`);
+      let token = "";
+      try {
+        token = sessionStorage.getItem("nv_auth_token") || "";
+      } catch {
+        token = "";
+      }
+      const headers = {};
+      if (token) {
+        headers["Authorization"] = `Bearer ${String(token).trim()}`;
+      }
+      const res = await fetch(`${apiUrl}/api/admin/analytics?range=${selectedRange}`, { headers });
+      if (res.status === 401 || res.status === 403) {
+        throw new Error("Admin authorization required (401/403). Please sign in again with an Admin account.");
+      }
       if (!res.ok) {
         throw new Error(`Server returned status ${res.status}`);
       }
@@ -158,6 +171,19 @@ export default function Analytics() {
   const funnel = data?.lifecycle_funnel || [];
   const categories = data?.categories || [];
   const monthlyTrend = data?.monthly_trend || [];
+  const quickReview = data?.quick_review || {};
+  const uniqueStudentsCount = quickReview.unique_students_count ?? 0;
+  const avgStepsCount = quickReview.avg_steps_count ?? 0;
+  const totalStepsCurated = quickReview.total_steps_curated ?? 0;
+  const editedPathsCount = quickReview.edited_paths_count ?? 0;
+  const editRatePct = quickReview.edit_rate_pct ?? 0;
+  const pendingOver24hCount = quickReview.pending_over_24h_count ?? 0;
+  const oldestPendingAge = quickReview.oldest_pending_age_formatted ?? "—";
+  const aiLearningsCount = quickReview.ai_learnings_count ?? 0;
+  const activeStudentJourneys = quickReview.active_student_journeys ?? 0;
+  const pendingEvidenceCount = quickReview.pending_evidence_verifications ?? 0;
+  const topGoals = quickReview.top_goals || [];
+  const pendingPriority = quickReview.pending_priority || [];
   const recentActivity = data?.recent_activity || [];
 
   // SVG Line/Area chart calculations for Monthly Trend
@@ -350,6 +376,72 @@ export default function Analytics() {
                 <span className="metric-number">{avgReviewTime}</span>
               </div>
               <span className="metric-caption">Created → Published turnaround</span>
+            </div>
+          </section>
+
+          {/* ── QUICK ADMIN REVIEW SIGNALS ── */}
+          <section className="quick-review-strip" aria-label="Quick Admin Review Signals">
+            <div
+              className="quick-review-card quick-review-card--interactive"
+              onClick={() => navigate("/admin-review")}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => e.key === "Enter" && navigate("/admin-review")}
+              title="Open pending review queue"
+            >
+              <span className="qr-label">Queue SLA (&gt;24h Waiting)</span>
+              <div className="qr-value-row">
+                <strong className={`qr-value ${pendingOver24hCount > 0 ? "qr-value--warn" : ""}`}>
+                  {pendingOver24hCount}
+                </strong>
+                <span className="qr-chip">Oldest: {oldestPendingAge}</span>
+              </div>
+              <span className="qr-sub">Pending pathways waiting over 24 hours</span>
+            </div>
+
+            <div className="quick-review-card">
+              <span className="qr-label">Unique Students</span>
+              <div className="qr-value-row">
+                <strong className="qr-value">{uniqueStudentsCount}</strong>
+                <span className="qr-chip">{activeStudentJourneys} tracked</span>
+              </div>
+              <span className="qr-sub">Distinct learners with generated paths</span>
+            </div>
+
+            <div className="quick-review-card">
+              <span className="qr-label">Avg Steps / Pathway</span>
+              <div className="qr-value-row">
+                <strong className="qr-value">{avgStepsCount}</strong>
+                <span className="qr-chip">{totalStepsCurated} total</span>
+              </div>
+              <span className="qr-sub">Average milestone depth across paths</span>
+            </div>
+
+            <div className="quick-review-card">
+              <span className="qr-label">Admin Curation Rate</span>
+              <div className="qr-value-row">
+                <strong className="qr-value">{editRatePct}%</strong>
+                <span className="qr-chip">{editedPathsCount} edited</span>
+              </div>
+              <span className="qr-sub">Pathways refined before publishing</span>
+            </div>
+
+            <div
+              className="quick-review-card quick-review-card--interactive"
+              onClick={() => navigate("/admin-review")}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => e.key === "Enter" && navigate("/admin-review")}
+              title="Review evidence and AI learning signals"
+            >
+              <span className="qr-label">Evidence & AI Signals</span>
+              <div className="qr-value-row">
+                <strong className={`qr-value ${pendingEvidenceCount > 0 ? "qr-value--warn" : ""}`}>
+                  {pendingEvidenceCount}
+                </strong>
+                <span className="qr-chip">{aiLearningsCount} AI rules</span>
+              </div>
+              <span className="qr-sub">Student evidence awaiting verification</span>
             </div>
           </section>
 
@@ -584,10 +676,97 @@ export default function Analytics() {
                   ))}
                 </div>
               </div>
+
+              {/* Top Requested Goals */}
+              <div className="analytics-card">
+                <div className="card-header">
+                  <div>
+                    <h3 className="card-title">Top Requested Goals</h3>
+                    <p className="card-sub">
+                      Most frequent student destination targets for quick curriculum alignment
+                    </p>
+                  </div>
+                </div>
+                {topGoals.length === 0 ? (
+                  <div className="chart-empty-state" style={{ minHeight: 120 }}>
+                    <p>No goal distribution data in this range.</p>
+                  </div>
+                ) : (
+                  <div className="top-goals-list">
+                    {topGoals.map((g, idx) => (
+                      <div key={`${g.goal}-${idx}`} className="top-goal-row">
+                        <div className="top-goal-row__info">
+                          <span className="top-goal-rank">#{idx + 1}</span>
+                          <span className="top-goal-name" title={g.goal}>{g.goal}</span>
+                        </div>
+                        <div className="top-goal-row__stats">
+                          <span className="qr-chip qr-chip--pub">{g.published_count} pub</span>
+                          <span className="qr-chip qr-chip--pend">{g.pending_count} pend</span>
+                          <strong className="top-goal-total">{g.count}</strong>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* ── RIGHT COLUMN: Actionable Recent Pathway Activity ── */}
             <div className="grid-right-col">
+              {/* Priority Pending Queue */}
+              <div className="analytics-card" style={{ marginBottom: 20 }}>
+                <div className="card-header">
+                  <div className="card-header__title-group">
+                    <h3 className="card-title">Priority Review Queue</h3>
+                    <span className="activity-count-badge">
+                      Oldest first
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="feed-link-btn"
+                    onClick={() => navigate("/admin-review")}
+                  >
+                    <span>Open Queue</span>
+                    <IconArrowRight size={13} />
+                  </button>
+                </div>
+                {pendingPriority.length === 0 ? (
+                  <div className="chart-empty-state" style={{ minHeight: 110 }}>
+                    <p>All caught up — no pathways waiting in review.</p>
+                  </div>
+                ) : (
+                  <div className="priority-queue-list">
+                    {pendingPriority.map((item) => (
+                      <div
+                        key={item.id}
+                        className="priority-row"
+                        onClick={() => navigate(`/admin-review/${item.id}`)}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => e.key === "Enter" && navigate(`/admin-review/${item.id}`)}
+                      >
+                        <div className="priority-row__main">
+                          <strong>{item.student_name}</strong>
+                          <span className="priority-row__goal">{item.target_goal}</span>
+                          <span className="priority-row__meta">
+                            {item.category_label} • {item.steps_count} steps
+                          </span>
+                        </div>
+                        <div className="priority-row__right">
+                          <span className={`priority-age-pill ${item.is_overdue ? "overdue" : ""}`}>
+                            Wait: {item.waiting_formatted}
+                          </span>
+                          <span className="btn-inspect">
+                            Review <IconArrowRight size={11} />
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               <div className="analytics-card analytics-card--feed">
                 <div className="card-header">
                   <div className="card-header__title-group">
