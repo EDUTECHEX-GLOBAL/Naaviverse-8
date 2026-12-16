@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 
 # ─── ENUMS ───────────────────────────────────────────────────────────────────
 
+# Status lifecycle for each academic step/activity in a student's journey.
 class ActivityStatus(str, Enum):
     NOT_STARTED = "NOT_STARTED"
     IN_PROGRESS = "IN_PROGRESS"
@@ -25,6 +26,7 @@ class ActivityStatus(str, Enum):
     NEEDS_REVIEW = "NEEDS_REVIEW"
 
 
+# Supported document/proof types a student can attach to verify completion.
 class EvidenceType(str, Enum):
     TRANSCRIPT = "transcript"
     SCORE_REPORT = "score_report"
@@ -34,6 +36,7 @@ class EvidenceType(str, Enum):
     OTHER = "other"
 
 
+# Real-world events (score drop, deadline missed, budget change) that trigger route replanning.
 class ReplanTriggerType(str, Enum):
     ACADEMIC_PERFORMANCE_DROP = "academic_performance_drop"
     ACADEMIC_PERFORMANCE_RISE = "academic_performance_rise"
@@ -56,6 +59,7 @@ class ReplanTriggerType(str, Enum):
     UNIVERSITY_ELIGIBILITY_CHANGED = "university_eligibility_changed"
 
 
+# Separates self-reported student completions from counselor/admin-verified completions.
 class VerificationState(str, Enum):
     STUDENT_REPORTED = "student_reported"
     VERIFIED_EVIDENCE = "verified_evidence"
@@ -65,6 +69,7 @@ class VerificationState(str, Enum):
 
 # ─── CORE PROGRESS DATA STRUCTURES ──────────────────────────────────────────
 
+# Stores one uploaded proof item (transcript, score report, certificate, etc.) for a step.
 class ActivityEvidenceReference(BaseModel):
     evidence_id: str = Field(default_factory=lambda: f"ev_{uuid.uuid4().hex[:8]}")
     evidence_type: EvidenceType = EvidenceType.OTHER
@@ -105,6 +110,7 @@ class ActivityProgressRecord(BaseModel):
     last_updated_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 
+# Academic exam mark record (e.g., Class 11 Term 1) tracked inside the student's profile.
 class SubjectExamResult(BaseModel):
     subject: str
     academic_term: str  # e.g. "Class 11 Term 1", "Class 11 Finals", "Class 12 Pre-Boards"
@@ -115,6 +121,7 @@ class SubjectExamResult(BaseModel):
     exam_date: Optional[str] = None
 
 
+# Standardized test score record (SAT, IELTS, TOEFL) used for readiness and replanning checks.
 class StandardizedTestScore(BaseModel):
     test_type: str  # "SAT", "IELTS", "TOEFL"
     test_date: Optional[str] = None
@@ -126,6 +133,7 @@ class StandardizedTestScore(BaseModel):
     next_planned_date: Optional[str] = None
 
 
+# Tracks application, admission, I-20, and F-1 visa milestones per target university.
 class UniversityApplicationRecord(BaseModel):
     university_name: str
     intended_major: str = "Computer Science"
@@ -253,6 +261,7 @@ class StudentNavigationState(BaseModel):
 
 # ─── REPLANNING & ROUTE VERSIONING ───────────────────────────────────────────
 
+# Tracks which steps were kept, added, removed, or rescheduled during an adaptive replan.
 class RouteActivityDiff(BaseModel):
     preserved_activity_ids: List[str] = Field(default_factory=list)
     added_activities: List[Dict[str, Any]] = Field(default_factory=list)

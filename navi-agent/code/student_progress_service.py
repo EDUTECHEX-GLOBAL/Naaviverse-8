@@ -9,6 +9,7 @@ navigation-style positioning, and MongoDB persistence.
 
 import copy
 import hashlib
+import os
 import re
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Set, Tuple
@@ -71,10 +72,12 @@ def _is_effectively_completed(rec: ActivityProgressRecord) -> bool:
     return False
 
 
+# Normalize step titles by stripping punctuation and lowercasing for secondary fuzzy matching.
 def _normalize_title(title: str) -> str:
     return re.sub(r"[^a-z0-9\s]", "", (title or "").strip().lower())
 
 
+# Generate a deterministic SHA-256 event ID so duplicate retries with the same idempotency_key are ignored.
 def _compute_event_id(path_id: str, activity_id: Optional[str], event_type: str, idempotency_key: str) -> str:
     raw = f"{path_id}|{activity_id or ''}|{event_type}|{idempotency_key}"
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
@@ -358,16 +361,18 @@ class StudentProgressService:
         Updates an individual activity status, evaluates DAG dependencies,
         recalculates navigation state, and persists updates with two-phase event idempotency.
         """
+        # Step 1: Load or initialize the student's progress document for this path.
         doc = await self.get_or_initialize_progress(path_id, roadmap_data)
         act_id_str = str(activity_id).strip()
 
+        # Step 2: Map the incoming status into an auditable journey event type.
         event_type = (
             "ACTIVITY_STARTED" if status == ActivityStatus.IN_PROGRESS
             else "ACTIVITY_COMPLETED" if status == ActivityStatus.COMPLETED
             else "ACTIVITY_SKIPPED" if status == ActivityStatus.SKIPPED_WITH_APPROVAL
             else "ACTIVITY_UPDATED"
         )
-        # Locate existing activity progress record first to capture previous_status
+        # Capture previous status and first evidence reference before mutating state.
         existing_act_for_prev = doc.activities_progress.get(act_id_str) or doc.activities_progress.get(act_id_str.replace("step_", ""))
         prev_status_val = existing_act_for_prev.status.value if existing_act_for_prev else ActivityStatus.NOT_STARTED.value
         ev_ref = None
@@ -375,6 +380,7 @@ class StudentProgressService:
             first_ev = uploaded_evidence[0]
             ev_ref = first_ev.get("url_or_hash") or first_ev.get("title") if isinstance(first_ev, dict) else getattr(first_ev, "url_or_hash", None)
 
+        # Step 3: Two-phase idempotency: record the event first and exit early if this key was already processed.
         ev_rec: Optional[JourneyEventRecord] = None
         if idempotency_key:
             ev_rec, is_duplicate = await self.record_journey_event(
@@ -438,6 +444,13 @@ class StudentProgressService:
 
         if time_spent_hours > 0:
             act_record.actual_time_spent_hours += float(time_spent_hours)
+        elif status == ActivityStatus.COMPLETED and act_record.actual_time_spent_hours == 0 and act_record.started_at:
+            try:
+                st_dt = datetime.fromisoformat(str(act_record.started_at).replace("Z", "+00:00"))
+                elapsed_hrs = max(0.05, round((now - st_dt).total_seconds() / 3600.0, 2))
+                act_record.actual_time_spent_hours = elapsed_hrs
+            except Exception:
+                pass
         if student_notes:
             act_record.student_notes = student_notes
         if assessment_scores:
@@ -726,12 +739,34 @@ class StudentProgressService:
                 print(f"[StudentProgressService List All Notice] {e}")
         return list(by_path.values())
 
+    @staticmethod
+    def _is_real_student_email(email: Optional[str]) -> bool:
+        norm = str(email or "").strip().lower()
+        if not norm:
+            return False
+        excluded = {
+            "anonymous@naavi.com",
+            "pathengine.admin@gmail.com",
+            "admin@gmail.com",
+            "system@api-key",
+            "agent@naaviverse.com",
+        }
+        env_admin = os.environ.get("ADMIN_USERNAME", "").strip().lower()
+        if env_admin:
+            excluded.add(env_admin)
+        return norm not in excluded
+
     async def get_admin_monitoring_overview(self, published_paths_count: int = 0) -> Dict[str, Any]:
-        docs = await self._list_all_progress_docs()
+        docs = [
+            d for d in await self._list_all_progress_docs()
+            if self._is_real_student_email(d.student_email) and d.navigation_state.current_position.total_activities_count > 0
+        ]
         all_assignments: List[StudentPathAssignmentRecord] = []
         seen_asgn: Set[Tuple[str, str]] = set()
         for lst in self._memory_assignments.values():
             for a in lst:
+                if not self._is_real_student_email(a.student_id):
+                    continue
                 key = (a.student_id, a.path_id)
                 if key not in seen_asgn:
                     seen_asgn.add(key)
@@ -742,6 +777,8 @@ class StudentProgressService:
                 for d in await cursor.to_list(length=500):
                     d.pop("_id", None)
                     rec = StudentPathAssignmentRecord(**d)
+                    if not self._is_real_student_email(rec.student_id):
+                        continue
                     key = (rec.student_id, rec.path_id)
                     if key not in seen_asgn:
                         seen_asgn.add(key)
@@ -750,7 +787,7 @@ class StudentProgressService:
                 pass
 
         assigned_students = {a.student_id for a in all_assignments} | {
-            d.student_email.lower() for d in docs if d.student_email and d.student_email != "anonymous@naavi.com"
+            d.student_email.lower() for d in docs if self._is_real_student_email(d.student_email)
         }
         active_journeys = 0
         on_track = 0
@@ -801,12 +838,16 @@ class StudentProgressService:
         rows: List[Dict[str, Any]] = []
         q = (search or "").strip().lower()
         for d in docs:
+            if not self._is_real_student_email(d.student_email):
+                continue
             if path_id_filter and d.path_id != path_id_filter:
                 continue
             asgn = await self.get_assignment_for_path(d.path_id, d.student_email)
             nav = d.navigation_state
             curr = nav.current_position
             fut = nav.future_position
+            if curr.total_activities_count <= 0:
+                continue
 
             if q:
                 hay = f"{d.student_email} {d.path_id} {fut.target_destination} {curr.current_academic_phase}".lower()
@@ -876,6 +917,8 @@ class StudentProgressService:
             if path_id and pid != path_id:
                 continue
             for ev in mem_evs:
+                if not self._is_real_student_email(ev.student_email):
+                    continue
                 if ev.event_id not in seen_ids:
                     seen_ids.add(ev.event_id)
                     events.append(ev.model_dump())
@@ -892,6 +935,8 @@ class StudentProgressService:
                 cursor = self.db.journey_events.find(query).sort("created_at", -1).limit(limit)
                 for d in await cursor.to_list(length=limit):
                     d.pop("_id", None)
+                    if not self._is_real_student_email(d.get("student_email")):
+                        continue
                     eid = d.get("event_id")
                     if eid and eid not in seen_ids:
                         seen_ids.add(eid)
@@ -1229,12 +1274,34 @@ class StudentProgressService:
                 print(f"[StudentProgressService List All Notice] {e}")
         return list(by_path.values())
 
+    @staticmethod
+    def _is_real_student_email(email: Optional[str]) -> bool:
+        norm = str(email or "").strip().lower()
+        if not norm:
+            return False
+        excluded = {
+            "anonymous@naavi.com",
+            "pathengine.admin@gmail.com",
+            "admin@gmail.com",
+            "system@api-key",
+            "agent@naaviverse.com",
+        }
+        env_admin = os.environ.get("ADMIN_USERNAME", "").strip().lower()
+        if env_admin:
+            excluded.add(env_admin)
+        return norm not in excluded
+
     async def get_admin_monitoring_overview(self, published_paths_count: int = 0) -> Dict[str, Any]:
-        docs = await self._list_all_progress_docs()
+        docs = [
+            d for d in await self._list_all_progress_docs()
+            if self._is_real_student_email(d.student_email) and d.navigation_state.current_position.total_activities_count > 0
+        ]
         all_assignments: List[StudentPathAssignmentRecord] = []
         seen_asgn: Set[Tuple[str, str]] = set()
         for lst in self._memory_assignments.values():
             for a in lst:
+                if not self._is_real_student_email(a.student_id):
+                    continue
                 key = (a.student_id, a.path_id)
                 if key not in seen_asgn:
                     seen_asgn.add(key)
@@ -1245,6 +1312,8 @@ class StudentProgressService:
                 for d in await cursor.to_list(length=500):
                     d.pop("_id", None)
                     rec = StudentPathAssignmentRecord(**d)
+                    if not self._is_real_student_email(rec.student_id):
+                        continue
                     key = (rec.student_id, rec.path_id)
                     if key not in seen_asgn:
                         seen_asgn.add(key)
@@ -1253,7 +1322,7 @@ class StudentProgressService:
                 pass
 
         assigned_students = {a.student_id for a in all_assignments} | {
-            d.student_email.lower() for d in docs if d.student_email and d.student_email != "anonymous@naavi.com"
+            d.student_email.lower() for d in docs if self._is_real_student_email(d.student_email)
         }
         active_journeys = 0
         on_track = 0
@@ -1304,12 +1373,16 @@ class StudentProgressService:
         rows: List[Dict[str, Any]] = []
         q = (search or "").strip().lower()
         for d in docs:
+            if not self._is_real_student_email(d.student_email):
+                continue
             if path_id_filter and d.path_id != path_id_filter:
                 continue
             asgn = await self.get_assignment_for_path(d.path_id, d.student_email)
             nav = d.navigation_state
             curr = nav.current_position
             fut = nav.future_position
+            if curr.total_activities_count <= 0:
+                continue
 
             if q:
                 hay = f"{d.student_email} {d.path_id} {fut.target_destination} {curr.current_academic_phase}".lower()
@@ -1379,6 +1452,8 @@ class StudentProgressService:
             if path_id and pid != path_id:
                 continue
             for ev in mem_evs:
+                if not self._is_real_student_email(ev.student_email):
+                    continue
                 if ev.event_id not in seen_ids:
                     seen_ids.add(ev.event_id)
                     events.append(ev.model_dump())
@@ -1395,6 +1470,8 @@ class StudentProgressService:
                 cursor = self.db.journey_events.find(query).sort("created_at", -1).limit(limit)
                 for d in await cursor.to_list(length=limit):
                     d.pop("_id", None)
+                    if not self._is_real_student_email(d.get("student_email")):
+                        continue
                     eid = d.get("event_id")
                     if eid and eid not in seen_ids:
                         seen_ids.add(eid)

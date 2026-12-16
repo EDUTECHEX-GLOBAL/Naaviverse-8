@@ -249,13 +249,34 @@ const completeStep = async (req, res) => {
         return res.json({ status: false, message: "Error finding next step" });
     }
 
+    // Compute real elapsed duration from login/step-start to completion
+    const completedAtIso = req.body.completedAt || new Date().toISOString();
+    const filter = { email: req.body.email, pathId: req.body.pathId, status: "active" };
+    const existingDoc = await userPathModel.findOne(filter).lean();
+    if (!existingDoc) {
+        return res.json({ status: false, message: "User path not found" });
+    }
+    const fallbackStart = existingDoc.updatedAt || existingDoc.createdAt || new Date();
+    const startedAtRaw = req.body.startedAt || req.body.loginAt || fallbackStart;
+    const startedMs = new Date(startedAtRaw).getTime();
+    const completedMs = new Date(completedAtIso).getTime();
+    const durationHours = (!Number.isNaN(startedMs) && !Number.isNaN(completedMs) && completedMs > startedMs)
+        ? Math.max(0.02, Number(((completedMs - startedMs) / 3600000).toFixed(4)))
+        : 0.1;
+
     updateData = {
         ...updateData,
         $addToSet: { completedSteps: req.body.step_id },
+        $set: {
+            [`stepTimings.${String(req.body.step_id)}`]: {
+                startedAt: new Date(startedAtRaw).toISOString(),
+                completedAt: completedAtIso,
+                durationHours,
+            },
+        },
     };
 
     // Update the specific path doc for this user
-    const filter = { email: req.body.email, pathId: req.body.pathId, status: "active" };
     const updated = await userPathModel.findOneAndUpdate(filter, updateData, { new: true });
 
     if (!updated) {

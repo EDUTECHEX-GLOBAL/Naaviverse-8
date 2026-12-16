@@ -381,15 +381,16 @@ class MarketplaceIntelligenceService {
           : "Verified External Provider";
 
     const subjectTarget = stepCtx.subject || stepCtx.title || "pathway step";
-    const matchesStep = item.goal
-      ? `Matches "${subjectTarget}" and offers ${item.goal}`
-      : `Matches "${subjectTarget}"`;
+    const ownDetail = String(item.description || item.outcomes || item.features || item.why || "").trim();
+    const matchesStep = ownDetail
+      ? ownDetail
+      : (item.goal ? `Supports "${subjectTarget}" — ${item.goal}` : `Supports "${subjectTarget}"`);
     const supportsGoal = stepCtx.goal || stepCtx.studentGoal || subjectTarget;
     const profileFit = personalizationInfo?.profileReasons?.length
       ? personalizationInfo.profileReasons.join("; ")
-      : "Compatible with step layer and general eligibility";
+      : "";
 
-    const summaryText = `${matchesStep}. ${profileFit}. (Source: ${sourceLabel}, relevance ${Math.round(normSem * 100)}%, quality ${qualityInfo?.qualityScore ?? "N/A"}).`;
+    const summaryText = profileFit ? `${matchesStep} (${profileFit}).` : matchesStep;
 
     return {
       explanation: summaryText,

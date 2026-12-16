@@ -29,6 +29,7 @@ from duration_service import (
 
 def is_pre_admission_scope(current: str, goal: str) -> Tuple[bool, int, str, str]:
     """Detects whether request is an Indian secondary school student targeting US Bachelor's admission."""
+    # Step 1: Parse the student's current grade (9-12) from their position text or board keywords.
     c_low = (current or "").lower()
     g_low = (goal or "").lower()
 
@@ -44,6 +45,7 @@ def is_pre_admission_scope(current: str, goal: str) -> Tuple[bool, int, str, str
     elif "cbse" in c_low or "icse" in c_low or "k-10" in c_low or "k-12" in c_low or "secondary school" in c_low or "indian school" in c_low:
         grade = 11
 
+    # Step 2: Confirm the goal targets an undergraduate/bachelor's admission, excluding UK-only tracks.
     is_bach_target = any(k in g_low for k in [
         "bachelor", "undergraduate", "college", "university", "btech", "b.s",
         "bs in", "uc irvine", "uci", "manchester", "us university", "admission",
@@ -689,9 +691,29 @@ class PreAdmissionPathwayEngine:
         if not clean_desc.endswith("."):
             clean_desc += "."
 
-        macro_text = f"Understand the big-picture role of {title} in your academic preparation and university roadmap."
-        micro_text = f"Work through the textbook exercises, problem sets, and key study tasks for {title}."
-        nano_text = f"Check your solutions, review mistakes, and summarize important takeaways for {title}."
+        macro_title = f"Macro Vision: {topic} ({stage})"
+        micro_title = f"Micro Roadmap: {topic} — {subject}"
+        nano_title = f"Nano Mastery & Audit: {topic}"
+
+        prereq_note = (
+            f"Builds directly on Step {', Step '.join(str(p) for p in p_list[:3])}"
+            if p_list
+            else f"Serves as an entry foundation inside {stage}"
+        )
+        macro_text = (
+            f"{clean_desc} {prereq_note}, positioning you for {subject} readiness and "
+            f"supporting your long-term outcome: Complete understanding and verified problem-solving ability in {topic}."
+        )
+        micro_text = (
+            f"Study {topic} using {rec_res[0]} and {rec_res[-1]} over 2 Weeks: "
+            f"complete assigned textbook chapters, work through standard {subject} problem sets, "
+            f"and finish all practice exercises for {topic} with at least 85% accuracy."
+        )
+        nano_text = (
+            f"Run focused 45-minute drills on {topic} key ideas, formulas, and practice exercises; "
+            f"cross-check your work against {', '.join(sources[:2]) if sources else rec_res[0]} "
+            f"to eliminate errors before advancing to the next {subject} milestone."
+        )
 
         macro_mkt = {
             "mentors": [it for it in mkt["mentors"] if it.get("is_free")][:1] or mkt["mentors"][:1],
@@ -743,14 +765,20 @@ class PreAdmissionPathwayEngine:
             "progress_status": "not_started",
             "marketplace": mkt,
             "macro_view": {
+                "title": macro_title,
+                "description": macro_text,
                 "strategic_context": macro_text,
                 "marketplace": macro_mkt
             },
             "micro_view": {
+                "title": micro_title,
+                "description": micro_text,
                 "coursework_context": micro_text,
                 "marketplace": mkt
             },
             "nano_view": {
+                "title": nano_title,
+                "description": nano_text,
                 "evaluation_context": nano_text,
                 "marketplace": mkt
             }
@@ -1552,6 +1580,7 @@ class PreAdmissionPathwayEngine:
         """
         steps: List[Dict[str, Any]] = []
 
+        # Step 1: Map well-known target universities to their exact department, essay system, and arrival airport.
         is_uc_system = any(k in target_destination.lower() for k in ["california", "uc ", "uci", "berkeley", "ucla", "irvine", "ucsd", "uc davis", "santa barbara"])
         is_princeton = "princeton" in target_destination.lower()
         is_northwestern = "northwestern" in target_destination.lower()

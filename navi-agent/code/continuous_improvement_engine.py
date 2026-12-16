@@ -297,6 +297,7 @@ class ContinuousImprovementEngine:
           - Unresolved / Pending feedback
         Aggregates into prioritized RecurringIssue clusters.
         """
+        # Step 1: Load all feedback records and partition them so only APPROVED non-holdout feedback drives improvements.
         all_feedbacks = human_feedback_governance_service.list_feedbacks()
 
         verified_fb = []

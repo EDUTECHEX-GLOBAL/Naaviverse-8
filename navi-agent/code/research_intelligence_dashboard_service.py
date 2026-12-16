@@ -81,6 +81,7 @@ class ResearchIntelligenceDashboardService:
         Aggregates high-level research telemetry across the complete platform.
         Distinguishes between zero counts and service availability.
         """
+        # Pull live summary metrics from all 5 research subsystems under a thread lock.
         with self._lock:
             # Stage 1 & 2: Dataset Foundation
             ds_summary = research_continuous_improvement_service.get_dataset_summary()
@@ -164,6 +165,7 @@ class ResearchIntelligenceDashboardService:
         Reports partition integrity and surfaces warnings if holdout data leaked to training.
         Supports pagination for detail records.
         """
+        # Pull live summary metrics from all 5 research subsystems under a thread lock.
         with self._lock:
             all_records = list(research_continuous_improvement_service._records_by_id.values())
 
@@ -271,6 +273,7 @@ class ResearchIntelligenceDashboardService:
         Evaluates the 10 canonical dimensions (v1.0_canonical).
         Never modifies canonical fixtures.
         """
+        # Pull live summary metrics from all 5 research subsystems under a thread lock.
         with self._lock:
             report = canonical_benchmark_registry.generate_benchmark_report()
             benchmarks = canonical_benchmark_registry.list_benchmarks()
@@ -355,6 +358,7 @@ class ResearchIntelligenceDashboardService:
         token consumption, and cost telemetry.
         Never shows unavailable models as 0.0 quality scores.
         """
+        # Pull live summary metrics from all 5 research subsystems under a thread lock.
         with self._lock:
             avail = model_prompt_comparison_service.get_models_availability()
             prompts = model_prompt_comparison_service.get_prompt_versions()
@@ -427,6 +431,7 @@ class ResearchIntelligenceDashboardService:
         separate 10-dimension comparison scores, and evidence verification metrics.
         Never averages human and observer scores.
         """
+        # Pull live summary metrics from all 5 research subsystems under a thread lock.
         with self._lock:
             feedbacks = human_feedback_governance_service.list_feedbacks(
                 category=category,
@@ -490,6 +495,7 @@ class ResearchIntelligenceDashboardService:
         Returns recurring issue counts, candidate statuses, gate verdicts,
         active production configuration version, and rollback audit history.
         """
+        # Pull live summary metrics from all 5 research subsystems under a thread lock.
         with self._lock:
             imp_summary = continuous_improvement_engine.get_improvement_summary()
             issues = continuous_improvement_engine.list_issues()
@@ -535,6 +541,7 @@ class ResearchIntelligenceDashboardService:
         Calculates research trend lines across historical executions.
         Does not claim statistical significance without sufficient sample count.
         """
+        # Pull live summary metrics from all 5 research subsystems under a thread lock.
         with self._lock:
             evaluations = list(continuous_improvement_engine._evaluations_by_id.values())
             feedbacks = human_feedback_governance_service.list_feedbacks()

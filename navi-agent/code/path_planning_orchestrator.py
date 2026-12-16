@@ -888,6 +888,7 @@ class PathPlanningOrchestrator:
         9. Run Observer audit & reject invalid routes
         10. Return final routes with rich explanations
         """
+        # Step 0: Check idempotency cache so identical concurrent/repeat requests return immediately.
         t_start = time.perf_counter()
         email = request.student_email or "student@naavi.com"
         fingerprint = request_idempotency_service.compute_fingerprint(

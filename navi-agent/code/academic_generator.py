@@ -317,9 +317,11 @@ def compute_expected_step_capacity(
     - Never fixed or static: derives run-time entropy from student profile and goal characteristics
       so the step count dynamically varies on every single generation.
     """
+    # Step 1: If the caller explicitly requested a step count, clamp it to [205, 250].
     if requested_steps and requested_steps > 0:
         return max(205, min(250, requested_steps))
 
+    # Step 2: Calculate authoritative pathway duration in months to scale the step count.
     dur_info = duration_info or calculate_path_duration(current_position, target_goal, profile, category="academic")
     total_months = dur_info.get("total_duration_months", 24)
     goal_low = (target_goal or "").lower()
@@ -1579,6 +1581,7 @@ async def generate_single_academic_pathway(
     groq_clients: List[Tuple[Any, str]]
 ) -> Dict[str, Any]:
     """Generates and validates one complete academic pathway route."""
+    # Step 1: Route Indian high school -> US Bachelor's requests directly to the deterministic pre-admission engine.
     current_stage = getattr(req, "academic_stage", None) or getattr(req, "current_position", None) or "Grade 11"
     target_goal = getattr(req, "academic_goal", None) or getattr(req, "target_goal", None) or "Bachelor of Science in Computer Science"
 
@@ -1592,6 +1595,7 @@ async def generate_single_academic_pathway(
             total_steps_target=max(200, target_steps)
         )
 
+    # Step 2: Extract route metadata and authoritative duration targets for LLM-based generation.
     route_name = route_config.get("name", "Standard Comprehensive Pathway")
     route_type = route_config.get("type", "Standard Comprehensive")
 

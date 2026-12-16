@@ -183,7 +183,11 @@ const GENERIC_LOW_SIGNAL_TOKENS = new Set([
   "complete", "general", "workshop", "masterclass", "session", "sessions",
   "counseling", "counselling", "mentor", "mentoring", "programs", "class",
   "education", "career", "technology", "data", "science", "engineering",
-  "development", "opportunities", "outcomes", "studies", "academic",
+  "development", "opportunities", "outcomes", "studies", "academic", "academics",
+  "grade", "school", "college", "university", "admissions", "admission",
+  "standards", "standard", "record", "records", "verification", "verify",
+  "institute", "student", "students", "step", "steps", "construct", "optimize",
+  "deploy", "implement", "roadmap", "pathway",
 ]);
 
 function tokenize(text = "") {
@@ -692,8 +696,8 @@ class RagMarketplaceService {
       if (mode === "hybrid" && tfidfScore === 0 && exactTokenHits === 0) {
         continue;
       }
-      // Do not treat a lone generic word (e.g. "management", "data", "career", "education") as sufficient evidence
-      if (meaningfulQueryTokens.length > 0 && meaningfulTokenHits === 0 && exactBigramHits === 0 && tfidfScore < 0.38) {
+      // Do not treat a lone generic word (e.g. "management", "admissions", "university", "education") as sufficient evidence
+      if (meaningfulQueryTokens.length > 0 && meaningfulTokenHits === 0 && exactBigramHits === 0) {
         continue;
       }
       // If all query tokens were generic (e.g. "Class 9 Science Learning Resources"), require strong multi-token or phrase match

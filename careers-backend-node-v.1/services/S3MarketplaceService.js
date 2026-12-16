@@ -1,3 +1,5 @@
+const fs = require("fs");
+const path = require("path");
 const AWS = require("aws-sdk");
 const XLSX = require("xlsx");
 const { logS3DatasetStart, logS3DatasetResult } = require("../utils/executionLogger");
@@ -526,6 +528,45 @@ class S3MarketplaceService {
    */
   async getMarketplaceDataset(options = {}) {
     const { forceRefresh = false, configOverrides = {}, requestId = "s3_fetch" } = options;
+    const localPath = String(options.localPath ?? process.env.LOCAL_MARKETPLACE_XLSX_PATH ?? "").trim();
+    if (localPath) {
+      const resolvedPath = path.resolve(localPath);
+      if (!fs.existsSync(resolvedPath)) {
+        throw new S3MarketplaceError(
+          `Local Marketplace Excel file not found at ${resolvedPath}.`,
+          "LOCAL_FILE_NOT_FOUND",
+          404
+        );
+      }
+      const stat = fs.statSync(resolvedPath);
+      const localEtag = `local_${stat.size}_${Math.floor(stat.mtimeMs)}`;
+      const localMatchesCache =
+        this._cache &&
+        this._cache.metadata.bucket === "local_fs" &&
+        this._cache.metadata.key === resolvedPath &&
+        this._cache.metadata.etag === localEtag;
+      if (!forceRefresh && localMatchesCache) {
+        return {
+          items: this._cache.items,
+          metadata: { ...this._cache.metadata, cacheHit: true },
+        };
+      }
+      const buffer = fs.readFileSync(resolvedPath);
+      const parsed = this.parseWorkbookBuffer(buffer, {
+        bucket: "local_fs",
+        key: resolvedPath,
+        region: "local",
+        etag: localEtag,
+        lastModified: stat.mtime.toISOString(),
+        contentLength: stat.size,
+      });
+      this._cache = { ...parsed, cachedAtMs: Date.now() };
+      return {
+        items: this._cache.items,
+        metadata: { ...this._cache.metadata, cacheHit: false },
+      };
+    }
+
     const config = this.getConfig(configOverrides);
     const now = Date.now();
     const ttlMs = Number(options.cacheTtlMs || this._defaultTtlMs);

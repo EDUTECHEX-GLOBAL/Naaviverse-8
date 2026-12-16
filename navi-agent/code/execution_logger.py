@@ -13,15 +13,18 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
+# ContextVar stores the active request's trace so parallel async tasks share the same request_id.
 _CURRENT_TRACE: contextvars.ContextVar[Optional["ExecutionTrace"]] = contextvars.ContextVar(
     "naavi_execution_trace", default=None
 )
 
 
+# Format current UTC time with millisecond precision for terminal log lines.
 def _ts() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S.%f")[:-3] + "Z"
 
 
+# Print helper that swallows I/O errors so logging never crashes path generation.
 def _safe_print(text: str) -> None:
     try:
         print(text, flush=True)
@@ -47,6 +50,7 @@ class ExecutionTrace:
         self.final_status: str = "Success"
 
     def record_agent(self, name: str, duration_s: float, status: str = "Completed", metrics: Optional[Dict[str, Any]] = None) -> None:
+        # Store timing and summary metrics for a single agent run in a thread-safe list.
         with self._lock:
             self.agents_executed.append({
                 "name": name,
@@ -54,6 +58,7 @@ class ExecutionTrace:
                 "status": status,
                 "metrics": metrics or {},
             })
+            # Update top-level trace counters whenever an agent reports key metrics.
             if metrics:
                 if "steps_generated" in metrics and metrics["steps_generated"] is not None:
                     self.total_steps_generated = max(self.total_steps_generated, int(metrics["steps_generated"]))
@@ -106,12 +111,14 @@ class ExecutionTrace:
 
 
 def start_trace(student_summary: str = "Path Request", request_id: Optional[str] = None) -> tuple[ExecutionTrace, contextvars.Token]:
+    # Create a new trace for this request and bind it to the current async context.
     trace = ExecutionTrace(request_id=request_id, student_summary=student_summary)
     token = _CURRENT_TRACE.set(trace)
     return trace, token
 
 
 def end_trace(token: contextvars.Token) -> None:
+    # Restore the previous ContextVar state when the request finishes.
     try:
         _CURRENT_TRACE.reset(token)
     except Exception:

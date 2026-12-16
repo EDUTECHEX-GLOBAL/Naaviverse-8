@@ -61,6 +61,7 @@ class TokenTelemetryService:
     @staticmethod
     def calculate_cost(model_name: str, input_tokens: int, output_tokens: int) -> float:
         """Calculates accurate estimated USD cost based on token counts and model rate card."""
+        # Look up per-million-token prices for this model, falling back to 'default' if unlisted.
         rates = MODEL_PRICING_TABLE.get(model_name, MODEL_PRICING_TABLE["default"])
         input_cost = (input_tokens / 1_000_000.0) * rates["input"]
         output_cost = (output_tokens / 1_000_000.0) * rates["output"]
@@ -78,9 +79,11 @@ class TokenTelemetryService:
         context_tokens_saved: int = 0
     ) -> TokenUsageRecord:
         """Records token metrics for an LLM call or cached operation."""
+        # Cached responses do not call the LLM, so their API cost is $0.
         cost = self.calculate_cost(model_name, input_tokens, output_tokens) if not was_cached else 0.0
         total = input_tokens + output_tokens
 
+        # Append the new record under a thread lock so concurrent async/thread callers stay safe.
         with self._lock:
             self._counter += 1
             rec = TokenUsageRecord(
@@ -102,6 +105,7 @@ class TokenTelemetryService:
     def get_summary(self) -> Dict[str, Any]:
         """Returns overall token telemetry and cost metrics."""
         with self._lock:
+            # Aggregate token counts, costs, and cache savings across all recorded calls.
             total_in = sum(r.input_tokens for r in self._records)
             total_out = sum(r.output_tokens for r in self._records)
             total_toks = sum(r.total_tokens for r in self._records)

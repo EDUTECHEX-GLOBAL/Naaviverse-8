@@ -15,6 +15,7 @@ import time
 from typing import Any, Dict, List, Optional
 
 
+# Central catalog of MongoDB indexes required for fast, scan-free queries across collections.
 REQUIRED_COLLECTION_INDEXES = {
     "student_progress": [
         {"keys": [("path_id", 1)], "unique": True, "name": "idx_student_progress_path_id"},
@@ -72,11 +73,13 @@ class DBOptimizationService:
             "collections_checked": []
         }
 
+        # Step 1: If MongoDB is unavailable (e.g., offline tests), return a degraded status instead of crashing.
         if self.db is None:
             results["status"] = "IN_MEMORY_DEGRADED"
             results["message"] = "MongoDB not connected. Operating in degraded in-memory mode."
             return results
 
+        # Step 2: Loop through each collection and create/verify every required index in the background.
         total_created = 0
         for col_name, idx_specs in REQUIRED_COLLECTION_INDEXES.items():
             results["collections_checked"].append(col_name)
@@ -89,8 +92,10 @@ class DBOptimizationService:
                     await col.create_index(keys, unique=unique, name=idx_name, background=True)
                     total_created += 1
                 except Exception as e:
+                    # Record index creation errors without stopping checks on remaining collections.
                     results["errors"].append(f"Failed to create index on {col_name} ({idx_name}): {str(e)}")
 
+        # Step 3: Save summary state so admin telemetry can report whether indexes are active.
         self._indexes_ensured = True
         results["indexes_created_or_verified"] = total_created
         results["status"] = "SUCCESS" if not results["errors"] else "PARTIAL_SUCCESS"

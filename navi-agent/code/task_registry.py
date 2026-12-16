@@ -37,6 +37,7 @@ from uniqueness_models import (
 @lru_cache(maxsize=16384)
 def normalize_text_fingerprint(text: str) -> str:
     """Normalize text by stripping punctuation, extra spaces, casing, and common affixes."""
+    # Step 1: Remove punctuation, collapse whitespace, and lowercase text so minor formatting differences match.
     if not text:
         return ""
     t = text.lower().strip()
@@ -145,6 +146,7 @@ class GlobalTaskRegistry:
         model: str = "openai/gpt-oss-120b"
     ) -> TaskIdentity:
         """Constructs a rich TaskIdentity from a generated raw step dictionary."""
+        # Step 1: Parse basic identity fields and split the title into action verb + topic.
         num_id = raw_step.get("id")
         title = raw_step.get("title", "").strip()
         desc = raw_step.get("description", "").strip()
@@ -152,6 +154,7 @@ class GlobalTaskRegistry:
         
         action, topic = extract_action_and_topic(title)
         
+        # Step 2: Map raw hierarchy strings into our strict TaskHierarchyLevel enum.
         level_raw = raw_step.get("hierarchy_level", "step").lower()
         if "milestone" in level_raw:
             level = TaskHierarchyLevel.MILESTONE
@@ -165,7 +168,8 @@ class GlobalTaskRegistry:
         norm_title = normalize_text_fingerprint(title)
         norm_desc = normalize_text_fingerprint(desc)
         
-        # Check recurrence markers
+        # Step 3: Detect legitimate recurring activities (mocks, university submissions, advising check-ins)
+        # so they are not accidentally flagged as duplicates.
         is_rec = False
         rec_type = RecurrenceType.NONE
         rec_reason = None
@@ -194,6 +198,7 @@ class GlobalTaskRegistry:
 
         task_id = f"task_{self.generation_id[:6]}_{parent_milestone_id or 'root'}_{num_id or hashlib.md5(title.encode()).hexdigest()[:6]}"
 
+        # Step 4: Normalize prerequisite IDs into clean integers or strings.
         raw_prereqs = raw_step.get("prerequisites", [])
         if not isinstance(raw_prereqs, list):
             raw_prereqs = [raw_prereqs] if raw_prereqs is not None else []
@@ -210,6 +215,7 @@ class GlobalTaskRegistry:
             elif p is not None:
                 clean_prereqs.append(p)
 
+        # Step 5: Infer the academic subject from title/description keywords if not explicitly provided.
         subj = raw_step.get("subject") or ""
         if not subj:
             t_low = title.lower() + " " + desc.lower()
@@ -232,6 +238,7 @@ class GlobalTaskRegistry:
             else:
                 subj = "General Academic"
 
+        # Step 6: Assemble the TaskIdentity object and compute its deterministic SHA-256 fingerprint.
         identity = TaskIdentity(
             task_id=task_id,
             numeric_id=num_id,

@@ -98,9 +98,11 @@ export default function StepDetail({ step, initialView = "macro", onViewClick })
               <p className="sd-view-desc">{view.desc}</p>
             </div>
             <div className="step-reading-card card">
-              <div className="macro-ov-title">What this phase means (Macro Vision)</div>
+              <div className="macro-ov-title">
+                {step.macro_view?.title || `Macro Vision: ${step.title}`}
+              </div>
               {renderDetailedContent(
-                step.macro_view?.strategic_context || step.macro_view?.description || step.macro_view,
+                step.macro_view?.description || step.macro_view?.strategic_context || step.macro_view,
                 `Understand the strategic role of ${step.title} in your academic preparation and university admissions roadmap during this ${step.duration} milestone.`
               )}
             </div>
@@ -114,9 +116,11 @@ export default function StepDetail({ step, initialView = "macro", onViewClick })
               <p className="sd-view-desc">{view.desc}</p>
             </div>
             <div className="step-reading-card card step-reading-card--micro">
-              <div className="macro-ov-title">How to execute this step (Micro Roadmap)</div>
+              <div className="macro-ov-title">
+                {step.micro_view?.title || `Micro Roadmap: ${step.title}`}
+              </div>
               {renderDetailedContent(
-                step.micro_view?.coursework_context || step.micro_view?.description || step.micro_view || step.detailed_description || step.details || step.content,
+                step.micro_view?.description || step.micro_view?.coursework_context || step.micro_view || step.detailed_description || step.details || step.content,
                 `Work through the textbook exercises, problem sets, and key study tasks for ${step.title} across this ${step.duration} period.`
               )}
             </div>
@@ -130,9 +134,11 @@ export default function StepDetail({ step, initialView = "macro", onViewClick })
               <p className="sd-view-desc">{view.desc}</p>
             </div>
             <div className="step-reading-card card step-reading-card--nano">
-              <div className="macro-ov-title">Personalized guidance focus (Nano Audit)</div>
+              <div className="macro-ov-title">
+                {step.nano_view?.title || `Nano Mastery & Audit: ${step.title}`}
+              </div>
               {renderDetailedContent(
-                step.nano_view?.evaluation_context || step.nano_view?.description || step.nano_view,
+                step.nano_view?.description || step.nano_view?.evaluation_context || step.nano_view,
                 `Audit concept mastery, review practice results, and target diagnostic feedback for ${step.title}.`
               )}
             </div>

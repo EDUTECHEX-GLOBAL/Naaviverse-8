@@ -28,6 +28,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple, Union
 from pydantic import BaseModel, Field
 
 
+# Standard status values that every Naavi agent returns after processing a pathway.
 class AgentStatus(str, Enum):
     PASSED = "PASSED"
     WARNING = "WARNING"
@@ -37,6 +38,7 @@ class AgentStatus(str, Enum):
     REJECTED = "REJECTED"
 
 
+# Severity levels used to classify defects found by auditing or validation agents.
 class IssueSeverity(str, Enum):
     INFO = "INFO"
     LOW = "LOW"
@@ -133,17 +135,22 @@ def validate_agent_contract_output(response: Any, expected_agent_name: Optional[
     Validates that an agent response adheres to the AgentResponseContract schema.
     """
     errors: List[str] = []
+    # Step 1: Verify the response object actually uses the shared contract class.
     if not isinstance(response, AgentResponseContract):
         errors.append(f"Response must be an instance of AgentResponseContract, got {type(response)}")
         return False, errors
 
+    # Step 2: Confirm the response came from the expected agent when a name is specified.
     if expected_agent_name and response.agent_name != expected_agent_name:
         errors.append(f"Expected agent_name '{expected_agent_name}', got '{response.agent_name}'")
 
+    # Step 3: Ensure the status is a valid AgentStatus enum member.
     if not isinstance(response.status, AgentStatus):
         errors.append(f"Invalid status value: {response.status}")
 
+    # Step 4: Require execution metadata for tracing and debugging.
     if not response.execution_metadata:
         errors.append("Execution metadata is required")
 
+    # Return True only if zero validation errors were collected.
     return len(errors) == 0, errors

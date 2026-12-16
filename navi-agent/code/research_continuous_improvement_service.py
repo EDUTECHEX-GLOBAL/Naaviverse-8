@@ -164,6 +164,7 @@ def mask_pii_data(data: Any) -> Any:
     Recursively masks student PII (emails, phones, personal names, school IDs)
     replacing them with synthetic pseudonym hashes.
     """
+    # Recursively walk dicts, lists, and strings to replace names, emails, phones, and IDs with safe hashes.
     if isinstance(data, dict):
         masked = {}
         for k, v in data.items():

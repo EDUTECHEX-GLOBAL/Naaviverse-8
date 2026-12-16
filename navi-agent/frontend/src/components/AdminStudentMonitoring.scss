@@ -850,3 +850,196 @@
   flex-direction: column;
   gap: 3px;
 }
+
+
+/* ── SJTE Formula Panel, Phase Bars & Verify Review Modal ── */
+.asm-algo-panel {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+}
+
+.asm-algo-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+
+  strong {
+    font-size: 13px;
+    color: #0f172a;
+  }
+
+  span {
+    font-size: 11.5px;
+    color: #64748b;
+  }
+}
+
+.asm-algo-formulas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.asm-formula-chip {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+
+  .f-name {
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: #475569;
+  }
+
+  code {
+    font-size: 11.5px;
+    color: #047857;
+    font-weight: 600;
+    word-break: break-word;
+  }
+}
+
+.asm-phase-bars {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 8px;
+}
+
+.asm-phase-item {
+  background: #f8fafc;
+  border: 1px solid #f1f5f9;
+  border-radius: 8px;
+  padding: 7px 9px;
+
+  &__top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    margin-bottom: 5px;
+
+    span {
+      color: #334155;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    strong {
+      color: #0f172a;
+      flex-shrink: 0;
+    }
+  }
+
+  &__track {
+    height: 6px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    overflow: hidden;
+  }
+
+  &__fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #10b981 0%, #0ea5e9 100%);
+  }
+}
+
+.asm-verify-modal {
+  max-width: 720px;
+}
+
+.asm-verify-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.asm-verify-mp-section {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.asm-verify-mp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.asm-verify-mp-card {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 11.5px;
+
+  .asm-verify-mp-top {
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 4px;
+
+    strong {
+      color: #0f172a;
+    }
+
+    span {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #0369a1;
+      flex-shrink: 0;
+    }
+  }
+
+  p {
+    margin: 0 0 5px;
+    color: #475569;
+    line-height: 1.35;
+  }
+
+  a {
+    color: #16a34a;
+    font-weight: 600;
+    text-decoration: none;
+  }
+}
+
+.asm-verify-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+
+  input {
+    flex: 1;
+    min-width: 200px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 768px) {
+  .asm-algo-formulas,
+  .asm-verify-stats {
+    grid-template-columns: 1fr;
+  }
+}

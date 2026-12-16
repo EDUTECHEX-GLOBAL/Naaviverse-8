@@ -93,6 +93,7 @@ class MarketplaceValidationAgent:
         warnings: List[str] = []
         recommendations: List[str] = []
 
+        # Step 1: Gather both standalone recommended resources and resources embedded inside roadmap steps.
         items_to_validate: List[Dict[str, Any]] = []
         if recommended_resources:
             items_to_validate.extend(recommended_resources)
@@ -115,6 +116,7 @@ class MarketplaceValidationAgent:
         official_count = 0
         free_count = 0
 
+        # Step 2: Inspect each resource for HTTPS validity, pricing consistency, duplicates, and official sources.
         for item in items_to_validate:
             res_id = str(item.get("resource_id") or item.get("id") or "")
             title = str(item.get("title") or "")

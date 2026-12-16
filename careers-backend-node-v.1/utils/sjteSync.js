@@ -172,12 +172,18 @@ async function pushUserPathToPythonSjte(userPathDoc, pDoc = null, orderedSteps =
     }
 
     const completedSet = new Set((userPathDoc.completedSteps || []).map((id) => String(id)));
+    const stepTimings = userPathDoc.stepTimings || {};
     const completedOrders = [];
+    const stepDurations = {};
     const payloadSteps = stepsList.map((st, idx) => {
       const orderNum = Number(st.step_order || idx + 1);
       const stIdStr = String(st._id || st.step_id || "");
       if (completedSet.has(stIdStr)) {
         completedOrders.push(orderNum);
+        const timing = stepTimings[stIdStr];
+        if (timing && Number(timing.durationHours) > 0) {
+          stepDurations[String(orderNum)] = Number(timing.durationHours);
+        }
       }
       return {
         step_order: orderNum,
@@ -195,7 +201,10 @@ async function pushUserPathToPythonSjte(userPathDoc, pDoc = null, orderedSteps =
         path_title: resolvedPath.nameOfPath || resolvedPath.name || "Career Path",
         destination_coordinate: resolvedPath.program || resolvedPath.nameOfPath || resolvedPath.name || "Career Path",
         completed_step_orders: completedOrders,
+        step_durations: stepDurations,
         total_steps: payloadSteps.length || resolvedPath.total_steps || 0,
+        enrolled_at: userPathDoc.createdAt ? new Date(userPathDoc.createdAt).toISOString() : null,
+        last_active_at: userPathDoc.updatedAt ? new Date(userPathDoc.updatedAt).toISOString() : new Date().toISOString(),
         steps: payloadSteps,
       },
       { headers: getAgentKeyHeaders(), timeout: 8000 }

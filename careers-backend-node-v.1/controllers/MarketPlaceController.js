@@ -1419,11 +1419,18 @@ function evaluateTopicRelevance(item, stepContext = {}) {
   }
 
   // 6. Determine relevance tier & evidence
+  const LOW_SIGNAL_STEP_TOKENS = new Set([
+    "class", "grade", "cbse", "ncert", "preparation", "prep", "step", "student",
+    "admissions", "admission", "standards", "standard", "record", "records",
+    "verification", "verify", "institute", "technology", "university", "college",
+    "school", "academic", "academics", "construct", "optimize", "deploy",
+    "implement", "pathway", "roadmap",
+  ]);
   const stepTokens = String(stepContext.stepTitle || "")
     .toLowerCase()
     .replace(/[^a-z0-9\s]/g, " ")
     .split(/\s+/)
-    .filter((t) => t.length >= 4 && !["class", "grade", "cbse", "ncert", "preparation", "prep", "step", "student"].includes(t));
+    .filter((t) => t.length >= 4 && !LOW_SIGNAL_STEP_TOKENS.has(t));
 
   for (const tok of stepTokens) {
     if (hay.includes(tok) && !matchedSignals.includes(tok)) {
@@ -1437,6 +1444,11 @@ function evaluateTopicRelevance(item, stepContext = {}) {
     : matchedSignals.length >= 1
       ? "closely_related"
       : "broad_subject";
+
+  // Reject completely unrelated items when the step has specific topic tokens and 0 signals matched
+  if (stepTokens.length > 0 && matchedSignals.length === 0 && !exactPhraseMatch) {
+    return { allowed: false, reason: "unrelated_topic", tier: null, matchedSignals: [] };
+  }
 
   return { allowed: true, reason: null, tier, matchedSignals: matchedSignals.slice(0, 5) };
 }

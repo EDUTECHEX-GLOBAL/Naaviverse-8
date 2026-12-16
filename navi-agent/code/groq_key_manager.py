@@ -29,6 +29,7 @@ load_dotenv(_code_dir / ".env")
 load_dotenv()
 
 
+# Health states for each Groq API key in the pool.
 class KeyHealthStatus(str, Enum):
     HEALTHY = "HEALTHY"
     COOLDOWN = "COOLDOWN"
@@ -62,6 +63,7 @@ class KeyMetrics:
     @property
     def is_available(self) -> bool:
         """Returns True if the key is not in active cooldown."""
+        # If the key was in cooldown, automatically restore it to HEALTHY once its timer expires.
         if self.status == KeyHealthStatus.COOLDOWN:
             if time.time() >= self.cooldown_until:
                 self.status = KeyHealthStatus.HEALTHY
@@ -83,19 +85,20 @@ class KeyMetrics:
             self.status = KeyHealthStatus.HEALTHY
 
     def mark_failure(self, is_429: bool = False, cooldown_seconds: float = 60.0):
+        # Decrement active request counter and record the failure.
         self.active_in_flight = max(0, self.active_in_flight - 1)
         self.failed_requests += 1
         self.consecutive_failures += 1
 
+        # On HTTP 429 (rate limit), put this key into exponential backoff cooldown with random jitter.
         if is_429:
             self.rate_limit_hits_429 += 1
-            # Exponential backoff on repeated 429s with jitter
             backoff = cooldown_seconds * (1.5 ** min(self.consecutive_failures - 1, 3))
             jitter = random.uniform(0.5, 2.5) if cooldown_seconds > 1.0 else 0.0
             self.cooldown_until = time.time() + backoff + jitter
             self.status = KeyHealthStatus.COOLDOWN
         elif self.consecutive_failures >= 3:
-            # Temporary isolation for consecutive server/network errors
+            # After 3 consecutive non-429 errors, pause the key briefly so other keys handle traffic.
             self.cooldown_until = time.time() + 30.0 + random.uniform(0.5, 2.0)
             self.status = KeyHealthStatus.COOLDOWN
 
@@ -139,6 +142,8 @@ class GroqKeyManager:
     @staticmethod
     def _load_keys_from_env() -> List[str]:
         """Loads Groq API keys securely from environment variables."""
+        # Collect unique non-empty keys from numbered env vars (GROQ_API_KEY_1..9, GROQ_API_KEY1..9),
+        # comma-separated GROQ_API_KEYS, and the single GROQ_API_KEY fallback.
         keys = []
         for i in range(1, 10):
             k = os.environ.get(f"GROQ_API_KEY_{i}", "").strip()
@@ -245,6 +250,7 @@ class GroqKeyManager:
             log_key_pool_status = log_llm_request = log_llm_response = log_key_rotation = None
 
         prev_slot = None
+        # Retry loop: pick the least-loaded healthy key, run the async Groq call, and fail over on errors.
         for attempt in range(max_retries):
             key_idx = self.select_best_key_index()
             km = self.key_metrics[key_idx]

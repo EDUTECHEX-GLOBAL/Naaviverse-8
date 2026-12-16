@@ -50,21 +50,27 @@ class MarketplaceService:
         self.db = db
 
     def load_aws_catalog(self) -> int:
-        """Load the configured Excel directory from S3 into the cached catalog."""
-        bucket = os.environ.get("AWS_S3_BUCKET", "").strip()
-        object_key = os.environ.get(
-            "AWS_MARKETPLACE_OBJECT_KEY",
-            "US_Class9_12_College_Prep_Institutions_1000_v2.xlsx",
-        ).strip()
-        if not bucket:
-            return 0
-
-        import boto3
+        """Load the configured Excel directory from local path (if set) or S3 into the cached catalog."""
         from openpyxl import load_workbook
 
-        s3 = boto3.client("s3", region_name=os.environ.get("AWS_REGION") or None)
-        response = s3.get_object(Bucket=bucket, Key=object_key)
-        workbook = load_workbook(io.BytesIO(response["Body"].read()), read_only=True, data_only=True)
+        local_path = os.environ.get("LOCAL_MARKETPLACE_XLSX_PATH", "").strip()
+        if local_path:
+            if not os.path.exists(local_path):
+                return 0
+            workbook = load_workbook(local_path, read_only=True, data_only=True)
+        else:
+            bucket = os.environ.get("AWS_S3_BUCKET", "").strip()
+            object_key = os.environ.get(
+                "AWS_MARKETPLACE_OBJECT_KEY",
+                "US_Class9_12_College_Prep_Institutions_1000_v2.xlsx",
+            ).strip()
+            if not bucket:
+                return 0
+
+            import boto3
+            s3 = boto3.client("s3", region_name=os.environ.get("AWS_REGION") or None)
+            response = s3.get_object(Bucket=bucket, Key=object_key)
+            workbook = load_workbook(io.BytesIO(response["Body"].read()), read_only=True, data_only=True)
         worksheet = next(
             (sheet for sheet in workbook.worksheets if "prep directory" in sheet.title.lower()),
             max(workbook.worksheets, key=lambda sheet: sheet.max_row),
@@ -389,8 +395,10 @@ class MarketplaceService:
         limit: int = 20
     ) -> List[Dict[str, Any]]:
         """Queries marketplace resources with filtering."""
+        # Step 1: Merge the built-in verified catalog with the AWS S3 Excel catalog.
         res_list = list(self._catalog.values()) + list(self._aws_catalog.values())
 
+        # Step 2: Apply optional category, free-only, and keyword search filters.
         if category:
             cat_clean = category.strip().lower()
             res_list = [r for r in res_list if r.category.lower() == cat_clean or self._display_category(r) == cat_clean]
@@ -422,6 +430,7 @@ class MarketplaceService:
         Matches activity content, subject, and stage to verified marketplace resources.
         Prioritizes free official options for low_cost budget tiers.
         """
+        # Step 1: Combine the activity's title, description, stage, and subject into one searchable string.
         title = str(activity_data.get("title", "")).lower()
         desc = str(activity_data.get("description", "")).lower()
         stage = str(activity_data.get("academic_stage", "")).lower()
@@ -431,6 +440,7 @@ class MarketplaceService:
         scored_candidates: List[tuple[float, MarketplaceResource]] = []
         excluded_ids = set(exclude_resource_ids or [])
 
+        # Step 2: Score every active catalog item by keyword match, category alignment, and student budget tier.
         catalog = list(self._catalog.values()) + list(self._aws_catalog.values())
         for r in catalog:
             if not r.is_active:

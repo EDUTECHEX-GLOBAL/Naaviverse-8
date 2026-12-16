@@ -412,6 +412,7 @@ class ModelPromptComparisonService:
         - Records tokens, latency, cost via TokenTelemetryService.
         - Enforces cost ceiling before execution.
         """
+        # Step 1: Select models, prompt versions, and benchmark fixtures to test.
         target_models = models or ["deterministic_python_baseline", "llama-3.3-70b-versatile"]
         target_prompts = prompts or ["baseline", "strict_cbse"]
         
@@ -430,6 +431,7 @@ class ModelPromptComparisonService:
         for m in target_models:
             avail_cache[m] = probe_model_availability(m)
 
+        # Step 2: Run each (benchmark x model x prompt) combination while enforcing the USD cost cap.
         for bm in fixtures:
             for m in target_models:
                 m_avail = avail_cache[m]

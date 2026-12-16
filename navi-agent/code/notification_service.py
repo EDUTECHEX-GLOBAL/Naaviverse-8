@@ -15,6 +15,7 @@ from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, Field
 
 
+# Event categories used to classify student alerts and enforce deduplication.
 class NotificationType(str, Enum):
     UPCOMING_ACTIVITY = "UPCOMING_ACTIVITY"
     OVERDUE_ACTIVITY = "OVERDUE_ACTIVITY"
@@ -107,13 +108,15 @@ class NotificationService:
         Creates a notification, preventing duplicate notifications for the same event
         within the deduplication window.
         """
+        # Normalize email and reject empty student IDs before checking for duplicates.
         sid = (student_id or "").strip().lower()
         if not sid:
             return None
 
-        # Check for duplicate in memory / db
+        # Step 1: Compute the deduplication cutoff timestamp (e.g., 24 hours ago).
         cutoff_iso = (datetime.now(timezone.utc) - timedelta(hours=dedup_window_hours)).isoformat()
 
+        # Step 2: Check MongoDB first so duplicates are suppressed across server restarts.
         if self.db is not None:
             try:
                 query = {
@@ -134,7 +137,7 @@ class NotificationService:
             except Exception as e:
                 print(f"[NotificationService Deduplication Notice] {e}")
 
-        # Check in memory
+        # Step 3: Also check the in-memory store for offline mode or recent writes.
         for n in self._memory_store.values():
             if (
                 n.student_id == sid and
@@ -146,6 +149,7 @@ class NotificationService:
             ):
                 return None
 
+        # Step 4: Persist the new notification in memory and, when connected, in MongoDB.
         record = NotificationRecord(
             student_id=sid,
             path_id=path_id,
@@ -181,6 +185,7 @@ class NotificationService:
         sid = (student_id or "").strip().lower()
         notifs: List[NotificationRecord] = []
 
+        # Step 1: Try reading the student's notifications from MongoDB (newest first).
         if self.db is not None:
             try:
                 query: Dict[str, Any] = {"student_id": sid}
@@ -193,6 +198,7 @@ class NotificationService:
             except Exception as e:
                 print(f"[NotificationService Query Notice] {e}")
 
+        # Step 2: Fall back to the in-memory store if MongoDB returned nothing or is disconnected.
         if not notifs:
             mem_list = [
                 n for n in self._memory_store.values()

@@ -18,6 +18,7 @@ from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, Field
 
 
+# Granularity levels for tasks inside a generated academic pathway.
 class TaskHierarchyLevel(str, Enum):
     MILESTONE = "milestone"
     STEP = "step"
@@ -25,6 +26,7 @@ class TaskHierarchyLevel(str, Enum):
     NANO_SUBTASK = "nano_subtask"
 
 
+# Academic difficulty stages used to classify each learning step.
 class AcademicComplexityLevel(str, Enum):
     FOUNDATIONAL = "foundational"
     INTERMEDIATE = "intermediate"
@@ -33,6 +35,7 @@ class AcademicComplexityLevel(str, Enum):
     ADMISSIONS_PREP = "admissions_prep"
 
 
+# Valid reasons why a similar-looking activity is allowed to repeat across phases.
 class RecurrenceType(str, Enum):
     PERIODIC_ASSESSMENT = "periodic_assessment"
     STANDARDIZED_DIAGNOSTIC = "standardized_diagnostic"
@@ -42,6 +45,7 @@ class RecurrenceType(str, Enum):
     NONE = "none"
 
 
+# Final verdict assigned when comparing two candidate steps for duplication.
 class DuplicateClassification(str, Enum):
     EXACT_DUPLICATE = "EXACT_DUPLICATE"
     NEAR_DUPLICATE = "NEAR_DUPLICATE"
@@ -52,6 +56,7 @@ class DuplicateClassification(str, Enum):
     NEEDS_HUMAN_REVIEW = "NEEDS_HUMAN_REVIEW"
 
 
+# Automated or manual repair actions the Uniqueness Agent can apply to a step.
 class ResolutionAction(str, Enum):
     KEEP = "KEEP"
     REMOVE_DUPLICATE = "REMOVE_DUPLICATE"

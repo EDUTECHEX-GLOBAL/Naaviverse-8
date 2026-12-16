@@ -135,11 +135,13 @@ class MultiRouteAlternativeEngine:
 
     def _extract_target_institution(self, goal: str, profile: Optional[Dict[str, Any]] = None) -> str:
         """Extracts target university name from goal string or student profile."""
+        # Step 1: Prefer an explicit university field from the student profile if provided.
         if profile:
             target_inst = profile.get("target_institution") or profile.get("targetUniversity") or profile.get("university")
             if target_inst:
                 return str(target_inst).strip()
 
+        # Step 2: Check for well-known university aliases in the goal text, then fall back to regex/parser extraction.
         g_low = (goal or "").lower()
         if "berkeley" in g_low or "uc berkeley" in g_low:
             return "University of California, Berkeley"
@@ -805,7 +807,7 @@ class MultiRouteAlternativeEngine:
         target_inst = self._extract_target_institution(target_goal, student_profile)
         policy = self.policy_registry.resolve_institution_policy(target_inst)
 
-        # Available weekly study hours from profile
+        # Step 1: Read the student's available weekly study hours (checking all supported profile key aliases).
         if student_profile.get("weekly_study_availability_hours") is not None:
             avail_weekly_hours = float(student_profile["weekly_study_availability_hours"])
         elif student_profile.get("weeklyAvailableHours") is not None:
@@ -817,7 +819,7 @@ class MultiRouteAlternativeEngine:
         else:
             avail_weekly_hours = 25.0
 
-        # Standard baseline roadmap
+        # Step 2: Build or copy the standard baseline roadmap that all alternative archetypes branch from.
         if not base_roadmap or not isinstance(base_roadmap, dict) or not base_roadmap.get("steps"):
             baseline_rm = self._create_synthetic_baseline_pathway(current_position, target_goal, policy.institution_name)
         else:

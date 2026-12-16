@@ -47,6 +47,7 @@ class RequestIdempotencyService:
         Computes a deterministic SHA256 fingerprint strictly bound to the student.
         Guarantees student-level isolation.
         """
+        # Build a normalized JSON payload so identical inputs always produce the same SHA-256 key.
         payload = {
             "email": (student_email or "anonymous@naavi.com").strip().lower(),
             "pos": (current_position or "").strip().lower(),
@@ -63,20 +64,22 @@ class RequestIdempotencyService:
         with self._lock:
             if fingerprint in self._completed_cache:
                 result, ts, cached_email = self._completed_cache[fingerprint]
-                # Enforce strict student-level isolation
+                # Reject cache hits if the email does not match to prevent cross-student data leaks.
                 if cached_email != (student_email or "").strip().lower():
                     return None
+                # Return the cached result if it is still within the configured TTL window.
                 if (time.time() - ts) <= self.ttl:
                     self.deduplicated_count += 1
                     return result
                 else:
+                    # Remove expired entry so fresh computation runs.
                     del self._completed_cache[fingerprint]
             return None
 
     def record_completed(self, fingerprint: str, student_email: str, result: Any):
         """Stores completed result in idempotency cache."""
         with self._lock:
-            # Clean up old entries if cache grows
+            # Prune expired entries if the in-memory cache exceeds 1,000 items to bound memory use.
             if len(self._completed_cache) > 1000:
                 now = time.time()
                 self._completed_cache = {

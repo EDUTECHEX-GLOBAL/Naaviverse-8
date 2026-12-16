@@ -224,9 +224,11 @@ except Exception as ppo_err:
 
 @app.on_event("startup")
 async def startup_db_init():
+    # Skip database initialization when running offline unit tests with SKIP_DB_INIT=true.
     if os.environ.get("SKIP_DB_INIT") == "true":
         return
     try:
+        # Step 1: Pre-create all required MongoDB collections if they do not exist yet.
         existing_cols = await db.list_collection_names()
         for col in [
             "profiles", "pending_paths", "published_paths", "generation_history",
@@ -238,6 +240,7 @@ async def startup_db_init():
             if col not in existing_cols:
                 await db.create_collection(col)
                 print(f"[MongoDB] Created collection '{col}' successfully.")
+        # Step 2: Create unique & compound indexes so event idempotency and assignment lookups stay fast.
         try:
             await db.journey_events.create_index("event_id", unique=True)
             await db.journey_events.create_index([("path_id", 1), ("created_at", -1)])
@@ -251,6 +254,7 @@ async def startup_db_init():
     except Exception as e:
         print(f"[MongoDB Init Warning] Could not pre-create collections: {e}")
 
+    # Step 3: Load the Marketplace resource catalog from AWS S3 on a background thread (if configured).
     try:
         loaded_count = await asyncio.to_thread(marketplace_service.load_aws_catalog)
         if loaded_count:
@@ -431,6 +435,9 @@ _AUTH_DEV_SECRET = _hashlib.sha256(
 ).hexdigest()
 
 
+# ─── AUTHENTICATION & HS256 JWT HELPERS ────────────────────────────────────────
+
+# Resolve the HMAC signing secret; production strictly requires JWT_SECRET or AUTH_SECRET.
 def _get_auth_signing_secret() -> str:
     secret = os.environ.get("JWT_SECRET") or os.environ.get("AUTH_SECRET")
     if secret and str(secret).strip():
@@ -449,6 +456,7 @@ def _b64url_decode(val: str) -> bytes:
     return _b64.urlsafe_b64decode(val + pad)
 
 
+# Build and sign a stateless HS256 session token containing email ('sub'), role, and expiry ('exp').
 def _issue_session_token(email: str, role: str, ttl_seconds: int = 86400) -> str:
     now = int(_time.time())
     header = _b64url_encode(json.dumps({"alg": "HS256", "typ": "JWT"}, separators=(",", ":")).encode("utf-8"))
@@ -463,6 +471,7 @@ def _issue_session_token(email: str, role: str, ttl_seconds: int = 86400) -> str
     return f"{header}.{payload}.{_b64url_encode(sig)}"
 
 
+# Verify token structure, HMAC signature (constant-time), subject presence, and expiration.
 def _verify_session_token(token: str) -> dict:
     parts = str(token or "").strip().split(".")
     if len(parts) != 3:
@@ -527,7 +536,10 @@ class NodeUserPathSyncRequest(BaseModel):
     current_coordinate: Optional[str] = ""
     destination_coordinate: Optional[str] = ""
     completed_step_orders: List[int] = Field(default_factory=list)
+    step_durations: Dict[str, float] = Field(default_factory=dict)
     total_steps: int = 0
+    enrolled_at: Optional[str] = None
+    last_active_at: Optional[str] = None
     steps: List[Dict[str, Any]] = Field(default_factory=list)
 
 
@@ -1608,30 +1620,73 @@ def ensure_unique_roadmap_descriptions(roadmap: dict, goal: str = "", current: s
             )
         seen_descriptions.add(re.sub(r'\s+', ' ', str(step["description"]).lower()))
         
-        # 2. Views: macro_view, micro_view, nano_view
+        # 2. Views: macro_view, micro_view, nano_view (never overwrite with fixed boilerplate)
+        step_subj = str(step.get("subject") or "").strip()
+        step_topic = str(step.get("topic") or step_title).strip()
+        step_stage = str(step.get("academic_stage") or f"Step {idx + 1}").strip()
+        step_outcome = str(step.get("expected_outcome") or step.get("completion_criteria") or "").strip()
+        raw_objs = [str(x).strip() for x in (step.get("learning_objectives") or []) if str(x).strip()]
+        raw_acts = [str(x).strip() for x in (step.get("detailed_activities") or []) if str(x).strip()]
+        raw_micro = [
+            str(m.get("task") if isinstance(m, dict) else m).strip()
+            for m in (step.get("micro_steps") or [])
+            if str(m.get("task") if isinstance(m, dict) else m).strip()
+        ]
+        raw_nano = [
+            str(n.get("name") if isinstance(n, dict) else n).strip()
+            for n in (step.get("nano_tasks") or [])
+            if str(n.get("name") if isinstance(n, dict) else n).strip()
+        ]
+        step_desc_clean = str(step.get("description") or "").strip()
+
+        default_view_titles = {
+            "macro_view": f"Macro Vision: {step_topic} ({step_stage})",
+            "micro_view": f"Micro Execution: {step_topic}" + (f" — {step_subj}" if step_subj else ""),
+            "nano_view": f"Nano Mastery & Audit: {step_topic}",
+        }
+
         for view_key in ["macro_view", "micro_view", "nano_view"]:
+            view_obj = step.get(view_key)
+            if isinstance(view_obj, dict) and not str(view_obj.get("title") or "").strip():
+                view_obj["title"] = default_view_titles[view_key]
+
             val = get_view_description(step, view_key)
             val_norm = re.sub(r'\s+', ' ', val.lower())
             if not val or val_norm in seen_views[view_key] or len(val) < 40:
                 if view_key == "macro_view":
+                    obj_part = f" Key focus: {raw_objs[0]}" if raw_objs else ""
+                    out_part = f" Outcome: {step_outcome}" if step_outcome else ""
                     new_val = (
-                        f"From a strategic viewpoint, {step_title} represents a vital leap toward {goal or 'the target destination'}. "
-                        f"Completing this stage transforms theoretical comprehension into actionable capabilities and builds crucial leverage. "
-                        f"This milestone bridges core prerequisites and prepares the student for advanced specialized demands in subsequent phases."
-                    )
+                        f"{step_desc_clean} Within {step_stage} ({step_dur or 'scheduled phase'}), "
+                        f"{step_topic} advances your {goal or 'target pathway'}.{obj_part}{out_part}"
+                    ).strip()
                 elif view_key == "micro_view":
-                    new_val = (
-                        f"Operational execution for {step_title} requires structured weekly study blocks, dedicated practice drills, and project deliverables. "
-                        f"Students focus on concrete outputs, rigorous problem solving, and continuous tracking against measurable milestones. "
-                        f"Success criteria include completed assignments, validated artifacts, and consistent technical self-assessments."
-                    )
+                    tasks_preview = "; ".join((raw_micro or raw_acts)[:3])
+                    if tasks_preview:
+                        new_val = (
+                            f"Action plan for {step_title} ({step_dur or 'this sprint'}): {tasks_preview}. "
+                            f"{step_outcome or f'Verify progress on {step_topic} before moving forward.'}"
+                        ).strip()
+                    else:
+                        new_val = (
+                            f"Break {step_title} ({step_dur or 'this sprint'}) into focused study and practice blocks "
+                            f"covering {step_topic}, and document completed deliverables against {step_outcome or 'milestone criteria'}."
+                        ).strip()
                 else:  # nano_view
-                    new_val = (
-                        f"Under expert 1-on-1 mentorship, {step_title} involves meticulous diagnostic review of progress, problem-solving methodologies, and edge cases. "
-                        f"Mentors directly inspect deliverable quality, diagnose hidden conceptual blind spots, and test agility. "
-                        f"Readiness is certified when the student demonstrates autonomous mastery and defends their solutions under specialized questioning."
-                    )
+                    nano_preview = "; ".join(raw_nano[:2])
+                    if nano_preview:
+                        new_val = (
+                            f"1:1 diagnostic & micro-session focus for {step_title}: {nano_preview}. "
+                            f"Review edge cases and validate {step_outcome or step_topic} readiness."
+                        ).strip()
+                    else:
+                        new_val = (
+                            f"Granular check-in for {step_title}: audit your {step_topic} outputs, "
+                            f"resolve weak areas in {step_subj or 'this topic'}, and confirm {step_outcome or 'completion criteria'}."
+                        ).strip()
                 set_view_description(step, view_key, new_val)
+                if isinstance(step.get(view_key), dict) and not str(step[view_key].get("title") or "").strip():
+                    step[view_key]["title"] = default_view_titles[view_key]
             seen_views[view_key].add(re.sub(r'\s+', ' ', get_view_description(step, view_key).lower()))
             
     return roadmap
@@ -4251,6 +4306,7 @@ async def run_option_audits(blueprint: dict, current: str, goal: str, profile: d
 
 @app.post("/api/path/stream")
 async def generate_path_stream(req: PathGenerationRequest):
+    # Step 1: Hydrate the request profile with any saved profile fields from MongoDB.
     current = req.current_position.strip()
     goal = req.target_goal.strip()
     profile = req.profile or {}
@@ -4270,6 +4326,7 @@ async def generate_path_stream(req: PathGenerationRequest):
     content_cat = req.content_category.strip() if req.content_category else None
     sub_seg = req.sub_segment.strip() if req.sub_segment else None
 
+    # Step 2: Validate required inputs and resolve which of the 4 Naavi tracks to generate.
     if not current or not goal:
         raise HTTPException(status_code=400, detail="Current position and Target goal cannot be empty")
     
@@ -4277,6 +4334,7 @@ async def generate_path_stream(req: PathGenerationRequest):
     cat = resolve_focus_category(content_cat or focus_req)
     profile = ensure_degree_type_for_generation(goal, profile, req.degree_type, category=cat)
 
+    # Step 3: Stream live Server-Sent Events (SSE) progress updates as each agent runs.
     async def event_stream():
         completed = []
         started_at = time.perf_counter()
@@ -4613,6 +4671,7 @@ async def api_generate_multi_routes(
 
     current = req.current_position.strip()
     goal = req.target_goal.strip()
+    # Step 2: Validate required inputs and resolve which of the 4 Naavi tracks to generate.
     if not current or not goal:
         raise HTTPException(status_code=400, detail="Current position and Target goal cannot be empty")
 
@@ -5287,18 +5346,40 @@ async def api_internal_sync_node_userpath(
         roadmap_data=roadmap_data,
     )
 
+    # Compute elapsed hours per completed step from enrolled_at -> last_active_at
+    per_step_hours = 0.0
+    if req.completed_step_orders:
+        try:
+            enr_dt = _parse_analytics_dt_utc(req.enrolled_at) if req.enrolled_at else None
+            act_dt = _parse_analytics_dt_utc(req.last_active_at) if req.last_active_at else datetime.datetime.now(datetime.timezone.utc)
+            if enr_dt and act_dt and act_dt > enr_dt:
+                total_hrs = (act_dt - enr_dt).total_seconds() / 3600.0
+                per_step_hours = max(0.05, round(total_hrs / max(1, len(req.completed_step_orders)), 2))
+            else:
+                per_step_hours = 0.25
+        except Exception:
+            per_step_hours = 0.25
+
     synced_steps = 0
     for order_num in (req.completed_step_orders or []):
         act_id = f"step_{int(order_num)}"
         idem = f"node-sync:{student_norm}:{req.path_id.strip()}:{int(order_num)}"
+        step_hrs = float((req.step_durations or {}).get(str(int(order_num))) or per_step_hours or 0.1)
         try:
             await student_progress_service.update_activity_progress(
                 path_id=sjte_path_id,
                 activity_id=act_id,
                 status=ActivityStatus.COMPLETED,
+                time_spent_hours=step_hrs,
                 roadmap_data=roadmap_data,
                 idempotency_key=idem,
             )
+            # Backfill time_spent_hours if an earlier sync created this step with 0h
+            prog_doc = await student_progress_service.get_or_initialize_progress(sjte_path_id, roadmap_data=roadmap_data, student_email=student_norm)
+            existing_act = prog_doc.activities_progress.get(act_id)
+            if existing_act and float(existing_act.actual_time_spent_hours or 0) <= 0 and step_hrs > 0:
+                existing_act.actual_time_spent_hours = round(step_hrs, 2)
+                await student_progress_service._save_progress(prog_doc)
             synced_steps += 1
         except Exception as step_err:
             print(f"[SJTE Node Sync Step Warning] {act_id}: {step_err}")
@@ -7192,6 +7273,7 @@ async def generate_path(req: PathGenerationRequest):
     content_cat = req.content_category.strip() if req.content_category else None
     sub_seg = req.sub_segment.strip() if req.sub_segment else None
 
+    # Step 2: Validate required inputs and resolve which of the 4 Naavi tracks to generate.
     if not current or not goal:
         raise HTTPException(status_code=400, detail="Current position and Target goal cannot be empty")
     
@@ -7367,6 +7449,7 @@ async def generate_path_blueprint(req: PathGenerationRequest):
     content_cat = req.content_category.strip() if req.content_category else None
     sub_seg = req.sub_segment.strip() if req.sub_segment else None
 
+    # Step 2: Validate required inputs and resolve which of the 4 Naavi tracks to generate.
     if not current or not goal:
         raise HTTPException(status_code=400, detail="Current position and Target goal cannot be empty")
 
@@ -8993,10 +9076,12 @@ async def get_path_by_id(path_id: str, sec: dict = Depends(verify_graph_endpoint
 @app.get("/api/student/assigned-paths")
 async def api_get_student_assigned_paths(sec: dict = Depends(verify_graph_endpoint_security)):
     """Returns all published academic paths assigned to the authenticated student, pinned to assigned_version."""
+    # Step 1: Read the authenticated student's email from the verified security context.
     req_email = (sec.get("user_email") or "").strip().lower()
     if not req_email:
         return {"student_id": "", "assignments": []}
 
+    # Step 2: Fetch active assignments and pair each one with its pinned published roadmap version.
     assignments = await student_progress_service.get_student_assignments(req_email)
     results = []
     for asgn in assignments:
@@ -9033,6 +9118,7 @@ async def api_admin_assign_published_path(
     req: AssignPublishedPathRequest,
     _admin=Depends(require_admin_access),
 ):
+    # Verify the target path exists and is published before assigning it to a student.
     doc, rm = await _resolve_pathway_roadmap(path_id)
     if not doc:
         raise HTTPException(status_code=404, detail="Published path not found")
@@ -9056,6 +9142,7 @@ async def api_admin_assign_published_path(
 
 @app.get("/api/admin/monitoring/overview")
 async def api_admin_monitoring_overview(_admin=Depends(require_admin_access)):
+    # Count published paths from memory + MongoDB, then aggregate live SJTE monitoring KPIs.
     pub_count = len(PUBLISHED_PATHS_MEMORY)
     try:
         pub_count = max(pub_count, await published_paths_collection.count_documents({}))
@@ -9576,6 +9663,7 @@ async def save_path(req: SavePathRequest):
     profile = req.profile or {}
     roadmap_data = normalize_roadmap_marketplaces_for_storage(req.roadmap_data)
     
+    # Step 2: Validate required inputs and resolve which of the 4 Naavi tracks to generate.
     if not current or not goal:
         raise HTTPException(status_code=400, detail="Current position and Target goal cannot be empty")
         
@@ -10401,6 +10489,18 @@ async def patch_step(req: StepPatchRequest):
         generated_items = [item for item in generated_items if isinstance(item, dict) and item.get("name")]
         if not generated_items:
             raise HTTPException(status_code=500, detail="Marketplace patch returned invalid category items. Please try again.")
+        for g_item in generated_items:
+            g_item["source_type"] = "generated"
+            g_item["dataset_source"] = "groq"
+            if section == "macro_free":
+                g_item["cost"] = "Free"
+                g_item["price"] = "Free"
+            elif section == "micro_structured":
+                if not g_item.get("cost") or str(g_item.get("cost")).strip().lower() == "free":
+                    g_item["cost"] = "$29"
+            elif section == "nano_expert":
+                if not g_item.get("price") or str(g_item.get("price")).strip().lower() == "free":
+                    g_item["price"] = "$120 / session"
         # The model cannot overwrite unrelated data. Merge only the requested
         # category in the requested subsection and preserve everything else.
         if is_item_replacement:
@@ -10415,6 +10515,13 @@ async def patch_step(req: StepPatchRequest):
             new_marketplace = merge_marketplace_category(
                 current_marketplace, section, category, generated_items
             )
+        profile = req.profile or {}
+        name_tokens = build_name_patterns(profile, req.current_position)
+        if name_tokens:
+            new_marketplace = recursive_sanitize(new_marketplace, name_tokens)
+
+        updated_step = step_with_replaced_marketplace(req.current_step or {}, new_marketplace)
+
         # Keep nested view marketplace synchronized so legacy view readers never
         # resurrect stale/replaced items from macro_view/micro_view/nano_view.
         view_key = f"{MARKETPLACE_SECTION_TO_VIEW.get(section, 'macro')}_view"
@@ -10430,13 +10537,6 @@ async def patch_step(req: StepPatchRequest):
             updated_step[view_key] = {**existing_view_obj, "marketplace": section_mkt_map}
         else:
             updated_step[view_key] = {"description": str(existing_view_obj or ""), "marketplace": section_mkt_map}
-
-        profile = req.profile or {}
-        name_tokens = build_name_patterns(profile, req.current_position)
-        if name_tokens:
-            new_marketplace = recursive_sanitize(new_marketplace, name_tokens)
-
-        updated_step = step_with_replaced_marketplace(req.current_step or {}, new_marketplace)
 
         return {
             "step_id": req.step_id,

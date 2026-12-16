@@ -36,7 +36,7 @@ function formatShortTime(iso) {
 
 function extractStepMarketplaceItems(stepObj) {
   if (!stepObj) return [];
-  const items = [];
+  const rawList = [];
   const mp = stepObj.marketplace;
   if (mp && typeof mp === "object") {
     [
@@ -45,20 +45,67 @@ function extractStepMarketplaceItems(stepObj) {
       ["nano_expert", "1:1 Expert"],
     ].forEach(([key, tier]) => {
       if (Array.isArray(mp[key])) {
-        mp[key].forEach((r) => {
-          if (r && (r.name || r.title)) {
-            items.push({
-              name: r.name || r.title,
-              tier,
-              category: r.category || r.type || "Resource",
-              cost: r.cost || r.price || (tier === "Free" ? "Free" : ""),
-            });
-          }
-        });
+        mp[key].forEach((r) => rawList.push({ r, tier }));
+      }
+    });
+    ["mentors", "vendors", "institutions", "distributors"].forEach((catKey) => {
+      if (Array.isArray(mp[catKey])) {
+        mp[catKey].forEach((r) => rawList.push({ r, tier: r?.cost || r?.price ? "Marketplace" : "Free", catFallback: catKey }));
       }
     });
   }
-  return items;
+  [
+    ["macro_view", "Free"],
+    ["micro_view", "Structured"],
+    ["nano_view", "1:1 Expert"],
+  ].forEach(([viewKey, tier]) => {
+    const viewMp = stepObj[viewKey]?.marketplace;
+    if (Array.isArray(viewMp)) {
+      viewMp.forEach((r) => rawList.push({ r, tier }));
+    } else if (viewMp && typeof viewMp === "object") {
+      Object.entries(viewMp).forEach(([catKey, arr]) => {
+        if (Array.isArray(arr)) {
+          arr.forEach((r) => rawList.push({ r, tier, catFallback: catKey }));
+        }
+      });
+    }
+  });
+
+  const seen = new Set();
+  const out = [];
+  rawList.forEach(({ r, tier, catFallback }) => {
+    if (!r || !(r.name || r.title || r.provider_name)) return;
+    const name = r.name || r.title || r.provider_name;
+    const k = `${String(name).toLowerCase()}|${tier}`;
+    if (seen.has(k)) return;
+    seen.add(k);
+    out.push({
+      name,
+      tier,
+      category: r.category || catFallback || r.type || "Resource",
+      cost: r.cost || r.price || r.cost_display || (tier === "Free" ? "Free" : ""),
+      why: r.why || r.value || r.expected_outcomes || r.description || "",
+      url: r.url || r.website || r.source_url || "",
+    });
+  });
+  return out;
+}
+
+function formatHoursSpent(hoursVal, startedAt, completionDate) {
+  let hrs = Number(hoursVal || 0);
+  if (hrs <= 0 && startedAt && completionDate) {
+    const s = new Date(startedAt);
+    const c = new Date(completionDate);
+    if (!Number.isNaN(s.getTime()) && !Number.isNaN(c.getTime()) && c > s) {
+      hrs = (c.getTime() - s.getTime()) / 3600000;
+    }
+  }
+  if (hrs <= 0) return "0m";
+  if (hrs < 1) return `${Math.max(1, Math.round(hrs * 60))}m`;
+  if (hrs < 24) return `${hrs.toFixed(1)}h`;
+  const days = Math.floor(hrs / 24);
+  const remH = Math.round(hrs % 24);
+  return remH > 0 ? `${days}d ${remH}h` : `${days}d`;
 }
 
 export default function AdminStudentMonitoring({ getAdminHeaders }) {
@@ -80,6 +127,9 @@ export default function AdminStudentMonitoring({ getAdminHeaders }) {
   const [actionMsg, setActionMsg] = useState("");
   const [stepFilter, setStepFilter] = useState("all");
   const [stepSearch, setStepSearch] = useState("");
+  const [verifyReviewAct, setVerifyReviewAct] = useState(null);
+  const [verifyRejectNote, setVerifyRejectNote] = useState("Incomplete or unclear transcript/evidence");
+  const [verifyingBusy, setVerifyingBusy] = useState(false);
 
   async function loadMonitoring() {
     setLoading(true);
@@ -138,30 +188,42 @@ export default function AdminStudentMonitoring({ getAdminHeaders }) {
   }
 
   async function handleVerifyEvidence(pathId, activityId) {
-    const headers = getAdminHeaders(true);
-    const res = await fetch(`${API}/api/student-progress/evidence/verify`, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ path_id: pathId, activity_id: activityId, verified_by: "admin" }),
-    });
-    if (res.ok) {
-      setActionMsg(`Verified academic evidence for Step ${activityId}.`);
-      await openStudentDetail(pathId);
-      await loadMonitoring();
+    setVerifyingBusy(true);
+    try {
+      const headers = getAdminHeaders(true);
+      const res = await fetch(`${API}/api/student-progress/evidence/verify`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ path_id: pathId, activity_id: activityId, verified_by: "admin" }),
+      });
+      if (res.ok) {
+        setActionMsg(`Verified academic evidence for Step ${String(activityId).replace(/^step_/i, "")}.`);
+        setVerifyReviewAct(null);
+        await openStudentDetail(pathId);
+        await loadMonitoring();
+      }
+    } finally {
+      setVerifyingBusy(false);
     }
   }
 
-  async function handleRejectEvidence(pathId, activityId) {
-    const headers = getAdminHeaders(true);
-    const res = await fetch(`${API}/api/admin/monitoring/students/${encodeURIComponent(pathId)}/reject-evidence`, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ activity_id: activityId, reason: rejectReason }),
-    });
-    if (res.ok) {
-      setActionMsg(`Rejected evidence for Step ${activityId}.`);
-      await openStudentDetail(pathId);
-      await loadMonitoring();
+  async function handleRejectEvidence(pathId, activityId, customReason) {
+    setVerifyingBusy(true);
+    try {
+      const headers = getAdminHeaders(true);
+      const res = await fetch(`${API}/api/admin/monitoring/students/${encodeURIComponent(pathId)}/reject-evidence`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ activity_id: activityId, reason: customReason || rejectReason }),
+      });
+      if (res.ok) {
+        setActionMsg(`Rejected evidence for Step ${String(activityId).replace(/^step_/i, "")}.`);
+        setVerifyReviewAct(null);
+        await openStudentDetail(pathId);
+        await loadMonitoring();
+      }
+    } finally {
+      setVerifyingBusy(false);
     }
   }
 
@@ -552,6 +614,21 @@ export default function AdminStudentMonitoring({ getAdminHeaders }) {
           const etaDate = fut.actual_pace_eta_date || activeRow?.actual_pace_eta_date;
           const remMonths = fut.planned_remaining_duration_months ?? activeRow?.remaining_months ?? 0;
           const studentEvents = (selectedDetail.events || selectedDetail.journey_events || []).slice(0, 15);
+          const allActs = Object.values(doc.activities_progress || {});
+          const totalLoggedHours = Number(allActs.reduce((acc, a) => acc + Number(a.actual_time_spent_hours || 0), 0).toFixed(2));
+          const verifiedWt = sum.verified_weight ?? 0;
+          const evidenceConfPct = doneWt > 0 ? Math.round((verifiedWt / doneWt) * 100) : 0;
+          const readyCount = (curr.activities_ready_to_start || []).length;
+          const phaseMap = new Map();
+          allActs.forEach((a) => {
+            const pName = a.phase || "Phase 1";
+            if (!phaseMap.has(pName)) phaseMap.set(pName, { name: pName, total: 0, done: 0, verified: 0 });
+            const entry = phaseMap.get(pName);
+            entry.total += 1;
+            if (a.status === "COMPLETED") entry.done += 1;
+            if (a.verification_state === "verified_evidence") entry.verified += 1;
+          });
+          const phaseRows = Array.from(phaseMap.values());
 
           return (
             <div className="asm-modal-overlay" onClick={() => setSelectedDetail(null)}>
@@ -608,9 +685,9 @@ export default function AdminStudentMonitoring({ getAdminHeaders }) {
                       <small>{remWt} effort units remaining</small>
                     </div>
                     <div className="asm-t-box">
-                      <span>Learning Pace</span>
+                      <span>Learning Pace &amp; Time</span>
                       <strong>{sum.velocity_weight_per_week ? `${sum.velocity_weight_per_week} wt/wk` : "Calibrating"}</strong>
-                      <small>Actual student completion speed</small>
+                      <small>{formatHoursSpent(totalLoggedHours)} total study time logged</small>
                     </div>
                     <div className="asm-t-box">
                       <span>Expected Completion (ETA)</span>
@@ -623,10 +700,67 @@ export default function AdminStudentMonitoring({ getAdminHeaders }) {
                       <small>Planned {sum.planned_progress_percentage ?? 0}% vs Actual {pct}%</small>
                     </div>
                     <div className="asm-t-box">
-                      <span>Verification Status</span>
-                      <strong>{sum.verified_completed_count ?? 0} verified</strong>
-                      <small>{sum.student_reported_completed_count ?? 0} student-reported</small>
+                      <span>Evidence Confidence</span>
+                      <strong>{evidenceConfPct}% verified</strong>
+                      <small>{sum.verified_completed_count ?? 0} verified / {sum.student_reported_completed_count ?? 0} reported</small>
                     </div>
+                  </div>
+
+                  {/* SJTE Academic Insights & Phase Trajectory (computed by backend engine) */}
+                  <div className="asm-algo-panel">
+                    <div className="asm-algo-head">
+                      <strong>Academic Readiness &amp; Phase Breakdown</strong>
+                      <span>Live status derived from student activity, verification, and prerequisite progression</span>
+                    </div>
+                    <div className="asm-algo-formulas">
+                      <div className="asm-formula-chip">
+                        <span className="f-name">Verification Trust</span>
+                        <code>
+                          {evidenceConfPct >= 75
+                            ? `Strong (${evidenceConfPct}% of completed effort verified)`
+                            : doneWt > 0
+                              ? `${sum.verified_completed_count ?? 0} verified · ${Math.max(0, (sum.student_reported_completed_count ?? 0) - (sum.verified_completed_count ?? 0))} awaiting admin review`
+                              : "No completed steps yet"}
+                        </code>
+                      </div>
+                      <div className="asm-formula-chip">
+                        <span className="f-name">Schedule Standing</span>
+                        <code>
+                          {formatHealthLabel(sum.schedule_health_status).text} ({pct}% completed vs {sum.planned_progress_percentage ?? 0}% planned)
+                        </code>
+                      </div>
+                      <div className="asm-formula-chip">
+                        <span className="f-name">Next Available Steps</span>
+                        <code>
+                          {readyCount} step{readyCount === 1 ? "" : "s"} unlocked now · {sum.blocked_count ?? 0} waiting on prerequisites
+                        </code>
+                      </div>
+                      <div className="asm-formula-chip">
+                        <span className="f-name">Active Study Time</span>
+                        <code>
+                          {formatHoursSpent(totalLoggedHours)} logged across {sum.completed_activities ?? 0} completed step{(sum.completed_activities ?? 0) === 1 ? "" : "s"}
+                        </code>
+                      </div>
+                    </div>
+
+                    {phaseRows.length > 0 && (
+                      <div className="asm-phase-bars">
+                        {phaseRows.map((ph) => {
+                          const phPct = ph.total > 0 ? Math.round((ph.done / ph.total) * 100) : 0;
+                          return (
+                            <div key={ph.name} className="asm-phase-item">
+                              <div className="asm-phase-item__top">
+                                <span title={ph.name}>{ph.name}</span>
+                                <strong>{ph.done}/{ph.total} ({phPct}%)</strong>
+                              </div>
+                              <div className="asm-phase-item__track">
+                                <div className="asm-phase-item__fill" style={{ width: `${phPct}%` }} />
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
 
                   {/* Academic Stage & Next Step Strip */}
@@ -703,12 +837,14 @@ export default function AdminStudentMonitoring({ getAdminHeaders }) {
                       const mpItems = extractStepMarketplaceItems(rmStep);
                       const evidenceList = act.uploaded_evidence || [];
 
+                      const timeFormatted = formatHoursSpent(act.actual_time_spent_hours, act.started_at, act.completion_date);
+
                       return (
                         <div key={act.activity_id} className={`asm-step-row asm-step-row--rich ${stCls}`}>
                           <div className="asm-step-main">
                             <div className="asm-step-title">Step {String(act.activity_id).replace(/^step_/i, "")}: {act.activity_title}</div>
                             <div className="asm-step-meta">
-                              Status: <strong>{act.status}</strong> · Verification: <strong>{act.verification_state}</strong> · Time: {act.actual_time_spent_hours}h · Evidence: {evidenceList.length}
+                              Status: <strong>{act.status}</strong> · Verification: <strong>{act.verification_state}</strong> · Time Taken: <strong>{timeFormatted}</strong> · Evidence: {evidenceList.length}
                             </div>
 
                             {rmStep?.description && (
@@ -747,8 +883,12 @@ export default function AdminStudentMonitoring({ getAdminHeaders }) {
                           <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
                             {act.verification_state !== "verified_evidence" && (act.status === "COMPLETED" || evidenceList.length > 0) && (
                               <>
-                                <button type="button" className="btn-primary" onClick={() => handleVerifyEvidence(selectedDetail.path_id, act.activity_id)}>
-                                  Verify
+                                <button
+                                  type="button"
+                                  className="btn-primary"
+                                  onClick={() => setVerifyReviewAct({ act, rmStep, mpItems, timeFormatted, pathId: selectedDetail.path_id })}
+                                >
+                                  Review &amp; Verify
                                 </button>
                                 <button type="button" className="filter-btn" onClick={() => handleRejectEvidence(selectedDetail.path_id, act.activity_id)}>
                                   Reject
@@ -788,6 +928,101 @@ export default function AdminStudentMonitoring({ getAdminHeaders }) {
             </div>
           );
         })(),
+        document.body
+      )}
+
+      {/* Step Study & Marketplace Verification Review Pop-up */}
+      {verifyReviewAct && createPortal(
+        <div className="asm-modal-overlay" style={{ zIndex: 1300 }} onClick={() => setVerifyReviewAct(null)}>
+          <div className="asm-modal-card asm-verify-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="asm-modal-head">
+              <div>
+                <h3>Verify Step {String(verifyReviewAct.act.activity_id).replace(/^step_/i, "")} Completion</h3>
+                <p>{verifyReviewAct.act.activity_title}</p>
+              </div>
+              <button type="button" className="asm-modal-close" onClick={() => setVerifyReviewAct(null)}>Close ✕</button>
+            </div>
+            <div className="asm-modal-body">
+              <div className="asm-verify-stats">
+                <div className="asm-t-box">
+                  <span>Time Taken</span>
+                  <strong>{verifyReviewAct.timeFormatted}</strong>
+                </div>
+                <div className="asm-t-box">
+                  <span>Step Weight</span>
+                  <strong>{verifyReviewAct.act.weight || 1} wt</strong>
+                </div>
+                <div className="asm-t-box">
+                  <span>Started / Completed</span>
+                  <strong style={{ fontSize: 12 }}>
+                    {formatShortTime(verifyReviewAct.act.started_at)} → {formatShortTime(verifyReviewAct.act.completion_date)}
+                  </strong>
+                </div>
+              </div>
+
+              {verifyReviewAct.rmStep?.description && (
+                <div className="asm-step-study" style={{ marginBottom: 12 }}>
+                  <strong>What Was Studied:</strong> {verifyReviewAct.rmStep.description}
+                </div>
+              )}
+
+              <div className="asm-verify-mp-section">
+                <span className="asm-step-mp-lbl">Marketplace Resources Associated With This Step ({verifyReviewAct.mpItems.length})</span>
+                {verifyReviewAct.mpItems.length === 0 ? (
+                  <p style={{ fontSize: 12, color: "#64748b", margin: "4px 0 0" }}>No marketplace resources attached to this step.</p>
+                ) : (
+                  <div className="asm-verify-mp-grid">
+                    {verifyReviewAct.mpItems.map((m, idx) => (
+                      <div key={idx} className="asm-verify-mp-card">
+                        <div className="asm-verify-mp-top">
+                          <strong>{m.name}</strong>
+                          <span>{m.tier}{m.cost ? ` · ${m.cost}` : ""}</span>
+                        </div>
+                        {m.why && <p>{m.why}</p>}
+                        {m.url && (
+                          <a href={m.url} target="_blank" rel="noopener noreferrer">Open Resource ↗</a>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="asm-step-evidence-box" style={{ marginTop: 12 }}>
+                <strong>Student Notes &amp; Evidence:</strong>
+                <div>{verifyReviewAct.act.student_notes || "No student notes submitted."}</div>
+                {(verifyReviewAct.act.uploaded_evidence || []).map((ev, i) => (
+                  <div key={i}>• {ev.title || ev.evidence_type} {ev.url_or_hash ? `(${ev.url_or_hash})` : ""}</div>
+                ))}
+              </div>
+
+              <div className="asm-verify-actions">
+                <input
+                  type="text"
+                  placeholder="Rejection reason (if rejecting)..."
+                  value={verifyRejectNote}
+                  onChange={(e) => setVerifyRejectNote(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className="filter-btn"
+                  disabled={verifyingBusy}
+                  onClick={() => handleRejectEvidence(verifyReviewAct.pathId, verifyReviewAct.act.activity_id, verifyRejectNote)}
+                >
+                  Reject
+                </button>
+                <button
+                  type="button"
+                  className="btn-primary"
+                  disabled={verifyingBusy}
+                  onClick={() => handleVerifyEvidence(verifyReviewAct.pathId, verifyReviewAct.act.activity_id)}
+                >
+                  {verifyingBusy ? "Verifying..." : "Confirm & Verify ✓"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>,
         document.body
       )}
     </div>

@@ -1,16 +1,27 @@
+# =============================================================================
+# DATABASE ANALYTICS INSPECTION UTILITY (inspect_db_analytics.py)
+# =============================================================================
+# Standalone diagnostic script to inspect MongoDB 'naaviagent' record counts
+# and print sample documents from pending_paths, published_paths, and
+# generation_history without modifying any database state.
+# =============================================================================
+
 import asyncio
 import os
 from dotenv import load_dotenv
 from motor.motor_asyncio import AsyncIOMotorClient
 import certifi
 
+# Load MongoDB connection string from .env
 load_dotenv()
 MONGODB_URI = os.environ.get("MONGODB_URI")
 
 async def inspect():
+    # Step 1: Connect to MongoDB Atlas using certifi TLS certificates and select 'naaviagent' DB.
     client = AsyncIOMotorClient(MONGODB_URI, tlsCAFile=certifi.where())
     db = client.get_database("naaviagent")
     
+    # Step 2: Count documents across the primary pathway, profile, and feedback collections.
     gen_count = await db.generation_history.count_documents({})
     pending_count = await db.pending_paths.count_documents({})
     published_count = await db.published_paths.count_documents({})
@@ -26,6 +37,7 @@ async def inspect():
     print(f"admin_feedbacks: {feedbacks_count}")
     print(f"marketplace_feedback: {marketplace_feedback_count}")
     
+    # Step 3: Print up to 3 sample records from pending, published, and generation history collections.
     print(f"\n--- SAMPLE PENDING PATHS ---")
     async for p in db.pending_paths.find().limit(3):
         profile = p.get("profile") or {}

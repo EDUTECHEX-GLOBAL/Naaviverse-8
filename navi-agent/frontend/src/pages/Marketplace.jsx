@@ -197,60 +197,89 @@ function resolveProviderUrl(item) {
 }
 
 function getSourceBadgeText(sourceType, datasetSource) {
+  if (datasetSource === "groq" || sourceType === "generated") return "Groq AI Generated";
   if (sourceType === "dataset") {
-    if (datasetSource === "s3") return "Dataset (S3)";
-    if (datasetSource === "mongodb") return "Dataset (MongoDB)";
+    if (datasetSource === "s3") return "Dataset • S3 Directory";
+    if (datasetSource === "local") return "Dataset • Local Excel";
+    if (datasetSource === "mongodb") return "Dataset • MongoDB";
     return "Dataset";
   }
-  if (sourceType === "external") return "External";
-  return "Naavi AI Generated";
+  if (sourceType === "external") return "External Verified";
+  return "Groq AI Generated";
 }
 
-function formatDisplayPrice(item) {
-  const rawDisplay = item.costDisplay || item.cost_display || "";
-  if (rawDisplay) {
-    const trimmed = String(rawDisplay).trim();
-    if (/^\d[\d,.]*$/.test(trimmed)) {
-      return Number(trimmed) === 0
-        ? "Free"
-        : (item.currency ? `${item.currency} ${trimmed}` : `${trimmed} (currency unspecified)`);
+function getSourcePillClass(sourceType, datasetSource) {
+  if (datasetSource === "groq" || sourceType === "generated") return "mp-src-pill mp-src-pill--groq";
+  if (sourceType === "dataset") {
+    return datasetSource === "s3" ? "mp-src-pill mp-src-pill--s3" : "mp-src-pill mp-src-pill--mongo";
+  }
+  if (sourceType === "external") return "mp-src-pill mp-src-pill--ext";
+  return "mp-src-pill mp-src-pill--groq";
+}
+
+function formatDisplayPrice(item, view = "macro") {
+  if (view === "macro") return "Free";
+  const currencyPrefix = item.currency ? `${item.currency} ` : "₹";
+  const normalizeNum = (val) => {
+    const cleaned = String(val || "").replace(/\(currency unspecified\)/gi, "").trim();
+    if (!cleaned) return "";
+    if (/^\d[\d,.]*$/.test(cleaned)) {
+      return Number(cleaned.replace(/,/g, "")) === 0 ? "Free" : `${currencyPrefix}${cleaned}`;
     }
-    return trimmed;
-  }
-  const rawFallback = item.discount || item.cost;
-  if (rawFallback !== undefined && rawFallback !== null && String(rawFallback).trim() !== "") {
-    const trimmed = String(rawFallback).trim();
-    if (/^\d[\d,.]*$/.test(trimmed)) {
-      return Number(trimmed) === 0
-        ? "Free"
-        : (item.currency ? `${item.currency} ${trimmed}` : `${trimmed} (currency unspecified)`);
+    return cleaned;
+  };
+
+  const candidates = [item.costDisplay, item.cost_display, item.price, item.cost, item.discount];
+  for (const c of candidates) {
+    if (c !== undefined && c !== null && String(c).trim() !== "") {
+      const formatted = normalizeNum(c);
+      if (formatted && formatted.toLowerCase() !== "free") return formatted;
     }
-    return trimmed;
   }
-  if (item.price !== undefined && item.price !== null) {
-    if (Number(item.price) === 0) return "Free";
-    return item.currency ? `${item.currency} ${item.price}` : `${item.price} (currency unspecified)`;
+  return view === "micro" ? "2 Naavi Credits (Low-Cost)" : "4 Naavi Credits (1:1 Expert)";
+}
+
+function cleanUniqueWhy(item) {
+  const candidates = [
+    item.description,
+    item.why,
+    item.why_recommended,
+    item.value,
+    item.expected_outcomes,
+    item.relevance_explanation,
+    item.learningOutcome,
+    item.explanation,
+  ];
+  for (const raw of candidates) {
+    if (!raw) continue;
+    let txt = String(raw).trim();
+    txt = txt.replace(/\s*\(Source:[^)]+\)\.?/gi, "").trim();
+    txt = txt.replace(/\s*Compatible with step layer and general eligibility\.?/gi, "").trim();
+    if (txt && txt.length > 8) return txt;
   }
-  return "Price unavailable";
+  return "";
 }
 
 function formatCardItem(item, sourceIndex, view, category, fromRecommendationCatalog = false) {
   if (!item) return null;
-  const sourceType = item.source_type || "generated";
+  const isGroq = item.dataset_source === "groq" || item.source_type === "generated";
+  const hasExplicitDatasetSource = item.source_type === "dataset" || item.dataset_source === "s3" || item.dataset_source === "mongodb" || item.dataset_source === "local";
+  const sourceType = item.source_type || (isGroq ? "generated" : (fromRecommendationCatalog && hasExplicitDatasetSource ? "dataset" : "generated"));
   const isGenerated = sourceType === "generated";
-  const datasetSource = item.dataset_source || null;
+  const datasetSource = item.dataset_source || (isGenerated ? "groq" : null);
   const name = item.name || item.title || "Resource";
-  const fallbackGenPrice = view === "macro" ? "Free" : (view === "micro" ? "2 Naavi Credits" : "4 Naavi Credits");
-  const price = isGenerated ? (item.costDisplay || item.cost_display || fallbackGenPrice) : formatDisplayPrice(item);
+  const price = formatDisplayPrice(item, view);
   const url = isGenerated ? null : resolveProviderUrl(item);
-  const why = item.learningOutcome || item.why || item.why_recommended || item.relevance_explanation || item.value || item.expected_outcomes || "";
+  const why = cleanUniqueWhy(item);
   const next_step = Array.isArray(item.actionableSteps) && item.actionableSteps.length > 0
     ? item.actionableSteps.join(" • ")
     : (item.next_step || item.session_details || "");
+  const catFallback = category === "mentors" ? "Mentor" : (category === "institutions" ? "Institution" : (category === "distributors" ? "Distributor" : "Vendor"));
+  const rawRole = item.structure || item.type || item.provider_type || "";
   const role = isGenerated
-    ? "Naavi AI-Generated Resource"
-    : (item.structure || item.type || item.provider_type || (category === "mentors" ? "Mentor" : (category === "institutions" ? "Institution" : (category === "distributors" ? "Distributor" : "Resource"))));
-  const tags = Array.isArray(item.tags) ? item.tags : (Array.isArray(item.target_keywords) ? item.target_keywords : []);
+    ? `Groq AI • ${catFallback}`
+    : (rawRole && rawRole.toLowerCase() !== "resource" ? rawRole : catFallback);
+  const tags = Array.isArray(item.tags) ? item.tags.slice(0, 4) : (Array.isArray(item.target_keywords) ? item.target_keywords.slice(0, 4) : []);
   const rating = isGenerated ? null : (item.rating ? String(item.rating) : null);
   const sessions = isGenerated ? null : (item.sessions || item.reviews_count || item.review_count || null);
 
@@ -271,6 +300,7 @@ function formatCardItem(item, sourceIndex, view, category, fromRecommendationCat
     source_type: sourceType,
     dataset_source: datasetSource,
     sourceBadge: getSourceBadgeText(sourceType, datasetSource),
+    sourcePillClass: getSourcePillClass(sourceType, datasetSource),
     verified: isGenerated ? false : Boolean(item.verified),
     avatar: name.split(" ").filter(Boolean).map(w => w[0]).join("").substring(0, 2).toUpperCase() || "NV",
     url: url,
@@ -314,6 +344,7 @@ export default function Marketplace({ step, view, pathId, userInput, profile, on
   const activePathScopeRef = useRef("");
   const [savedResourceKeys, setSavedResourceKeys] = useState(new Set());
   const [savingItemKey, setSavingItemKey] = useState("");
+  const [retryingEmpty, setRetryingEmpty] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -420,7 +451,7 @@ export default function Marketplace({ step, view, pathId, userInput, profile, on
     const stepGoal = step.goal || userInput?.goal || "";
 
     const budgetParam = activeView === "macro" ? "free" : activeView === "micro" ? "low_cost" : "premium";
-    const cacheKey = `${pathScope}:${currentStepKey}:${step.title || ""}:${stepDescription}:${stepSubject}:${stepCurriculum}:${stepGrade}:${stepStage}:${stepGoal}:${activeView}:${contentCategory}:${subSegment}:${budgetParam}:${excludeIds.join(",")}`;
+    const cacheKey = `${pathScope}:${currentStepKey}:${step.title || ""}:${stepDescription}:${stepSubject}:${stepCurriculum}:${stepGrade}:${stepStage}:${stepGoal}:${activeView}:${activeCategory}:${contentCategory}:${subSegment}:${budgetParam}:${excludeIds.join(",")}`;
 
     if (reloadTrigger === 0 && apiCacheRef.current.has(cacheKey)) {
       setApiItems(apiCacheRef.current.get(cacheKey));
@@ -444,6 +475,7 @@ export default function Marketplace({ step, view, pathId, userInput, profile, on
     params.set("view", activeView);
     params.set("budget_tier", budgetParam);
     params.set("content_category", contentCategory);
+    if (activeCategory) params.set("category", activeCategory);
     if (subSegment) params.set("sub_segment", subSegment);
     if (excludeIds.length > 0) params.set("exclude_ids", excludeIds.join(","));
 
@@ -478,8 +510,7 @@ export default function Marketplace({ step, view, pathId, userInput, profile, on
       });
 
     return () => controller.abort();
-    // Note: activeCategory intentionally excluded because the API response is filtered per category client-side
-  }, [step?.id, step?.title, step?.description, step?.subject, step?.curriculum, step?.grade, step?.academic_stage, step?.stage, step?.goal, profile?.curriculum, profile?.grade, userInput?.goal, activeView, contentCategory, subSegment, reloadTrigger, pathId]);
+  }, [step?.id, step?.title, step?.description, step?.subject, step?.curriculum, step?.grade, step?.academic_stage, step?.stage, step?.goal, profile?.curriculum, profile?.grade, userInput?.goal, activeView, activeCategory, contentCategory, subSegment, reloadTrigger, pathId]);
 
   const availableCats = CATEGORIES;
 
@@ -519,7 +550,7 @@ export default function Marketplace({ step, view, pathId, userInput, profile, on
     );
     const matchedDynamic = merged.map((item, sourceIndex) => {
       const itemKey = String(item.id || item.resourceId || item._id || item.name || item.title || "").toLowerCase().trim();
-      const fromCatalog = apiKeySet.has(itemKey) && rawEmbedded.length === 0;
+      const fromCatalog = apiKeySet.has(itemKey);
       return formatCardItem(item, sourceIndex, activeView, currentCategory, fromCatalog);
     });
 
@@ -545,6 +576,83 @@ export default function Marketplace({ step, view, pathId, userInput, profile, on
   }, [apiItems, activeView, search]);
 
   const activeCat = CATEGORIES.find(c => c.key === currentCategory);
+
+  const handleRetryOrGenerateEmpty = async () => {
+    if (!step || retryingEmpty) return;
+    setRetryingEmpty(true);
+    setRegenError("");
+    setRegenSuccess("");
+    setApiError("");
+
+    const categoryLabel = activeCat?.label || currentCategory;
+    const targetPathId = pathId || "default";
+    const budgetParam = activeView === "macro" ? "free" : activeView === "micro" ? "low_cost" : "premium";
+
+    try {
+      // 1. First retry fetching from database/catalog specifically for this category
+      apiCacheRef.current.clear();
+      if (step?.id) pathDisplayedIdsRef.current.delete(String(step.id));
+
+      const params = new URLSearchParams();
+      params.set("title", step.title || "");
+      if (step.description) params.set("description", step.description);
+      if (step.subject) params.set("subject", step.subject);
+      if (step.curriculum || profile?.curriculum) params.set("curriculum", step.curriculum || profile?.curriculum);
+      if (step.grade || profile?.grade) params.set("grade", step.grade || profile?.grade);
+      if (step.goal || userInput?.goal) params.set("goal", step.goal || userInput?.goal);
+      params.set("view", activeView);
+      params.set("budget_tier", budgetParam);
+      params.set("content_category", contentCategory);
+      if (subSegment) params.set("sub_segment", subSegment);
+      params.set("category", currentCategory);
+
+      const recRes = await fetch(
+        `${API}/api/marketplace/recommendations/${encodeURIComponent(targetPathId)}/${encodeURIComponent(step.id)}?${params.toString()}`
+      );
+      if (recRes.ok) {
+        const recData = await recRes.json();
+        const list = Array.isArray(recData.recommendations) ? recData.recommendations : [];
+        const catMatches = list.filter(it => it?.source_type !== "generated" && classifyMarketplaceItem(it) === currentCategory);
+        if (catMatches.length > 0) {
+          setApiItems(list);
+          setRegenSuccess(`Loaded ${catMatches.length} ${categoryLabel} resource(s) from database.`);
+          return;
+        }
+      }
+
+      // 2. If database has 0 items for this category, generate 1-2 fresh category resources via patch-step
+      const patchRes = await fetch(`${API}/api/path/patch-step`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          step_id: step.id,
+          field: "marketplace",
+          instruction: `Add 2 authentic, step-relevant ${categoryLabel} recommendations for this ${activeView} step view. Return 2 distinct items.`,
+          current_step: step,
+          current_position: userInput?.current || "",
+          target_goal: userInput?.goal || "",
+          profile: profile || {},
+          marketplace_section: getSectionForView(activeView),
+          marketplace_category: currentCategory,
+          content_category: userInput?.content_category || profile?.activeSegment || "",
+          sub_segment: userInput?.sub_segment || profile?.subSegment || "",
+        }),
+      });
+      if (!patchRes.ok) {
+        const err = await patchRes.json().catch(() => null);
+        throw new Error(err?.detail || `Could not generate ${categoryLabel} resources`);
+      }
+      const patchResult = await patchRes.json();
+      if (patchResult.updated_step && onStepPatched) {
+        onStepPatched(step.id, "__step__", patchResult.updated_step);
+      }
+      setRegenSuccess(`Generated fresh ${categoryLabel} resources for this step.`);
+    } catch (err) {
+      setRegenError(err.message || `Failed to load or generate ${categoryLabel} resources.`);
+    } finally {
+      setRetryingEmpty(false);
+    }
+  };
 
   const handleRegenerateMarketplaceItem = async (item) => {
     if (!step || regeneratingItemKey) return;
@@ -770,7 +878,11 @@ export default function Marketplace({ step, view, pathId, userInput, profile, on
             type="button"
             className="btn-primary"
             style={{ padding: "8px 18px", fontSize: 13, display: "inline-flex", alignItems: "center", gap: "6px" }}
-            onClick={() => setReloadTrigger(c => c + 1)}
+            onClick={() => {
+              apiCacheRef.current.clear();
+              setApiError("");
+              setReloadTrigger(c => c + 1);
+            }}
           >
             <RotateCwIcon size={14} /> Retry Loading Marketplace
           </button>
@@ -796,8 +908,13 @@ export default function Marketplace({ step, view, pathId, userInput, profile, on
               const isFree = price?.toLowerCase().includes("free") || price?.toLowerCase().includes("free");
               return (
                 <div key={i} className="mp-card card card-clickable mp-card--recommended">
-                  <div className="mp-recommended-badge" style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
-                    <IconSparkles size={12} /> AI Recommended
+                  <div className="mp-card-badges-row">
+                    <span className={displayItem.sourcePillClass || "mp-src-pill mp-src-pill--mongo"}>
+                      {displayItem.sourceBadge}
+                    </span>
+                    <span className="mp-tier-pill">
+                      {activeView === "macro" ? "Free Tier" : activeView === "micro" ? "Low-Cost Tier" : "1:1 Expert Tier"}
+                    </span>
                   </div>
 
                   {/* ── History comparison pills ── */}
@@ -833,11 +950,13 @@ export default function Marketplace({ step, view, pathId, userInput, profile, on
                     </div>
                   </div>
 
-                  <div className="mp-card-tags">
-                    {(displayItem.tags || []).map((t, j) => (
-                      <span key={j} className={`pill ${["pill-teal", "pill-blue", "pill-lavender"][j % 3]}`}>{t}</span>
-                    ))}
-                  </div>
+                  {displayItem.tags && displayItem.tags.length > 0 && (
+                    <div className="mp-card-tags">
+                      {displayItem.tags.map((t, j) => (
+                        <span key={j} className={`pill ${["pill-teal", "pill-blue", "pill-lavender"][j % 3]}`}>{t}</span>
+                      ))}
+                    </div>
+                  )}
 
                   <div className="mp-card-details">
                     {displayItem.why && (
@@ -856,7 +975,6 @@ export default function Marketplace({ step, view, pathId, userInput, profile, on
 
                   <div className="mp-card-bottom">
                     <div className="mp-card-rating">
-                      <span className="pill pill-blue" style={{ fontSize: "10px", marginRight: "6px" }}>{displayItem.sourceBadge}</span>
                       {displayItem.rating && (
                         <>
                           <IconStar size={13} fill="var(--amber)" color="var(--amber)" />
@@ -941,6 +1059,14 @@ export default function Marketplace({ step, view, pathId, userInput, profile, on
               const isFree = price?.toLowerCase().includes("free") || price?.toLowerCase().includes("free");
               return (
                 <div key={i} className="mp-card card card-clickable">
+                  <div className="mp-card-badges-row">
+                    <span className={displayItem.sourcePillClass || "mp-src-pill mp-src-pill--mongo"}>
+                      {displayItem.sourceBadge}
+                    </span>
+                    <span className="mp-tier-pill">
+                      {activeView === "macro" ? "Free Tier" : activeView === "micro" ? "Low-Cost Tier" : "1:1 Expert Tier"}
+                    </span>
+                  </div>
 
                   {/* ── History comparison pills ── */}
                   {hasHistory && (
@@ -975,15 +1101,16 @@ export default function Marketplace({ step, view, pathId, userInput, profile, on
                     </div>
                   </div>
 
-                  <div className="mp-card-tags">
-                    {(displayItem.tags || []).map((t, j) => (
-                      <span key={j} className={`pill ${["pill-teal", "pill-blue", "pill-lavender"][j % 3]}`}>{t}</span>
-                    ))}
-                  </div>
+                  {displayItem.tags && displayItem.tags.length > 0 && (
+                    <div className="mp-card-tags">
+                      {displayItem.tags.map((t, j) => (
+                        <span key={j} className={`pill ${["pill-teal", "pill-blue", "pill-lavender"][j % 3]}`}>{t}</span>
+                      ))}
+                    </div>
+                  )}
 
                   <div className="mp-card-bottom">
                     <div className="mp-card-rating">
-                      <span className="pill pill-blue" style={{ fontSize: "10px", marginRight: "6px" }}>{displayItem.sourceBadge}</span>
                       {displayItem.rating && (
                         <>
                           <IconStar size={13} fill="var(--amber)" color="var(--amber)" />
@@ -1123,9 +1250,18 @@ export default function Marketplace({ step, view, pathId, userInput, profile, on
         <div className="mp-empty card">
           <div className="mp-empty-icon"><IconSearch size={32} /></div>
           <div style={{ fontWeight: 600, marginBottom: 6 }}>No {activeCat?.label} for this filter</div>
-          <div style={{ fontSize: 13, color: "var(--text2)" }}>
+          <div style={{ fontSize: 13, color: "var(--text2)", marginBottom: 14 }}>
             Try selecting another category tab above (Mentors, Vendors, Institutions, Distributors) or switching between Free, Structured, and Expert 1:1 views.
           </div>
+          <button
+            type="button"
+            className="btn-primary"
+            style={{ padding: "8px 18px", fontSize: 13, display: "inline-flex", alignItems: "center", gap: "6px" }}
+            disabled={retryingEmpty}
+            onClick={handleRetryOrGenerateEmpty}
+          >
+            <RotateCwIcon size={14} /> {retryingEmpty ? `Loading / Generating ${activeCat?.label}...` : `Retry / Generate ${activeCat?.label}`}
+          </button>
         </div>
       )}
 
@@ -1318,6 +1454,50 @@ export default function Marketplace({ step, view, pathId, userInput, profile, on
           border-color: #86efac;
           background: #ecfdf5;
           color: #15803d;
+        }
+        .mp-card-badges-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          flex-wrap: wrap;
+        }
+        .mp-src-pill {
+          display: inline-flex;
+          align-items: center;
+          padding: 3px 10px;
+          border-radius: 999px;
+          font-size: 11px;
+          font-weight: 700;
+          letter-spacing: 0.02em;
+        }
+        .mp-src-pill--groq {
+          background: #eef2ff;
+          color: #4338ca;
+          border: 1px solid #c7d2fe;
+        }
+        .mp-src-pill--mongo {
+          background: #eff6ff;
+          color: #1d4ed8;
+          border: 1px solid #bfdbfe;
+        }
+        .mp-src-pill--s3 {
+          background: #ecfdf5;
+          color: #047857;
+          border: 1px solid #a7f3d0;
+        }
+        .mp-src-pill--ext {
+          background: #fffbeb;
+          color: #b45309;
+          border: 1px solid #fde68a;
+        }
+        .mp-tier-pill {
+          font-size: 10.5px;
+          font-weight: 600;
+          color: #475569;
+          background: #f1f5f9;
+          padding: 3px 9px;
+          border-radius: 999px;
         }
         .mp-regen-status {
           margin: 0 0 16px;

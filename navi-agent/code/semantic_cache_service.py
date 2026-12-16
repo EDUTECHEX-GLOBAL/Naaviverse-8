@@ -21,6 +21,7 @@ from enum import Enum
 from typing import Any, Dict, List, Optional, Tuple
 
 
+# Isolated cache buckets so policy lookups, pathways, graphs, and audits never collide.
 class CacheNamespace(str, Enum):
     INSTITUTIONAL_POLICY = "institutional_policy"
     PRE_ADMISSION_PATHWAY = "pre_admission_pathway"
@@ -80,16 +81,19 @@ class SemanticCacheService:
         """Retrieves a cached value if present and unexpired."""
         with self._lock:
             ns_dict = self._namespaces.get(namespace)
+            # Count as a cache miss if the namespace or key does not exist.
             if not ns_dict or key not in ns_dict:
                 self._misses += 1
                 return None
 
             entry = ns_dict[key]
+            # Evict expired items on read so callers never receive stale data.
             if entry.is_expired:
                 del ns_dict[key]
                 self._misses += 1
                 return None
 
+            # Record cache hit and update last-accessed timestamp for LRU tracking.
             self._hits += 1
             return entry.access()
 
@@ -101,9 +105,8 @@ class SemanticCacheService:
 
             ns_dict = self._namespaces[namespace]
 
-            # LRU Eviction if over capacity
+            # If the namespace is at capacity, evict the least-recently-used entry before inserting.
             if len(ns_dict) >= self.max_entries and key not in ns_dict:
-                # Evict least recently accessed entry
                 lru_key = min(ns_dict.keys(), key=lambda k: ns_dict[k].last_accessed_at)
                 del ns_dict[lru_key]
                 self._evictions += 1

@@ -864,6 +864,7 @@ def resolve_category(
     3. 'jobs': Jobs & Careers, Job Search, Technical Roles, Placement, Interviews
     4. 'non_academic': Non-Academic Counselling, Mental Wellbeing, Life Skills, Stress Management
     """
+    # Collect all possible category/segment hints from explicit arguments and profile context.
     candidates = []
     if category:
         candidates.append(str(category).lower().strip())
@@ -1485,6 +1486,7 @@ def calculate_path_duration(
         "metadata": { ... }
     }
     """
+    # Step 1: Normalize inputs and resolve which of the 4 Naavi tracks this request belongs to.
     curr_str = (current_position or "").strip()
     goal_str = (target_goal or "").strip()
     prof = profile_context or {}

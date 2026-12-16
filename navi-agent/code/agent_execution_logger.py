@@ -59,9 +59,11 @@ class AgentExecutionLogger:
         extra_metadata: Optional[Dict[str, Any]] = None
     ) -> AgentExecutionRecord:
         """Logs an agent execution response into the audit log."""
+        # Step 1: Extract execution metadata and count any CRITICAL severity issues.
         meta = contract_response.execution_metadata
         crit_count = sum(1 for iss in contract_response.issues if getattr(iss, "severity", None) == "CRITICAL" or getattr(iss.severity, "value", None) == "CRITICAL")
         
+        # Step 2: Read token counts if the agent used an LLM, then forward them to TokenTelemetryService.
         in_tok = getattr(meta, "prompt_tokens", 0) or (extra_metadata or {}).get("prompt_tokens", 0)
         out_tok = getattr(meta, "completion_tokens", 0) or (extra_metadata or {}).get("completion_tokens", 0)
         tot_tok = in_tok + out_tok
@@ -78,6 +80,7 @@ class AgentExecutionLogger:
                 request_id=meta.execution_id
             )
 
+        # Step 3: Build the immutable audit record and append it safely under the thread lock.
         record = AgentExecutionRecord(
             execution_id=meta.execution_id,
             agent_name=contract_response.agent_name,

@@ -216,12 +216,14 @@ class RouteRankingEngine:
         better on at least one.
         Returns the set of non-dominated (Pareto-optimal) route keys.
         """
+        # If only 0 or 1 feasible routes exist, none can dominate another.
         if len(feasible_routes) <= 1:
             return set(feasible_routes.keys())
 
         route_keys = list(feasible_routes.keys())
         dominated: Set[str] = set()
 
+        # Compare every pair of routes (A vs. B) across all 5 optimization objectives.
         for i, key_a in enumerate(route_keys):
             ra = feasible_routes[key_a]
             dur_a = float(ra.get("duration_months", 0.0))
@@ -259,6 +261,7 @@ class RouteRankingEngine:
                 if a_beats_or_equals_b and a_strictly_beats_b:
                     dominated.add(key_b)
 
+        # Keep only routes that were not dominated by any other route (the Pareto frontier).
         non_dominated = set(route_keys) - dominated
         return non_dominated if non_dominated else set(route_keys)
 
@@ -344,7 +347,9 @@ class RouteRankingEngine:
         prestiges = [float(r[1].get("prestige_score", 5.0)) for r in route_list]
         difficulties = [float(r[1].get("average_difficulty", 5.0)) for r in route_list]
 
+        # Normalize each metric to [0.0, 1.0] so duration, cost, hours, and prestige can be combined fairly.
         def normalize(val: float, min_v: float, max_v: float) -> float:
+            # If all routes share the exact same value, return a neutral midpoint (0.5) to avoid division by zero.
             if max_v <= min_v:
                 return 0.5
             return (val - min_v) / (max_v - min_v)
@@ -391,6 +396,7 @@ class RouteRankingEngine:
 
             scores.append((r_key, round(utility, 4)))
 
+        # Sort routes from highest utility score to lowest so index 0 is the top recommendation.
         scores.sort(key=lambda x: x[1], reverse=True)
         return scores
 

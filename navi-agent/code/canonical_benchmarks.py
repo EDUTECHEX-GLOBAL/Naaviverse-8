@@ -484,6 +484,7 @@ class CanonicalBenchmarkRegistry:
         5. Enforces Step 206 terminus and timeline verification.
         6. Records execution telemetry (tokens, latency, cost) and saves result.
         """
+        # Step 1: Look up the canonical test scenario and unpack its grade, timeline, and route archetype.
         scenario = self.get_benchmark(benchmark_id)
         if not scenario:
             raise ValueError(f"Unknown benchmark scenario: {benchmark_id}")

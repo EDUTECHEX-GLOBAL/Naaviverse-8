@@ -698,6 +698,22 @@ const CurrentStep = ({ productDataArray, selectedPathId, showSelectedPath, selec
   }, []);
 
   useEffect(() => {
+    try {
+      if (!sessionStorage.getItem("naavi_session_login_at")) {
+        sessionStorage.setItem("naavi_session_login_at", new Date().toISOString());
+      }
+      const pId = selectedPathId || localStorage.getItem("selectedPathId");
+      const sId = localStorage.getItem("selectedStepId");
+      if (pId && sId) {
+        const key = `naavi_step_start_${pId}_${sId}`;
+        if (!localStorage.getItem(key)) {
+          localStorage.setItem(key, new Date().toISOString());
+        }
+      }
+    } catch { /* ignore storage errors */ }
+  }, [selectedPathId]);
+
+  useEffect(() => {
     if (!acceptOffer || !stepServices || stepServices.length === 0) return;
     const svc = pickServiceForDrawer();
     if (!svc) { alert("No services available for this step."); return; }
@@ -718,14 +734,21 @@ const CurrentStep = ({ productDataArray, selectedPathId, showSelectedPath, selec
   const completeStep = async (stepid) => {
     const pathId = selectedPathId || localStorage.getItem("selectedPathId");
     const email = userDetails?.email || userDetails?.user?.email;
+    const stepKey = `naavi_step_start_${pathId}_${stepid}`;
+    const loginAt = sessionStorage.getItem("naavi_session_login_at") || localStorage.getItem("naavi_login_at");
+    const startedAt = localStorage.getItem(stepKey) || loginAt || new Date(Date.now() - 5 * 60000).toISOString();
+    const completedAt = new Date().toISOString();
 
-    console.log("[search] completeStep called with:", { email, pathId, step_id: stepid });
+    console.log("[search] completeStep called with:", { email, pathId, step_id: stepid, startedAt, completedAt });
 
     try {
       const res = await axios.put(`${BASE_URL}/api/userpaths/completeStep`, {
         email,
         pathId,
         step_id: stepid,
+        startedAt,
+        loginAt,
+        completedAt,
       });
 
       console.log("[check] completeStep response:", res.data);

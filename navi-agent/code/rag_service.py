@@ -27,6 +27,7 @@ _EMBED_INITIALIZED = False
 def get_embedder():
     """Lazily load sentence-transformers model if available in the environment."""
     global _EMBED_MODEL, _EMBED_INITIALIZED
+    # Load the embedding model only once on first call, and gracefully return None if not installed.
     if not _EMBED_INITIALIZED and _EMBED_MODEL is None:
         _EMBED_INITIALIZED = True
         try:
@@ -46,6 +47,7 @@ def tokenize(text: str) -> List[str]:
 
 def compute_sparse_vector(text: str) -> Dict[str, float]:
     """Compute normalized term-frequency sparse vector for pure Python similarity."""
+    # Convert text into normalized word frequencies (term count / total words) for lightweight cosine matching.
     tokens = tokenize(text)
     if not tokens:
         return {}
@@ -56,6 +58,7 @@ def compute_sparse_vector(text: str) -> Dict[str, float]:
 
 def sparse_cosine_sim(vec1: Dict[str, float], vec2: Dict[str, float]) -> float:
     """Compute cosine similarity between two term-frequency sparse dictionaries."""
+    # Only shared words contribute to the dot product; return 0.0 if there is no overlap.
     if not vec1 or not vec2:
         return 0.0
     common = set(vec1.keys()) & set(vec2.keys())

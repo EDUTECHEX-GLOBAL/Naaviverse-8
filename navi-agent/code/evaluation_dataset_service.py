@@ -100,6 +100,7 @@ class EvaluationDatasetService:
         """
         Calculates the 11 Phase 2.5 quantitative quality metrics.
         """
+        # Extract steps list so all 11 quality metrics can be computed consistently.
         steps = pathway.get("steps") or []
         total_steps = len(steps)
 

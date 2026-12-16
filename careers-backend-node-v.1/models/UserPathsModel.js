@@ -7,7 +7,8 @@ const userPathSchema = new mongoose.Schema(
     pathId: { type: mongoose.Types.ObjectId },         // current selected path
     status: { type: String, enum: ["active", "inactive"], default: "active" },
     completedSteps: [{ type: mongoose.Types.ObjectId }],
-    currentStep: { type: String }                      // step_id or "completed"
+    currentStep: { type: String },                     // step_id or "completed"
+    stepTimings: { type: Object, default: {} }         // { [stepId]: { startedAt, completedAt, durationHours } }
   },
   { timestamps: true }
 );

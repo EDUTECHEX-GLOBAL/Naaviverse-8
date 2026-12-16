@@ -1,3 +1,10 @@
+# =============================================================================
+# AGENT PROMPT & FLOW MAINTENANCE SCRIPT (apply_agent_flow_updates.py)
+# =============================================================================
+# Standalone utility script used to patch/update prompt-builder sections in
+# main.py with category isolation rules (academic, practical, jobs, non_academic).
+# =============================================================================
+
 import re
 import os
 import sys

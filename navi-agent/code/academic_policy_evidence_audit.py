@@ -481,6 +481,7 @@ class AcademicPolicyEvidenceRegistry:
         Audits a generated academic pathway against verified institutional policies.
         Identifies factual inaccuracies, contradictory claims, and missing requirements.
         """
+        # Step 1: Resolve the canonical institution key and fetch its verified policy claims.
         key = self.resolve_institution_key(target_institution)
         inst_claims = self.get_claims_for_institution(key)
         steps = pathway.get("steps") or []
@@ -488,6 +489,7 @@ class AcademicPolicyEvidenceRegistry:
         violations: List[str] = []
         findings: List[Dict[str, Any]] = []
 
+        # Combine step titles, descriptions, and stages into one lowercase corpus for policy checks.
         all_text = " ".join([
             f"{s.get('title', '')} {s.get('description', '')} {s.get('academic_stage', '')}"
             for s in steps

@@ -90,6 +90,7 @@ class ObserverQualityMonitoringService:
 
     def load_from_storage(self):
         """Loads persisted evaluation records from disk, preventing duplicates."""
+        # Step 3: Build the immutable evaluation record and save it under the thread lock.
         with self._lock:
             if not os.path.exists(self.storage_path):
                 return
@@ -143,6 +144,7 @@ class ObserverQualityMonitoringService:
 
     def update_human_review(self, evaluation_id: str, human_review: Dict[str, Any]) -> bool:
         """Updates human review verdict and score on an existing evaluation record."""
+        # Step 3: Build the immutable evaluation record and save it under the thread lock.
         with self._lock:
             for r in self._records:
                 if r.evaluation_id == evaluation_id:
@@ -180,6 +182,7 @@ class ObserverQualityMonitoringService:
         **kwargs
     ) -> ObserverEvaluationRecord:
         """Records an evaluation execution into continuous monitoring storage."""
+        # Step 1: Normalize identifier fields and aggregate defect counts by severity (CRITICAL/MAJOR/MINOR).
         path_id = path_id or kwargs.get("roadmap_id") or kwargs.get("pathway_id")
         dimension_scores = dimension_scores if dimension_scores is not None else kwargs.get("dimension_scores", {})
 
@@ -201,6 +204,7 @@ class ObserverQualityMonitoringService:
                     if cat and cat not in defect_categories:
                         defect_categories.append(str(cat).upper())
 
+        # Step 2: Compare human reviewer score/verdict against the Observer AI score when a human review exists.
         human_status = "not_reviewed"
         human_verdict = None
         human_score = None
@@ -222,6 +226,7 @@ class ObserverQualityMonitoringService:
                 if not is_agreement:
                     disagreement_reason = human_review.get("disagreement_reason") or human_review.get("feedback") or "Score variance"
 
+        # Step 3: Build the immutable evaluation record and save it under the thread lock.
         with self._lock:
             rec = ObserverEvaluationRecord(
                 evaluation_id=evaluation_id,
@@ -259,6 +264,7 @@ class ObserverQualityMonitoringService:
 
     def get_dashboard_metrics(self) -> Dict[str, Any]:
         """Calculates comprehensive continuous quality monitoring metrics from real evaluations."""
+        # Step 3: Build the immutable evaluation record and save it under the thread lock.
         with self._lock:
             total_evals = len(self._records)
             if total_evals == 0:
@@ -430,6 +436,7 @@ class ObserverQualityMonitoringService:
 
     def clear(self):
         """Clears in-memory evaluation records (for testing)."""
+        # Step 3: Build the immutable evaluation record and save it under the thread lock.
         with self._lock:
             self._records.clear()
 

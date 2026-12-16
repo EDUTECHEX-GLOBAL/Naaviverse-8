@@ -46,6 +46,7 @@ class ResearchDatasetService:
         """
         Creates and persists a research record for an academic pathway generation run.
         """
+        # Step 1: Assemble the full research record with raw, repaired, and uniqueness snapshots.
         record = ResearchDatasetRecord(
             record_id=f"rec_{generation_id[:8]}_{uuid.uuid4().hex[:6]}",
             timestamp=datetime.utcnow().isoformat(),

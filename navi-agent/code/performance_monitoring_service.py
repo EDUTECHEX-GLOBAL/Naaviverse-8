@@ -46,7 +46,7 @@ class PerformanceMonitoringService:
                 self._successful_planning_ops += 1
             else:
                 self._failed_planning_ops += 1
-            # Keep rolling window of last 1000 measurements
+            # Keep only the most recent 1,000 latency samples so memory stays bounded.
             if len(self._e2e_latencies) > 1000:
                 self._e2e_latencies = self._e2e_latencies[-1000:]
 
@@ -56,6 +56,7 @@ class PerformanceMonitoringService:
             if not self._e2e_latencies:
                 return {"p50_ms": 0.0, "p95_ms": 0.0, "mean_ms": 0.0, "min_ms": 0.0, "max_ms": 0.0, "samples": 0}
 
+            # Sort latencies ascending to compute median (P50) and 95th percentile (P95).
             sorted_l = sorted(self._e2e_latencies)
             n = len(sorted_l)
             p50 = statistics.median(sorted_l)
@@ -74,6 +75,7 @@ class PerformanceMonitoringService:
 
     def get_full_performance_dashboard(self) -> Dict[str, Any]:
         """Generates comprehensive system telemetry dashboard for administrators."""
+        # Gather live snapshots from every telemetry, cache, key-pool, and DB subsystem.
         latency_info = self.get_latency_metrics()
         token_info = token_telemetry_service.get_summary()
         cache_info = semantic_cache_service.get_stats()

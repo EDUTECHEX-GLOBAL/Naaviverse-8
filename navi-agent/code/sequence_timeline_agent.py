@@ -223,6 +223,7 @@ class SequenceTimelineAgent:
             ("visa_interview", "pre_departure", "Visa clearance must occur before pre-departure packing and forex finalization.")
         ]
 
+        # Check each chronological rule; report HIGH severity if a later milestone appears before an earlier one.
         for early_k, late_k, msg in order_rules:
             if early_k in milestone_order_indices and late_k in milestone_order_indices:
                 if milestone_order_indices[early_k] > milestone_order_indices[late_k]:
@@ -271,6 +272,7 @@ class SequenceTimelineAgent:
             ))
 
         # ── 5. PRE-DEPARTURE TERMINUS VALIDATION ──
+        # Verify the final step is a pre-departure milestone (e.g., forex, packing, health insurance).
         if steps:
             last_step = steps[-1]
             last_text = f"{last_step.get('title', '')} {last_step.get('description', '')}".lower()
@@ -298,7 +300,7 @@ class SequenceTimelineAgent:
                     suggested_action="Retain completed activity as immutable anchor."
                 ))
 
-        # Determine overall status
+        # Determine final contract status: any CRITICAL -> FAILED, any HIGH -> WARNING, else PASSED.
         if any(iss.severity == IssueSeverity.CRITICAL for iss in issues):
             status = AgentStatus.FAILED
         elif any(iss.severity == IssueSeverity.HIGH for iss in issues):

@@ -331,12 +331,13 @@ class HumanFeedbackGovernanceService:
         Submits structured human feedback with PII masking, scope validation,
         duplicate detection, content hashing, and lifecycle preservation.
         """
+        # Step 1: Reject empty feedback or missing reviewer identity upfront.
         if not description or not description.strip():
             raise ValueError("Feedback description cannot be empty.")
         if not reviewer_id or not reviewer_id.strip():
             raise ValueError("Reviewer ID is required.")
 
-        # Cast category & severity safely
+        # Step 2: Convert incoming string labels into validated enum values.
         if isinstance(feedback_category, str):
             feedback_category = FeedbackCategory(feedback_category)
         if isinstance(severity, str):

@@ -77,10 +77,12 @@ def normalize_student_profile(
     Parses and normalizes a raw profile dictionary or derives profile context
     from current_position and target_goal strings without fabricating unverifiable data.
     """
+    # Safely read the raw profile dict and track any fields that had to fall back to defaults.
     p = raw_profile or {}
     missing_fields: List[str] = []
 
-    # 1. Determine Grade
+    # Step 1: Determine the student's current grade (9, 10, 11, or 12).
+    # First check explicit numeric fields; if absent, infer from current_position text.
     grade = 11
     if p.get("current_grade") is not None:
         try:
@@ -106,7 +108,7 @@ def normalize_student_profile(
         else:
             missing_fields.append("current_grade (defaulted to 11)")
 
-    # 2. Weekly Availability
+    # Step 2: Determine weekly study availability (in hours) from any supported key alias.
     avail_hours = 20.0
     if p.get("weekly_study_availability_hours") is not None:
         avail_hours = float(p["weekly_study_availability_hours"])
@@ -117,7 +119,7 @@ def normalize_student_profile(
     else:
         missing_fields.append("weekly_study_availability_hours (defaulted to 20h/wk)")
 
-    # 3. Financial Constraint
+    # Step 3: Determine the student's financial tier ('low_cost', 'moderate', or 'standard').
     fin_tier = "standard"
     if p.get("financial_constraint_tier"):
         fin_tier = str(p["financial_constraint_tier"]).lower()
@@ -138,7 +140,7 @@ def normalize_student_profile(
     else:
         missing_fields.append("financial_constraint_tier (defaulted to standard)")
 
-    # 4. Target University & Major
+    # Step 4: Extract target US universities and intended major (with goal-text fallback).
     target_univs = p.get("target_universities") or []
     if not target_univs and p.get("targetUniversity"):
         target_univs = [str(p["targetUniversity"])]
@@ -161,9 +163,10 @@ def normalize_student_profile(
 
     major = p.get("intended_major") or p.get("target_major") or "Computer Science"
 
-    # 5. Application Timing
+    # Step 5: Determine application timing preference (early action vs. standard).
     timing = p.get("application_timing") or p.get("timing") or ("early_action" if p.get("is_early_action") else "standard")
 
+    # Build and return the validated profile object, recording whether any defaults were used.
     return NormalizedStudentProfile(
         current_grade=grade,
         education_board=p.get("education_board", "CBSE"),

@@ -151,6 +151,7 @@ AMBIGUOUS_TERMS = {
 }
 
 
+# Map any free-form category label into one of Naavi's 4 canonical track keys.
 def normalize_category(cat: Optional[str]) -> str:
     if not cat:
         return "academic"
@@ -166,7 +167,9 @@ def normalize_category(cat: Optional[str]) -> str:
     return s
 
 
+# Score input text against each track's weighted lexicon to detect category intent and ambiguity.
 def score_text(text: Optional[str]) -> Dict[str, Any]:
+    # Short or empty inputs cannot be classified reliably, so mark them ambiguous immediately.
     if not text or not str(text).strip():
         return {
             "scores": {k: 0.0 for k in CATEGORIES},
@@ -229,11 +232,13 @@ def score_text(text: Optional[str]) -> Dict[str, Any]:
     }
 
 
+# Compare the user's selected category against their stated position and goal to catch mismatches.
 def validate_category_consistency(
     selected_category: str,
     current_position: str,
     destination_goal: str
 ) -> Dict[str, Any]:
+    # Normalize category and load its display metadata.
     norm_selected = normalize_category(selected_category)
     sel_meta = CATEGORIES.get(norm_selected, {
         "key": norm_selected,

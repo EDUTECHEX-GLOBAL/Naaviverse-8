@@ -703,6 +703,7 @@ class InstitutionalPolicyRegistry:
         and student profile without fabricating fictitious pathways.
         Returns: (is_feasible, availability_status, rationale)
         """
+        # Step 1: Resolve the university's verified policy record and detect whether the student is in K-12 pre-admission scope.
         policy = self.resolve_institution_policy(institution_name)
         profile = student_profile or {}
 
@@ -716,6 +717,7 @@ class InstitutionalPolicyRegistry:
             any(k in institution_name.lower() for k in ["irvine", "uci", "berkeley", "ucla", "purdue", "northwestern", "princeton", "stanford", "harvard", "mit", "columbia", "yale", "cmu"])
         )
 
+        # Step 2: Check grade/workload eligibility for each of the 4 route archetypes (Standard, Speed, Budget, Honors).
         if is_pre_admission:
             if route_type == RouteType.STANDARD_BALANCED:
                 return (
@@ -822,6 +824,7 @@ class InstitutionalPolicyRegistry:
         Retrieves verified curriculum substitution rules applicable to the institution
         and route archetype.
         """
+        # Step 1: Resolve the university's verified policy record and detect whether the student is in K-12 pre-admission scope.
         policy = self.resolve_institution_policy(institution_name)
         applicable: List[CurriculumSubstitutionRule] = []
 
