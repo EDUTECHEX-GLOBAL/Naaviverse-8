@@ -725,7 +725,13 @@ class StudentProgressService:
         by_path: Dict[str, FullStudentProgressDocument] = dict(self._memory_store)
         if self.db is not None:
             try:
-                cursor = self.db.student_progress.find({}).limit(500)
+                # Exclude heavy historical roadmap snapshots when listing progress summaries
+                proj = {
+                    "versions_history": 0,
+                    "replan_history": 0,
+                    "pending_replan_proposal.proposed_roadmap_data": 0,
+                }
+                cursor = self.db.student_progress.find({}, proj).limit(500)
                 raw_docs = await cursor.to_list(length=500)
                 for d in raw_docs:
                     d.pop("_id", None)
@@ -837,12 +843,37 @@ class StudentProgressService:
         docs = await self._list_all_progress_docs()
         rows: List[Dict[str, Any]] = []
         q = (search or "").strip().lower()
+
+        # Bulk-fetch all matching assignments in a single MongoDB roundtrip (eliminates N+1 queries)
+        asgn_by_key: Dict[Tuple[str, str], StudentPathAssignmentRecord] = {}
+        asgn_by_path: Dict[str, StudentPathAssignmentRecord] = {}
+        for k_asgn, v_asgn in self._memory_assignments.items():
+            for rec in (v_asgn if isinstance(v_asgn, list) else [v_asgn]):
+                if rec and getattr(rec, "path_id", None):
+                    asgn_by_key[(rec.student_id, rec.path_id)] = rec
+                    asgn_by_path.setdefault(rec.path_id, rec)
+        if self.db is not None and docs:
+            try:
+                pids = list({d.path_id for d in docs if d.path_id})
+                if pids:
+                    cur = self.db.student_path_assignments.find({"path_id": {"$in": pids}}).sort("assigned_at", -1)
+                    for ad in await cur.to_list(length=1000):
+                        ad.pop("_id", None)
+                        try:
+                            rec = StudentPathAssignmentRecord(**ad)
+                            asgn_by_key.setdefault((rec.student_id, rec.path_id), rec)
+                            asgn_by_path.setdefault(rec.path_id, rec)
+                        except Exception:
+                            pass
+            except Exception as e:
+                print(f"[StudentProgressService Bulk Assignment Notice] {e}")
+
         for d in docs:
             if not self._is_real_student_email(d.student_email):
                 continue
             if path_id_filter and d.path_id != path_id_filter:
                 continue
-            asgn = await self.get_assignment_for_path(d.path_id, d.student_email)
+            asgn = asgn_by_key.get((d.student_email.strip().lower(), d.path_id)) or asgn_by_path.get(d.path_id)
             nav = d.navigation_state
             curr = nav.current_position
             fut = nav.future_position
@@ -1260,7 +1291,13 @@ class StudentProgressService:
         by_path: Dict[str, FullStudentProgressDocument] = dict(self._memory_store)
         if self.db is not None:
             try:
-                cursor = self.db.student_progress.find({}).limit(500)
+                # Exclude heavy historical roadmap snapshots when listing progress summaries
+                proj = {
+                    "versions_history": 0,
+                    "replan_history": 0,
+                    "pending_replan_proposal.proposed_roadmap_data": 0,
+                }
+                cursor = self.db.student_progress.find({}, proj).limit(500)
                 raw_docs = await cursor.to_list(length=500)
                 for d in raw_docs:
                     d.pop("_id", None)
@@ -1372,12 +1409,37 @@ class StudentProgressService:
         docs = await self._list_all_progress_docs()
         rows: List[Dict[str, Any]] = []
         q = (search or "").strip().lower()
+
+        # Bulk-fetch all matching assignments in a single MongoDB roundtrip (eliminates N+1 queries)
+        asgn_by_key: Dict[Tuple[str, str], StudentPathAssignmentRecord] = {}
+        asgn_by_path: Dict[str, StudentPathAssignmentRecord] = {}
+        for k_asgn, v_asgn in self._memory_assignments.items():
+            for rec in (v_asgn if isinstance(v_asgn, list) else [v_asgn]):
+                if rec and getattr(rec, "path_id", None):
+                    asgn_by_key[(rec.student_id, rec.path_id)] = rec
+                    asgn_by_path.setdefault(rec.path_id, rec)
+        if self.db is not None and docs:
+            try:
+                pids = list({d.path_id for d in docs if d.path_id})
+                if pids:
+                    cur = self.db.student_path_assignments.find({"path_id": {"$in": pids}}).sort("assigned_at", -1)
+                    for ad in await cur.to_list(length=1000):
+                        ad.pop("_id", None)
+                        try:
+                            rec = StudentPathAssignmentRecord(**ad)
+                            asgn_by_key.setdefault((rec.student_id, rec.path_id), rec)
+                            asgn_by_path.setdefault(rec.path_id, rec)
+                        except Exception:
+                            pass
+            except Exception as e:
+                print(f"[StudentProgressService Bulk Assignment Notice] {e}")
+
         for d in docs:
             if not self._is_real_student_email(d.student_email):
                 continue
             if path_id_filter and d.path_id != path_id_filter:
                 continue
-            asgn = await self.get_assignment_for_path(d.path_id, d.student_email)
+            asgn = asgn_by_key.get((d.student_email.strip().lower(), d.path_id)) or asgn_by_path.get(d.path_id)
             nav = d.navigation_state
             curr = nav.current_position
             fut = nav.future_position
@@ -2079,10 +2141,11 @@ class StudentProgressService:
     async def get_progress_summary(
         self,
         path_id: str,
-        roadmap_data: Optional[Dict[str, Any]] = None
+        roadmap_data: Optional[Dict[str, Any]] = None,
+        progress_doc: Optional[FullStudentProgressDocument] = None,
     ) -> Dict[str, Any]:
         """Returns student-facing progress dashboard summary."""
-        doc = await self.get_or_initialize_progress(path_id, roadmap_data)
+        doc = progress_doc or await self.get_or_initialize_progress(path_id, roadmap_data)
         nav = doc.navigation_state
 
         return {

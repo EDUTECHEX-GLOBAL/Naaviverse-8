@@ -458,11 +458,15 @@ export default function ObserverInspector({
         </div>
       )}
 
-      {/* ── 3. 9 EVALUATION DIMENSIONS BREAKDOWN ── */}
+      {/* ── 3. WEIGHTED EVALUATION DIMENSIONS BREAKDOWN ── */}
       <div className="obs-section-header">
         <div className="obs-section-title">
           <IconFileText size={18} />
-          <span>9-Dimension Comprehensive Audit</span>
+          <span>
+            {Object.keys(dimension_breakdown).length > 0
+              ? `${Object.keys(dimension_breakdown).length}-Dimension Comprehensive Audit`
+              : "9-Dimension Comprehensive Audit"}
+          </span>
         </div>
         <div className="obs-section-sub">
           All dimensions evaluated with strict pedagogical criteria totaling 100% weight. Click any card to view audit details.
@@ -470,12 +474,24 @@ export default function ObserverInspector({
       </div>
 
       <div className="obs-dimensions-grid-9">
-        {DIMENSION_CONFIG.map((dim) => {
-          const val = dimensions[dim.key] ?? (dim.fallbackKey ? dimensions[dim.fallbackKey] : 100);
+        {(Object.keys(dimension_breakdown).length > 0
+          ? Object.entries(dimension_breakdown).map(([dimKey, info]) => ({
+              key: dimKey,
+              label: info.name || dimKey,
+              weight: info.weight_percent || `${Math.round((info.weight || 0) * 100)}%`,
+              weightNum: Number(info.weight || 0),
+              scoreOverride: info.score,
+              contribOverride: info.contribution,
+              description: info.description || "",
+              icon: <IconCheck size={16} />,
+            }))
+          : DIMENSION_CONFIG
+        ).map((dim) => {
+          const val = dim.scoreOverride ?? (dimensions[dim.key] ?? (dim.fallbackKey ? dimensions[dim.fallbackKey] : 100));
           const scoreNum = Math.round(val);
           const dimData = dimension_breakdown[dim.key] || {};
           const isExpanded = expandedDimension === dim.key;
-          const contribution = (dim.weightNum * scoreNum).toFixed(1);
+          const contribution = dim.contribOverride != null ? Number(dim.contribOverride).toFixed(1) : (dim.weightNum * scoreNum).toFixed(1);
 
           return (
             <div

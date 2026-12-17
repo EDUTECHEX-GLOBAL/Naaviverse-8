@@ -1609,18 +1609,17 @@ def ensure_unique_roadmap_descriptions(roadmap: dict, goal: str = "", current: s
         step_title = str(step.get("title") or f"Milestone {idx + 1}").strip()
         step_dur = str(step.get("duration") or "").strip()
         
-        # 1. Main Step Description
+        # 1. Main Step Description (never mention raw goal string)
         desc = str(step.get("description") or "").strip()
         desc_norm = re.sub(r'\s+', ' ', desc.lower())
         if not desc or desc_norm in seen_descriptions or len(desc) < 30:
             step["description"] = (
-                f"During {step_title} ({step_dur}), the focus shifts directly to foundational mastery and active implementation. "
-                f"Students systematically engage with key frameworks and structured milestones required to transition towards {goal or 'the target goal'}. "
-                f"This phase establishes verified competencies, portfolio readiness, and measurable progress tailored to progress from {current or 'starting profile'}."
+                f"Complete {step_title}" + (f" ({step_dur})" if step_dur else "") +
+                " by working through the required deliverables, verifying your outputs, and logging measurable progress."
             )
         seen_descriptions.add(re.sub(r'\s+', ' ', str(step["description"]).lower()))
-        
-        # 2. Views: macro_view, micro_view, nano_view (never overwrite with fixed boilerplate)
+
+        # 2. Views: macro_view, micro_view, nano_view (never mention goal name or fixed templates)
         step_subj = str(step.get("subject") or "").strip()
         step_topic = str(step.get("topic") or step_title).strip()
         step_stage = str(step.get("academic_stage") or f"Step {idx + 1}").strip()
@@ -1656,34 +1655,30 @@ def ensure_unique_roadmap_descriptions(roadmap: dict, goal: str = "", current: s
                 if view_key == "macro_view":
                     obj_part = f" Key focus: {raw_objs[0]}" if raw_objs else ""
                     out_part = f" Outcome: {step_outcome}" if step_outcome else ""
-                    new_val = (
-                        f"{step_desc_clean} Within {step_stage} ({step_dur or 'scheduled phase'}), "
-                        f"{step_topic} advances your {goal or 'target pathway'}.{obj_part}{out_part}"
-                    ).strip()
+                    if idx % 3 == 0:
+                        new_val = f"{step_desc_clean} Inside {step_stage}, {step_topic} builds readiness for subsequent milestones.{obj_part}{out_part}".strip()
+                    elif idx % 3 == 1:
+                        new_val = f"Within {step_stage} ({step_dur or 'this phase'}), {step_topic} strengthens your core foundation. {step_desc_clean}{out_part}".strip()
+                    else:
+                        new_val = f"{step_topic} anchors {step_stage}: {step_desc_clean}{obj_part}".strip()
                 elif view_key == "micro_view":
                     tasks_preview = "; ".join((raw_micro or raw_acts)[:3])
                     if tasks_preview:
-                        new_val = (
-                            f"Action plan for {step_title} ({step_dur or 'this sprint'}): {tasks_preview}. "
-                            f"{step_outcome or f'Verify progress on {step_topic} before moving forward.'}"
-                        ).strip()
+                        if idx % 2 == 0:
+                            new_val = f"Execute {step_title} ({step_dur or 'this sprint'}) through these tasks: {tasks_preview}. {step_outcome or ''}".strip()
+                        else:
+                            new_val = f"Key checkpoints for {step_topic}: {tasks_preview}. Verify completion against {step_outcome or 'milestone criteria'}.".strip()
                     else:
-                        new_val = (
-                            f"Break {step_title} ({step_dur or 'this sprint'}) into focused study and practice blocks "
-                            f"covering {step_topic}, and document completed deliverables against {step_outcome or 'milestone criteria'}."
-                        ).strip()
+                        new_val = f"Organize {step_title} ({step_dur or 'this sprint'}) into focused work blocks for {step_topic}, documenting outputs against {step_outcome or 'milestone criteria'}.".strip()
                 else:  # nano_view
                     nano_preview = "; ".join(raw_nano[:2])
                     if nano_preview:
-                        new_val = (
-                            f"1:1 diagnostic & micro-session focus for {step_title}: {nano_preview}. "
-                            f"Review edge cases and validate {step_outcome or step_topic} readiness."
-                        ).strip()
+                        if idx % 2 == 0:
+                            new_val = f"Focused audit for {step_title}: {nano_preview}. Confirm {step_outcome or step_topic} accuracy before advancing.".strip()
+                        else:
+                            new_val = f"Use a targeted check-in on {step_topic} ({nano_preview}) to resolve edge cases and verify readiness.".strip()
                     else:
-                        new_val = (
-                            f"Granular check-in for {step_title}: audit your {step_topic} outputs, "
-                            f"resolve weak areas in {step_subj or 'this topic'}, and confirm {step_outcome or 'completion criteria'}."
-                        ).strip()
+                        new_val = f"Review your {step_topic} work in {step_title}, resolve weak spots in {step_subj or 'this unit'}, and verify {step_outcome or 'completion criteria'}.".strip()
                 set_view_description(step, view_key, new_val)
                 if isinstance(step.get(view_key), dict) and not str(step[view_key].get("title") or "").strip():
                     step[view_key]["title"] = default_view_titles[view_key]
@@ -8960,21 +8955,42 @@ async def get_admin_paths(
     _admin=Depends(require_admin_access),
 ):
     paths = []
-    projection = {"roadmap_data.steps": 0}
+    # Exclude heavy nested step arrays (200+ steps per path/version) from list queries
+    projection = {
+        "roadmap_data.steps": 0,
+        "original_roadmap_data": 0,
+        "published_versions": 0,
+        "alternatives": 0,
+    }
     
-    # 1. Fetch raw documents from DB with projection
+    # 1. Fetch raw documents from DB concurrently with lightweight projection
     raw_docs = []
-    if status == "under_admin_review" or status == "all":
-        cursor = pending_paths_collection.find({}, projection).sort("created_at", -1)
+
+    async def _fetch_pending():
+        docs = []
+        cursor = pending_paths_collection.find({}, projection).sort("created_at", -1).limit(100)
         async for doc in cursor:
             doc["status"] = "under_admin_review"
-            raw_docs.append(doc)
-            
-    if status == "published" or status == "all":
-        cursor = published_paths_collection.find({}, projection).sort("created_at", -1)
+            docs.append(doc)
+        return docs
+
+    async def _fetch_published():
+        docs = []
+        cursor = published_paths_collection.find({}, projection).sort("created_at", -1).limit(100)
         async for doc in cursor:
             doc["status"] = "published"
-            raw_docs.append(doc)
+            docs.append(doc)
+        return docs
+
+    tasks = []
+    if status == "under_admin_review" or status == "all":
+        tasks.append(_fetch_pending())
+    if status == "published" or status == "all":
+        tasks.append(_fetch_published())
+    if tasks:
+        batches = await asyncio.gather(*tasks)
+        for batch in batches:
+            raw_docs.extend(batch)
             
     if not raw_docs:
         return []
@@ -9168,17 +9184,36 @@ async def api_admin_monitoring_students(
 
 @app.get("/api/admin/monitoring/students/{path_id}")
 async def api_admin_monitoring_student_detail(path_id: str, _admin=Depends(require_admin_access)):
-    doc, roadmap_data = await _resolve_pathway_roadmap(path_id)
+    # Run roadmap lookup, events fetch, and assignment fetch concurrently
+    (doc, roadmap_data), events, asgn = await asyncio.gather(
+        _resolve_pathway_roadmap(path_id),
+        student_progress_service.get_journey_events(path_id, limit=100),
+        student_progress_service.get_assignment_for_path(path_id),
+    )
     progress_doc = await student_progress_service.get_or_initialize_progress(path_id, roadmap_data=roadmap_data)
-    summary = await student_progress_service.get_progress_summary(path_id, roadmap_data=roadmap_data)
-    events = await student_progress_service.get_journey_events(path_id, limit=100)
-    asgn = await student_progress_service.get_assignment_for_path(path_id, progress_doc.student_email)
+    if not asgn and progress_doc.student_email:
+        asgn = await student_progress_service.get_assignment_for_path(path_id, progress_doc.student_email)
+    # Reuse already-loaded progress_doc so summary does not re-query MongoDB
+    summary = await student_progress_service.get_progress_summary(
+        path_id, roadmap_data=roadmap_data, progress_doc=progress_doc
+    )
+
+    # Strip heavy historical snapshots not rendered by the Inspect modal
+    prog_dict = progress_doc.model_dump()
+    prog_dict.pop("versions_history", None)
+    prog_dict.pop("replan_history", None)
+    if isinstance(prog_dict.get("pending_replan_proposal"), dict):
+        prog_dict["pending_replan_proposal"].pop("proposed_roadmap_data", None)
+
+    compact_rm = dict(roadmap_data) if isinstance(roadmap_data, dict) else {}
+    compact_rm.pop("alternatives", None)
+
     return {
         "path_id": path_id,
         "assignment": asgn.model_dump() if asgn else None,
-        "roadmap_data": roadmap_data or {},
+        "roadmap_data": compact_rm,
         "summary": summary,
-        "progress_document": progress_doc.model_dump(),
+        "progress_document": prog_dict,
         "events": events,
     }
 

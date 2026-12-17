@@ -118,6 +118,7 @@ export default function AdminStudentMonitoring({ getAdminHeaders }) {
   const [kpiModalKey, setKpiModalKey] = useState(null);
   const [loading, setLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [loadingPathId, setLoadingPathId] = useState("");
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -136,26 +137,26 @@ export default function AdminStudentMonitoring({ getAdminHeaders }) {
     setError("");
     try {
       const headers = getAdminHeaders(false);
-      const [ovRes, stRes, allStRes, pubRes, evRes] = await Promise.all([
+      // Fetch overview, full student list, published paths, and recent events once;
+      // search/status/event filters run instantaneously in-memory below.
+      const [ovRes, stRes, pubRes, evRes] = await Promise.all([
         fetch(`${API}/api/admin/monitoring/overview`, { headers }),
-        fetch(`${API}/api/admin/monitoring/students?search=${encodeURIComponent(search)}&status=${encodeURIComponent(statusFilter)}`, { headers }),
         fetch(`${API}/api/admin/monitoring/students`, { headers }),
         fetch(`${API}/api/admin/paths?status=published`, { headers }),
-        fetch(`${API}/api/admin/monitoring/events?event_type=${encodeURIComponent(eventTypeFilter)}&limit=50`, { headers }),
+        fetch(`${API}/api/admin/monitoring/events?limit=50`, { headers }),
       ]);
       if (!ovRes.ok || !stRes.ok || !evRes.ok) {
         throw new Error(`Monitoring API error (${ovRes.status}/${stRes.status}/${evRes.status})`);
       }
-      const [ovJson, stJson, allStJson, pubJson, evJson] = await Promise.all([
+      const [ovJson, stJson, pubJson, evJson] = await Promise.all([
         ovRes.json(),
         stRes.json(),
-        allStRes.ok ? allStRes.json() : { students: [] },
         pubRes.ok ? pubRes.json() : [],
         evRes.json(),
       ]);
+      const allStudents = stJson.students || [];
       setOverview(ovJson);
-      setStudents(stJson.students || []);
-      setAllStudentsUnfiltered(allStJson.students || stJson.students || []);
+      setAllStudentsUnfiltered(allStudents);
       setPublishedPathsList(Array.isArray(pubJson) ? pubJson : []);
       setEvents(evJson.events || []);
     } catch (e) {
@@ -170,6 +171,7 @@ export default function AdminStudentMonitoring({ getAdminHeaders }) {
     setStepFilter("all");
     setStepSearch("");
     setDetailLoading(true);
+    setLoadingPathId(pathId);
     setKpiModalKey(null);
     try {
       const headers = getAdminHeaders(false);
@@ -184,6 +186,7 @@ export default function AdminStudentMonitoring({ getAdminHeaders }) {
       setActionMsg(err.message || "Failed to load student journey details.");
     } finally {
       setDetailLoading(false);
+      setLoadingPathId("");
     }
   }
 
@@ -246,7 +249,34 @@ export default function AdminStudentMonitoring({ getAdminHeaders }) {
 
   useEffect(() => {
     loadMonitoring();
-  }, [statusFilter, eventTypeFilter]);
+  }, []);
+
+  // Instant client-side filtering without re-hitting MongoDB on filter changes
+  const filteredStudents = useMemo(() => {
+    const q = (search || "").trim().toLowerCase();
+    return (allStudentsUnfiltered || []).filter((s) => {
+      if (q) {
+        const hay = `${s.student_email || ""} ${s.path_id || ""} ${s.target_destination || ""} ${s.current_academic_stage || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      const health = s.schedule_health_status;
+      if (statusFilter === "attention" && !(health === "BEHIND_SCHEDULE" || health === "CRITICAL_DELAY" || s.flagged_for_followup)) {
+        return false;
+      }
+      if (statusFilter === "completed" && Number(s.overall_progress_percentage || 0) < 100) {
+        return false;
+      }
+      if (statusFilter === "flagged" && !s.flagged_for_followup) {
+        return false;
+      }
+      return true;
+    });
+  }, [allStudentsUnfiltered, search, statusFilter]);
+
+  const filteredEvents = useMemo(() => {
+    if (!eventTypeFilter) return events;
+    return (events || []).filter((ev) => ev.event_type === eventTypeFilter);
+  }, [events, eventTypeFilter]);
 
   const roadmapStepLookup = useMemo(() => {
     const map = {};
@@ -382,7 +412,7 @@ export default function AdminStudentMonitoring({ getAdminHeaders }) {
       <div className="asm-panel">
         <div className="asm-toolbar">
           <div className="asm-toolbar__title">
-            <strong>Academic Student Journeys ({students.length})</strong>
+            <strong>Academic Student Journeys ({filteredStudents.length})</strong>
             <span>Live student progress, learning pace, and verification status across all tracked paths</span>
           </div>
           <input
@@ -402,7 +432,7 @@ export default function AdminStudentMonitoring({ getAdminHeaders }) {
           <button type="button" className="btn-primary" onClick={loadMonitoring}>Refresh</button>
         </div>
 
-        {students.length === 0 ? (
+        {filteredStudents.length === 0 ? (
           <p style={{ color: "#64748b", margin: 0 }}>No tracked academic student journeys match this filter.</p>
         ) : (
           <div className="asm-table-wrap">
@@ -418,7 +448,7 @@ export default function AdminStudentMonitoring({ getAdminHeaders }) {
                 </tr>
               </thead>
               <tbody>
-                {students.map((st) => {
+                {filteredStudents.map((st) => {
                   const displayName = formatStudentDisplayName(st.student_email);
                   const health = formatHealthLabel(st.schedule_health_status);
                   const pct = st.overall_progress_percentage ?? 0;
@@ -474,7 +504,7 @@ export default function AdminStudentMonitoring({ getAdminHeaders }) {
                           onClick={() => openStudentDetail(st.path_id)}
                           disabled={detailLoading}
                         >
-                          {detailLoading && isSelected ? "Loading..." : "Inspect Journey →"}
+                          {detailLoading && loadingPathId === st.path_id ? "Loading..." : "Inspect Journey →"}
                         </button>
                       </td>
                     </tr>
@@ -490,7 +520,7 @@ export default function AdminStudentMonitoring({ getAdminHeaders }) {
       <div className="asm-panel" data-testid="admin-mon-events">
         <div className="asm-toolbar" style={{ marginBottom: 12 }}>
           <div className="asm-toolbar__title">
-            <strong>Chronological Activity Log ({events.length})</strong>
+            <strong>Chronological Activity Log ({filteredEvents.length})</strong>
             <span>Audit trail of student completions, assignments, and evidence verifications</span>
           </div>
           <select className="asm-toolbar__select" value={eventTypeFilter} onChange={(e) => setEventTypeFilter(e.target.value)}>
@@ -504,11 +534,11 @@ export default function AdminStudentMonitoring({ getAdminHeaders }) {
             <option value="PATH_REPLANNED">PATH_REPLANNED</option>
           </select>
         </div>
-        {events.length === 0 ? (
+        {filteredEvents.length === 0 ? (
           <p style={{ color: "#64748b", margin: 0 }}>No activity events recorded yet.</p>
         ) : (
           <div className="asm-events-list">
-            {events.map((ev) => {
+            {filteredEvents.map((ev) => {
               const evCls = ev.event_type === "ACTIVITY_COMPLETED"
                 ? "completed"
                 : ev.event_type === "EVIDENCE_VERIFIED"

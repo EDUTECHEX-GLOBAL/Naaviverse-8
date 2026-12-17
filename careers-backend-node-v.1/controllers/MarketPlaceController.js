@@ -1421,12 +1421,11 @@ function evaluateTopicRelevance(item, stepContext = {}) {
   // 6. Determine relevance tier & evidence
   const LOW_SIGNAL_STEP_TOKENS = new Set([
     "class", "grade", "cbse", "ncert", "preparation", "prep", "step", "student",
-    "admissions", "admission", "standards", "standard", "record", "records",
-    "verification", "verify", "institute", "technology", "university", "college",
-    "school", "academic", "academics", "construct", "optimize", "deploy",
+    "standards", "standard", "record", "records", "verification", "verify",
+    "institute", "technology", "construct", "optimize", "deploy",
     "implement", "pathway", "roadmap",
   ]);
-  const stepTokens = String(stepContext.stepTitle || "")
+  const stepTokens = `${stepContext.stepTitle || ""} ${stepContext.subject || ""}`
     .toLowerCase()
     .replace(/[^a-z0-9\s]/g, " ")
     .split(/\s+/)

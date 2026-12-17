@@ -145,7 +145,19 @@ function withLegacyMarketplaceSectionsForAdmin(data) {
 
 function getViewDescription(step, viewKey) {
   const view = step?.[viewKey];
-  if (view && typeof view === "object") return view.description || "";
+  if (view && typeof view === "object") {
+    return (
+      view.description ||
+      view.strategic_context ||
+      view.coursework_context ||
+      view.evaluation_context ||
+      view.text ||
+      view.content ||
+      view.details ||
+      view.desc ||
+      ""
+    );
+  }
   return view || "";
 }
 
@@ -566,7 +578,7 @@ export default function AdminReview() {
 
       if (targetId && !rawStepsExist) {
         try {
-          const res = await fetch(`${API}/api/paths/${targetId}`);
+          const res = await fetch(`${API}/api/paths/${targetId}`, { headers: getAdminHeaders(false) });
           if (res.ok) {
             const fetchedData = await res.json();
             fullPathDoc = withLegacyMarketplaceSectionsForAdmin(fetchedData);
@@ -580,7 +592,7 @@ export default function AdminReview() {
       let observerData = observerReport;
       if (!observerData && targetId) {
         try {
-          const obsRes = await fetch(`${API}/api/observer/paths/${targetId}`);
+          const obsRes = await fetch(`${API}/api/observer/paths/${targetId}`, { headers: getAdminHeaders(false) });
           if (obsRes.ok) {
             observerData = await obsRes.json();
           }
@@ -619,7 +631,6 @@ export default function AdminReview() {
       if (editingMilestoneIdx !== null && tempMilestone && Array.isArray(steps) && steps[editingMilestoneIdx]) {
         steps = steps.map((st, idx) => (idx === editingMilestoneIdx ? tempMilestone : st));
       }
-      const routeHeaderSummary = `${currentPosition} to ${targetGoal}`.slice(0, 95);
 
       // 5. High-fidelity metadata resolution (Strictly no N/A)
       const startingGrade = fullPathDoc?.profile?.grade || fullPathDoc?.profile?.academics?.grade || activeAlt?.starting_grade || roadmapRaw?.starting_grade || "Grade 11";
@@ -632,6 +643,7 @@ export default function AdminReview() {
       if (!currentPosition || currentPosition === "N/A" || currentPosition.trim() === "") {
         currentPosition = `${curriculum} ${startingGrade} ${stream}`;
       }
+      const routeHeaderSummary = `${currentPosition} to ${targetGoal}`.slice(0, 95);
 
       const readinessScore = activeAlt?.readiness_score || roadmapRaw?.readiness_score || fullPathDoc?.readiness_score || observerData?.overall_quality_score || 96;
       const readinessLabel = activeAlt?.readiness_label || roadmapRaw?.readiness_label || fullPathDoc?.readiness_label || observerData?.status_label || "High Quality · Verified";
@@ -712,9 +724,18 @@ export default function AdminReview() {
       doc.text(`Human Review: ${humanStatus}`, 110, cy + 13);
       cy += 28;
 
-      // ── 9-Dimension Comprehensive Audit Table ─────────────────────────
+      // ── Comprehensive Audit Table (12-Dimension v7 or 9-Dimension fallback) ──
+      const rawDimMap = observerData?.dimension_breakdown;
       const rawDims = observerData?.dimensions;
-      const AUDIT_DIMENSIONS = Array.isArray(rawDims) && rawDims.length > 0
+      const AUDIT_DIMENSIONS = (rawDimMap && typeof rawDimMap === "object" && Object.keys(rawDimMap).length > 0)
+        ? Object.values(rawDimMap).map(d => {
+            const wPct = d.weight_percent || (d.weight != null ? `${Math.round(Number(d.weight) * 100)}%` : "—");
+            const sc = d.score != null ? `${Math.round(Number(d.score))}%` : "—";
+            const contrib = d.contribution != null ? `${Number(d.contribution).toFixed(1)} pts` : "—";
+            const st = Number(d.score) >= 70 ? "PASS" : "REVIEW";
+            return { name: d.name || "Audit Dimension", weight: wPct, score: sc, contrib, status: st };
+          })
+        : Array.isArray(rawDims) && rawDims.length > 0
         ? rawDims.map(d => {
             const w = d.weight != null ? `${d.weight}%` : "—";
             const sc = d.score != null ? `${Math.round(Number(d.score))}%` : "—";
@@ -920,8 +941,8 @@ export default function AdminReview() {
               if (typeof ms === 'string') return [`${mIdx + 1}`, cleanMarkdownText(ms), '—'];
               return [
                 `${mIdx + 1}`,
-                cleanMarkdownText(ms.title || ms.name || ms.step || `Task ${mIdx + 1}`),
-                cleanMarkdownText(ms.description || ms.deliverable || ms.duration || '—')
+                cleanMarkdownText(ms.task || ms.title || ms.name || ms.step || `Task ${mIdx + 1}`),
+                cleanMarkdownText(ms.resource || ms.description || ms.deliverable || ms.duration || '—')
               ];
             }),
             styles: { fontSize: 8, cellPadding: 2.5, overflow: 'linebreak' },
@@ -943,7 +964,8 @@ export default function AdminReview() {
           doc.setTextColor(255, 255, 255);
           doc.setFontSize(10);
           doc.setFont('helvetica', 'bold');
-          doc.text(vcfg.viewLabel, 15, sy + 2.5);
+          const viewHeading = cleanMarkdownText(milestone[vcfg.viewKey]?.title) || vcfg.viewLabel;
+          doc.text(viewHeading.slice(0, 92), 15, sy + 2.5);
           doc.setTextColor(15, 23, 42);
           sy += 12;
 
@@ -2617,7 +2639,9 @@ export default function AdminReview() {
                             <div key={col.key} className={`view-column ${col.colorClass}`}>
                               <div className="view-desc-box">
                                 <span className="view-lbl">{col.label}</span>
-                                <span className="view-sublbl">{col.sublabel}</span>
+                                <span className="view-sublbl">
+                                  {activeMilestone?.[col.viewKey]?.title || col.sublabel}
+                                </span>
                                 {isEditing ? (
                                   <textarea value={getViewDescription(activeMilestone, col.viewKey)} onChange={e => handleTempMilestoneChange(col.viewKey, e.target.value)} rows={4} placeholder={`${col.label} description...`} />
                                 ) : (

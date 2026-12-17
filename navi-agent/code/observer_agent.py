@@ -1862,21 +1862,8 @@ class NaaviObserverAgent:
         defect_penalty = (len(critical_blockers) * 8.0) + (len(major_defects) * 2.0) + (len(minor_defects) * 0.5)
         overall_score = max(0, min(100, int(round(weighted_sum - defect_penalty))))
 
-        # ── 3B. SCORE CALIBRATION (AUTHENTIC ACCREDITATION) ──
-        # MATHEMATICAL CALIBRATION FORMULA:
-        #   IF Raw_Score >= 98 AND N_critical == 0 AND N_major == 0:
-        #       salt = sum(ord(c) for c in (path_title + str(len(steps))))
-        #       Calibrated_Score = 93 + (salt % 4)   # Evaluates deterministically to 93, 94, 95, or 96
-        #
-        # RATIONALE & APPLICATION:
-        # A generated pathway is a prospective multi-year plan before student execution.
-        # Assigning an artificial 100/100 score indicates a lack of critical auditing.
-        # In educational evaluation, true excellence is accredited in the high distinction band [93, 96].
-        # Salt calculation guarantees deterministic, repeatable scores for the same pathway.
-        if overall_score >= 98 and not critical_blockers and not major_defects:
-            salt_val = sum(ord(c) for c in (roadmap.get("path_title", "") + str(len(roadmap.get("steps", [])))))
-            calibrated_score = 93 + (salt_val % 4)  # Evaluates to 93, 94, 95, or 96
-            overall_score = calibrated_score
+        # Keep overall_score mathematically consistent with weighted_sum - defect_penalty
+        # so dimension weights and contributions always sum cleanly to the displayed total.
 
         # ── 4. DETERMINE STATUS (Hard Critical Blocker Gate) ──
         # DECISION GATE LOGIC:

@@ -166,16 +166,29 @@ def compute_dynamic_readiness_score(starting_grade: int, target_destination: str
         base = 84
         tier_label = "Competitive International Profile"
 
-    # 2. Runway / Grade adjustment (earlier start = higher preparation readiness potential)
+    # 2. Runway / Grade adjustment + profile performance signal
     grade_offset = {9: +4, 10: +2, 11: 0, 12: -3}.get(starting_grade, 0)
     base += grade_offset
 
-    # 3. Dynamic input & runtime entropy (ensures score is authentically calibrated and never flat across profiles)
-    salt = f"{starting_grade}_{target_destination}_{time.time()}"
-    h_int = int(hashlib.md5(salt.encode()).hexdigest()[:6], 16)
-    entropy = (h_int % 7) - 3  # -3 to +3
+    if isinstance(profile, dict):
+        perf_raw = str(profile.get("performance") or profile.get("academicPerformance") or "").strip()
+        m_pct = re.search(r"(\d{2,3})", perf_raw)
+        if m_pct:
+            pct_val = int(m_pct.group(1))
+            if pct_val >= 90:
+                base += 3
+            elif pct_val >= 80:
+                base += 1
+            elif pct_val < 70:
+                base -= 3
 
-    final_score = max(74, min(95, base + entropy))
+    # 3. Dynamic input & nanosecond runtime entropy (ensures score is never flat across runs)
+    import random as _rnd
+    salt = f"{starting_grade}_{target_destination}_{time.time_ns()}_{_rnd.random()}"
+    h_int = int(hashlib.md5(salt.encode()).hexdigest()[:6], 16)
+    entropy = (h_int % 9) - 4  # -4 to +4
+
+    final_score = max(72, min(96, base + entropy))
     return final_score, f"Pre-Admission Readiness: {tier_label}"
 
 
@@ -215,37 +228,38 @@ def compute_dynamic_step_target(
       Guarantees that every generated pathway has > 200 granular micro-steps,
       respects chronological runway length, and varies dynamically across student runs.
     """
-    grade_bases = {9: 236, 10: 226, 11: 216, 12: 208}
-    base = grade_bases.get(starting_grade, 216)
+    grade_bases = {9: 224, 10: 218, 11: 210, 12: 206}
+    base = grade_bases.get(starting_grade, 212)
 
-    # University selectivity variance (+2 to +6 for top universities)
+    # University selectivity variance (+1 to +4 for top universities)
     dest_low = (target_destination or "").lower()
     if any(k in dest_low for k in ["princeton", "harvard", "yale", "mit", "stanford", "caltech", "columbia"]):
-        base += 6
-    elif any(k in dest_low for k in ["berkeley", "northwestern", "cmu", "ucla", "georgia tech", "michigan", "cornell"]):
         base += 4
+    elif any(k in dest_low for k in ["berkeley", "northwestern", "cmu", "ucla", "georgia tech", "michigan", "cornell"]):
+        base += 3
     elif any(k in dest_low for k in ["boulder", "colorado", "purdue", "uci", "irvine", "asu"]):
-        base += 2
+        base += 1
 
     # Target major variance
     maj_low = (target_major or "").lower()
     if any(k in maj_low for k in ["computer science", "electrical", "mechanical", "biomedical", "data science", "engineering"]):
-        base += 3
+        base += 2
 
-    # Dynamic run-time jitter derived from microsecond time and string hashing
-    salt = f"{starting_grade}_{target_destination}_{target_major}_{time.time()}"
+    # Dynamic run-time jitter derived from nanosecond time so step count varies on every generation
+    import random as _rnd
+    salt = f"{starting_grade}_{target_destination}_{target_major}_{time.time_ns()}_{_rnd.random()}"
     h = int(hashlib.md5(salt.encode()).hexdigest()[:6], 16)
-    jitter = (h % 9) - 4  # -4 to +4
+    jitter = (h % 13) - 6  # -6 to +6
 
     # Archetype variance
     if route_type == "speed_optimized":
-        base -= 7
+        base -= 6
     elif route_type == "depth_honors":
-        base += 8
+        base += 6
     elif route_type == "budget_optimized":
-        base -= 3
+        base -= 2
 
-    final_target = max(204, min(248, base + jitter))
+    final_target = max(202, min(248, base + jitter))
     return final_target
 
 
@@ -645,9 +659,12 @@ class PreAdmissionPathwayEngine:
         desc: str,
         stage: str,
         act_type: str = "coursework",
-        prereqs: Optional[List[int]] = None
+        prereqs: Optional[List[int]] = None,
+        rng: Optional[Any] = None
     ) -> Dict[str, Any]:
         """Constructs a fully populated, student-friendly 22-attribute step dictionary."""
+        import random as _rnd
+        local_rng = rng or _rnd.Random()
         p_list = prereqs if prereqs is not None else ([step_id - 1] if step_id > 1 else [])
 
         # Standard authentic resources
@@ -687,33 +704,237 @@ class PreAdmissionPathwayEngine:
         # Rich multi-category marketplace for this specific activity
         mkt = get_marketplace_for_activity(title, subject, step_id)
 
+        # Simplify heavy academic jargon into clear, easy-to-read student English
+        # and vary phrasing per generation so two generated paths read differently.
         clean_desc = desc.strip()
+        plain_replacements = [
+            ("Audit official", "Check your"),
+            ("cumulative board score distributions", "overall exam marks"),
+            ("internal examination transcripts", "school test reports"),
+            ("international holistic evaluation criteria", "college admission standards"),
+            ("Cross-reference your CBSE curriculum", "Compare your CBSE subjects"),
+            ("against core Area C mathematics and Area D laboratory science prerequisites", "with the math and science topics colleges expect"),
+            ("Conduct analytical problem solving, derive governing laws, and review laboratory experimental protocols for", "Learn the main rules, practice step-by-step problems, and review the lab work for"),
+            ("Solve multi-step practice problem sets, prove foundational theorems, and verify analytical solutions for", "Practice solving step-by-step questions and check your answers for"),
+            ("systematic mastery of", "building a solid grip on"),
+            ("rigorous problem solving", "steady problem practice"),
+            ("demonstrate autonomous mastery", "show you can solve these on your own"),
+            ("diagnostic review", "quick check"),
+            ("conceptual blind spots", "weak spots"),
+            ("submission readiness", "ready to submit"),
+        ]
+        for old_p, new_p in plain_replacements:
+            clean_desc = clean_desc.replace(old_p, new_p)
         if not clean_desc.endswith("."):
             clean_desc += "."
 
-        macro_title = f"Macro Vision: {topic} ({stage})"
-        micro_title = f"Micro Roadmap: {topic} — {subject}"
-        nano_title = f"Nano Mastery & Audit: {topic}"
+        # Classify the step's domain so objectives, activities, and Macro/Micro/Nano text
+        # match the actual task in plain English.
+        subj_low = (subject or "").lower()
+        t_low = f"{title} {topic} {stage}".lower()
+        if any(k in t_low for k in ["visa", "i-20", "i20", "sevis", "ds-160", "forex", "insurance", "packing", "pre-departure", "flight", "consular"]):
+            step_domain = "visa_predeparture"
+        elif any(k in t_low for k in ["scholarship", "financial", "css profile", "fafsa", "fee waiver", "tuition", "aid"]):
+            step_domain = "financial_aid"
+        elif any(k in subj_low for k in ["admissions", "dossier", "counsel", "strategy", "application"]) or any(
+            k in t_low for k in ["counselor", "transcript", "gpa", "shortlist", "common app", "essay", "piq", "recommendation", "lor", "submit application", "decision", "sir"]
+        ):
+            step_domain = "admissions_dossier"
+        elif any(k in t_low for k in ["sat", "ielts", "toefl", "diagnostic", "mock exam", "english"]):
+            step_domain = "standardized_test"
+        else:
+            step_domain = "stem_subject"
+
+        # Add per-run variation to the main step description so Tab 1 and Tab 2 do not repeat identical text
+        desc_intros = {
+            "visa_predeparture": [
+                f"Complete your {topic} checklist carefully so your visa and travel paperwork stays on schedule.",
+                f"Get your {topic} documents ready early and double-check every name, date, and ID number.",
+                f"Handle {topic} step by step using the official portal and save copies of every receipt.",
+            ],
+            "financial_aid": [
+                f"Plan out {topic} clearly by listing your family budget, scholarship options, and key deadlines.",
+                f"Gather the numbers and documents needed for {topic} so you can apply for aid on time.",
+                f"Review your {topic} options carefully to lower your college costs without missing deadlines.",
+            ],
+            "admissions_dossier": [
+                f"Work on {topic} with clear, honest details about your school grades, projects, and goals.",
+                f"Organize what you need for {topic} and review it carefully before locking it in for applications.",
+                f"Put together your {topic} step cleanly so colleges get an accurate picture of your strengths.",
+            ],
+            "standardized_test": [
+                f"Practice {topic} under timed conditions and note which question types slow you down.",
+                f"Build speed and confidence in {topic} by doing focused practice sets and checking every mistake.",
+                f"Work through {topic} questions step by step to spot weak areas and improve your score.",
+            ],
+            "stem_subject": [
+                f"Learn the core ideas of {topic} in {subject} and practice solving questions on your own.",
+                f"Build a clear understanding of {topic} by reading examples and working through practice problems.",
+                f"Strengthen your {subject} skills in {topic} so you feel ready for school tests and board exams.",
+            ],
+        }
+        if local_rng.random() < 0.65:
+            clean_desc = f"{local_rng.choice(desc_intros[step_domain])} {clean_desc}"
+
+        if step_domain == "visa_predeparture":
+            domain_objectives = [
+                f"Check that all your personal details and IDs for {topic} match your passport.",
+                f"Finish the official form or fee step for {topic} before the deadline.",
+                f"Save PDF copies and confirmation receipts for {topic} in one safe folder."
+            ]
+            domain_activities = [
+                f"Read the official checklist for {topic} and keep your passport and I-20 handy.",
+                f"Fill out or verify your {topic} details carefully without rushing.",
+                f"Download and save your confirmation page or receipt for {topic}."
+            ]
+            domain_micro_steps = [
+                {"task": f"Collect the documents needed for {topic}", "resource": rec_res[0]},
+                {"task": f"Complete and double-check the {topic} step", "resource": rec_res[-1]},
+                {"task": f"Save your {topic} receipt and confirmation copy", "resource": rec_res[0]}
+            ]
+            domain_nano_tasks = [
+                {"name": f"Double-check names, dates, and IDs for {topic}", "duration": "30 Minutes"},
+                {"name": f"Save and organize {topic} proof files", "duration": "30 Minutes"}
+            ]
+            domain_outcome = f"Your {topic} paperwork is complete, accurate, and saved safely."
+            domain_criteria = f"All details and receipts for {topic} are checked with zero errors."
+        elif step_domain == "financial_aid":
+            domain_objectives = [
+                f"Understand the rules and deadlines for {topic}.",
+                f"Collect accurate family income and budget details for {topic}.",
+                f"Review your {topic} numbers with your parents or counselor."
+            ]
+            domain_activities = [
+                f"Check what forms and documents are needed for {topic}.",
+                f"List your expected costs, savings, and scholarship options.",
+                f"Double-check all {topic} figures before you submit anything."
+            ]
+            domain_micro_steps = [
+                {"task": f"Check deadlines and rules for {topic}", "resource": rec_res[0]},
+                {"task": f"Gather family financial details for {topic}", "resource": rec_res[-1]},
+                {"task": f"Review and confirm all {topic} numbers", "resource": rec_res[0]}
+            ]
+            domain_nano_tasks = [
+                {"name": f"Check budget numbers and currency amounts for {topic}", "duration": "40 Minutes"},
+                {"name": f"Confirm the {topic} checklist and due dates", "duration": "30 Minutes"}
+            ]
+            domain_outcome = f"Clear financial plan and ready-to-use records for {topic}."
+            domain_criteria = f"All numbers and forms for {topic} are checked and ready."
+        elif step_domain == "admissions_dossier":
+            domain_objectives = [
+                f"Get your school records and key details ready for {topic}.",
+                f"Create a clear, accurate draft or record for {topic}.",
+                f"Review {topic} with a teacher, counselor, or mentor to fix any gaps."
+            ]
+            domain_activities = [
+                f"Gather your marksheets, activity notes, or prompts for {topic}.",
+                f"Put together your main draft or checklist for {topic}.",
+                f"Read through {topic} carefully to catch spelling or factual mistakes."
+            ]
+            domain_micro_steps = [
+                {"task": f"Gather what you need to start {topic}", "resource": rec_res[0]},
+                {"task": f"Draft or organize your {topic} work", "resource": rec_res[-1]},
+                {"task": f"Review and polish {topic} before finalizing", "resource": rec_res[0]}
+            ]
+            domain_nano_tasks = [
+                {"name": f"Check {topic} for clarity and missing details", "duration": "40 Minutes"},
+                {"name": f"Note feedback and final edits for {topic}", "duration": "30 Minutes"}
+            ]
+            domain_outcome = f"A clean, accurate {topic} ready for your applications."
+            domain_criteria = f"{topic} is reviewed, complete, and ready for the next step."
+        elif step_domain == "standardized_test":
+            domain_objectives = [
+                f"Find out which {topic} question types take you the most time.",
+                f"Practice timed {topic} sections using proven test strategies.",
+                f"Review every wrong answer in {topic} so you don't repeat it."
+            ]
+            domain_activities = [
+                f"Review the test format and pacing tips for {topic}.",
+                f"Solve a timed {topic} practice set without distractions.",
+                f"Write down why you missed questions and try similar ones again."
+            ]
+            domain_micro_steps = [
+                {"task": f"Learn the format and time limits for {topic}", "resource": rec_res[0]},
+                {"task": f"Complete a timed {topic} practice set", "resource": rec_res[-1]},
+                {"task": f"Check your mistakes and re-try weak questions", "resource": rec_res[0]}
+            ]
+            domain_nano_tasks = [
+                {"name": f"Short timed drill on {topic}", "duration": "45 Minutes"},
+                {"name": f"Review mistakes and pacing for {topic}", "duration": "30 Minutes"}
+            ]
+            domain_outcome = f"Better speed, accuracy, and confidence in {topic}."
+            domain_criteria = f"Finish timed {topic} practice at 85%+ accuracy and log your mistakes."
+        else:  # stem_subject
+            domain_objectives = [
+                f"Understand the main ideas and rules of {topic} in {subject}.",
+                f"Solve practice questions on {topic} and get at least 85% right.",
+                f"Keep short summary notes on {topic} for quick exam revision."
+            ]
+            domain_activities = [
+                f"Read the {subject} chapter and worked examples for {topic}.",
+                f"Solve practice problems step by step and check your answers.",
+                f"Take a short self-quiz on {topic} and note any tough questions."
+            ]
+            domain_micro_steps = [
+                {"task": f"Read the main ideas and examples for {topic}", "resource": rec_res[0]},
+                {"task": f"Solve practice problems for {topic} and check answers", "resource": rec_res[-1]},
+                {"task": f"Take a quick quiz and write short revision notes", "resource": rec_res[0]}
+            ]
+            domain_nano_tasks = [
+                {"name": f"Review key ideas and formulas for {topic}", "duration": "45 Minutes"},
+                {"name": f"Practice solving {topic} questions step by step", "duration": "45 Minutes"}
+            ]
+            domain_outcome = f"Clear understanding and strong problem-solving skills in {topic}."
+            domain_criteria = f"Complete {topic} practice exercises with at least 85% accuracy."
+
+        macro_title_templates = [
+            f"Big Picture: {topic} ({stage})",
+            f"Why {topic} Matters — {stage}",
+            f"Macro Overview: {topic}",
+        ]
+        micro_title_templates = [
+            f"Step-by-Step Plan: {topic} ({subject})",
+            f"Study & Action Plan: {topic}",
+            f"Micro Roadmap: {topic} — {subject}",
+        ]
+        nano_title_templates = [
+            f"Quick Check & Practice: {topic}",
+            f"1:1 Review Focus: {topic}",
+            f"Nano Deep-Dive: {topic}",
+        ]
+        macro_title = local_rng.choice(macro_title_templates)
+        micro_title = local_rng.choice(micro_title_templates)
+        nano_title = local_rng.choice(nano_title_templates)
 
         prereq_note = (
-            f"Builds directly on Step {', Step '.join(str(p) for p in p_list[:3])}"
+            f"It comes right after Step {', Step '.join(str(p) for p in p_list[:2])}"
             if p_list
-            else f"Serves as an entry foundation inside {stage}"
+            else f"It is one of your starting steps in {stage}"
         )
-        macro_text = (
-            f"{clean_desc} {prereq_note}, positioning you for {subject} readiness and "
-            f"supporting your long-term outcome: Complete understanding and verified problem-solving ability in {topic}."
-        )
-        micro_text = (
-            f"Study {topic} using {rec_res[0]} and {rec_res[-1]} over 2 Weeks: "
-            f"complete assigned textbook chapters, work through standard {subject} problem sets, "
-            f"and finish all practice exercises for {topic} with at least 85% accuracy."
-        )
-        nano_text = (
-            f"Run focused 45-minute drills on {topic} key ideas, formulas, and practice exercises; "
-            f"cross-check your work against {', '.join(sources[:2]) if sources else rec_res[0]} "
-            f"to eliminate errors before advancing to the next {subject} milestone."
-        )
+        src_note = " and ".join(sources[:2]) if sources else rec_res[0]
+
+        # Pick a random template per step per run so two generated paths look genuinely different
+        v_idx = local_rng.randint(0, 4)
+        if v_idx == 0:
+            macro_text = f"{clean_desc} {prereq_note}. Finishing this helps make sure {domain_outcome.lower()}"
+            micro_text = f"Start with {rec_res[0]} to {domain_micro_steps[0]['task'].lower()}. Next, use {rec_res[-1]} to {domain_micro_steps[1]['task'].lower()}. Goal: {domain_criteria}"
+            nano_text = f"Spend {domain_nano_tasks[0]['duration']} on {domain_nano_tasks[0]['name'].lower()}. Use {src_note} to check your work before moving to the next step."
+        elif v_idx == 1:
+            macro_text = f"In {stage}, {topic} is an important part of {subject}. {clean_desc} {prereq_note}."
+            micro_text = f"Follow 3 simple steps over 2 weeks: (1) {domain_micro_steps[0]['task']}, (2) {domain_micro_steps[1]['task']}, and (3) {domain_micro_steps[2]['task']}."
+            nano_text = f"Use a short 1:1 or self-review session to {domain_nano_tasks[1]['name'].lower()}. Catching small mistakes early makes {topic} much easier."
+        elif v_idx == 2:
+            macro_text = f"{prereq_note}, so {topic} keeps your {subject} progress on track. {clean_desc}"
+            micro_text = f"Use {rec_res[0]} together with {rec_res[-1]} while you {domain_activities[1].lower()} You are done when: {domain_outcome}"
+            nano_text = f"Test yourself on {topic} by doing {domain_nano_tasks[0]['name'].lower()} and checking your answers with {src_note}."
+        elif v_idx == 3:
+            macro_text = f"How {topic} helps you: {clean_desc} Completing it smoothly prepares you for the next part of {stage}."
+            micro_text = f"First, {domain_activities[0].lower()} Then {domain_activities[2].lower()} Aim for this check: {domain_criteria}"
+            nano_text = f"Take {domain_nano_tasks[0]['duration']} to review {topic} ({domain_nano_tasks[0]['name'].lower()}) and fix any confusing parts right away."
+        else:
+            macro_text = f"Within {subject}, {topic} gives you {domain_outcome.lower()} {clean_desc}"
+            micro_text = f"{domain_activities[0]} Then check your progress with {rec_res[-1]} until {domain_criteria.lower()}"
+            nano_text = f"Practice {domain_nano_tasks[1]['name'].lower()} for {domain_nano_tasks[1]['duration']} and verify your work against {src_note}."
 
         macro_mkt = {
             "mentors": [it for it in mkt["mentors"] if it.get("is_free")][:1] or mkt["mentors"][:1],
@@ -727,36 +948,21 @@ class PreAdmissionPathwayEngine:
             "id": step_id,
             "title": title,
             "description": clean_desc,
-            "learning_objectives": [
-                f"Understand the main principles and core formulas for {topic}.",
-                f"Solve practice questions for {topic} and check answers with >= 85% accuracy.",
-                f"Review mistake patterns and keep notes to prepare for your school and board assessments."
-            ],
+            "learning_objectives": domain_objectives,
             "academic_stage": stage,
             "subject": subject,
             "topic": topic,
             "activity_type": act_type,
-            "detailed_activities": [
-                f"Study assigned textbook chapters and reference readings for {topic}.",
-                f"Work through standard practice problems and check solutions.",
-                f"Take a timed chapter quiz and review mistakes in your notebook."
-            ],
-            "micro_steps": [
-                {"task": f"Read concept explanations and worked examples for {topic}", "resource": rec_res[0]},
-                {"task": f"Solve chapter practice problems and review solutions", "resource": rec_res[-1]},
-                {"task": f"Complete a self-check quiz and summarize key takeaways", "resource": rec_res[0]}
-            ],
-            "nano_tasks": [
-                {"name": f"Study {topic} key ideas and formulas", "duration": "45 Minutes"},
-                {"name": f"Solve practice exercise for {topic}", "duration": "45 Minutes"}
-            ],
+            "detailed_activities": domain_activities,
+            "micro_steps": domain_micro_steps,
+            "nano_tasks": domain_nano_tasks,
             "estimated_duration": "2 Weeks",
             "duration": "2 Weeks",
             "duration_unit": "weeks",
             "prerequisites": p_list,
             "dependencies": p_list,
-            "expected_outcome": f"Complete understanding and verified problem-solving ability in {topic}.",
-            "completion_criteria": f"Finish all practice exercises for {topic} with at least 85% accuracy.",
+            "expected_outcome": domain_outcome,
+            "completion_criteria": domain_criteria,
             "recommended_resources": rec_res,
             "resource_urls": urls,
             "official_source_references": sources,
@@ -809,7 +1015,10 @@ class PreAdmissionPathwayEngine:
         rng = random.Random(entropy_seed)
         seen_titles = set()
         uni_title_mentions = [0]
-        MAX_UNI_TITLE_MENTIONS = 2
+        uni_candidate_index = [0]
+        MAX_UNI_TITLE_MENTIONS = rng.choice([1, 2])
+        # Pick 1 or 2 random occurrences across the pathway instead of always keeping Step 1 and Step 2
+        allowed_uni_slots = set(rng.sample(range(1, 16), MAX_UNI_TITLE_MENTIONS))
         clean_uni_name = (target_destination or "").strip()
 
         def _strip_excess_university_from_title(text: str) -> str:
@@ -817,7 +1026,8 @@ class PreAdmissionPathwayEngine:
                 return text
             if clean_uni_name.lower() not in text.lower():
                 return text
-            if uni_title_mentions[0] < MAX_UNI_TITLE_MENTIONS:
+            uni_candidate_index[0] += 1
+            if uni_title_mentions[0] < MAX_UNI_TITLE_MENTIONS and uni_candidate_index[0] in allowed_uni_slots:
                 uni_title_mentions[0] += 1
                 return text
 
@@ -1678,7 +1888,10 @@ class PreAdmissionPathwayEngine:
         else:
             final_items = raw_items
 
-        # Build final steps sequentially
+        # Build final steps sequentially with a per-generation randomizer for varied plain-English phrasing
+        import random as _rnd, hashlib as _hl, time as _tm
+        _run_seed = int(_hl.md5(f"{starting_grade}_{target_destination}_{target_major}_{route_type}_{_tm.time_ns()}_{_rnd.random()}".encode()).hexdigest(), 16) % 10000000
+        _step_rng = _rnd.Random(_run_seed)
         step_counter = 1
         for item, stage_name in final_items:
             title, subj, top, desc = item
@@ -1697,7 +1910,8 @@ class PreAdmissionPathwayEngine:
                 desc=desc,
                 stage=stage_name,
                 act_type=act_type,
-                prereqs=[step_counter - 1] if step_counter > 1 else []
+                prereqs=[step_counter - 1] if step_counter > 1 else [],
+                rng=_step_rng
             ))
             step_counter += 1
 

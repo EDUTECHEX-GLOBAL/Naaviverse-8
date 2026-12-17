@@ -322,6 +322,10 @@ function getHistoryPillLabel(hi, total) {
   return `Option ${hi + 1}`;
 }
 
+// Module-level cache so loaded Marketplace tabs stay cached across tab switches and page navigation
+const GLOBAL_MARKETPLACE_CACHE = new Map();
+const GLOBAL_DISPLAYED_IDS = new Map();
+
 export default function Marketplace({ step, view, pathId, userInput, profile, onStepPatched }) {
   const [activeCategory, setActiveCategory] = useState("mentors");
   const [activeView, setActiveView] = useState(view || "macro");
@@ -339,8 +343,9 @@ export default function Marketplace({ step, view, pathId, userInput, profile, on
   const [apiLoading, setApiLoading] = useState(false);
   const [apiError, setApiError] = useState("");
   const [reloadTrigger, setReloadTrigger] = useState(0);
-  const apiCacheRef = useRef(new Map());
-  const pathDisplayedIdsRef = useRef(new Map());
+  const lastReloadTriggerRef = useRef(0);
+  const apiCacheRef = useRef(GLOBAL_MARKETPLACE_CACHE);
+  const pathDisplayedIdsRef = useRef(GLOBAL_DISPLAYED_IDS);
   const activePathScopeRef = useRef("");
   const [savedResourceKeys, setSavedResourceKeys] = useState(new Set());
   const [savingItemKey, setSavingItemKey] = useState("");
@@ -453,7 +458,13 @@ export default function Marketplace({ step, view, pathId, userInput, profile, on
     const budgetParam = activeView === "macro" ? "free" : activeView === "micro" ? "low_cost" : "premium";
     const cacheKey = `${pathScope}:${currentStepKey}:${step.title || ""}:${stepDescription}:${stepSubject}:${stepCurriculum}:${stepGrade}:${stepStage}:${stepGoal}:${activeView}:${activeCategory}:${contentCategory}:${subSegment}:${budgetParam}:${excludeIds.join(",")}`;
 
-    if (reloadTrigger === 0 && apiCacheRef.current.has(cacheKey)) {
+    const isManualRetry = reloadTrigger !== lastReloadTriggerRef.current;
+    if (isManualRetry) {
+      lastReloadTriggerRef.current = reloadTrigger;
+      apiCacheRef.current.delete(cacheKey);
+    }
+
+    if (!isManualRetry && apiCacheRef.current.has(cacheKey)) {
       setApiItems(apiCacheRef.current.get(cacheKey));
       setApiError("");
       setApiLoading(false);
@@ -589,9 +600,14 @@ export default function Marketplace({ step, view, pathId, userInput, profile, on
     const budgetParam = activeView === "macro" ? "free" : activeView === "micro" ? "low_cost" : "premium";
 
     try {
-      // 1. First retry fetching from database/catalog specifically for this category
-      apiCacheRef.current.clear();
-      if (step?.id) pathDisplayedIdsRef.current.delete(String(step.id));
+      // 1. First retry fetching from database/catalog specifically for this category (preserve other tabs' cache)
+      const stepPrefix = `${userScope}::${targetPathId}:${step.id}:`;
+      const tabMarker = `:${activeView}:${currentCategory}:`;
+      for (const k of Array.from(apiCacheRef.current.keys())) {
+        if (k.startsWith(stepPrefix) && k.includes(tabMarker)) {
+          apiCacheRef.current.delete(k);
+        }
+      }
 
       const params = new URLSearchParams();
       params.set("title", step.title || "");
@@ -614,6 +630,8 @@ export default function Marketplace({ step, view, pathId, userInput, profile, on
         const list = Array.isArray(recData.recommendations) ? recData.recommendations : [];
         const catMatches = list.filter(it => it?.source_type !== "generated" && classifyMarketplaceItem(it) === currentCategory);
         if (catMatches.length > 0) {
+          const retryCacheKey = `${userScope}::${targetPathId}:${step.id}:${step.title || ""}:${step.description || ""}:${step.subject || ""}:${step.curriculum || profile?.curriculum || ""}:${step.grade || profile?.grade || ""}:${step.academic_stage || step.stage || ""}:${step.goal || userInput?.goal || ""}:${activeView}:${currentCategory}:${contentCategory}:${subSegment}:${budgetParam}:`;
+          apiCacheRef.current.set(retryCacheKey, list);
           setApiItems(list);
           setRegenSuccess(`Loaded ${catMatches.length} ${categoryLabel} resource(s) from database.`);
           return;
