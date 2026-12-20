@@ -81,16 +81,13 @@ from academic_generator import (
     generate_comprehensive_academic_marketplace,
     resolve_model_max_tokens
 )
-try:
-    import importlib
-    _st_mod = importlib.import_module("sentence_transformers")
-    SentenceTransformer = getattr(_st_mod, "SentenceTransformer", None)
-except Exception:
-    SentenceTransformer = None
+# SentenceTransformer is loaded lazily inside get_dense_embedding_model() to keep server startup fast.
+SentenceTransformer = None
 
-# Ensure .env is loaded from the script directory as well as current working directory
+# Ensure .env is loaded from code dir, parent navi-agent dir, and current working directory
 _code_dir = Path(__file__).parent.resolve()
 load_dotenv(_code_dir / ".env")
+load_dotenv(_code_dir.parent / ".env")
 load_dotenv()
 
 app = FastAPI()
@@ -663,7 +660,7 @@ def serialize_mongo_doc(doc):
                     profile_dict[field] = val
     if "modifications" in doc and isinstance(doc["modifications"], list):
         for mod in doc["modifications"]:
-            if "timestamp" in mod and mod["timestamp"]:
+            if isinstance(mod, dict) and "timestamp" in mod and mod["timestamp"]:
                 if hasattr(mod["timestamp"], "isoformat"):
                     val = mod["timestamp"].isoformat()
                     if not val.endswith("Z") and "+00:00" not in val:
@@ -9039,7 +9036,7 @@ async def get_admin_paths(
         
     # Sort them combined by created_at desc if status was "all"
     if status == "all":
-        paths.sort(key=lambda x: x.get("created_at") or "", reverse=True)
+        paths.sort(key=lambda x: str(x.get("created_at") or ""), reverse=True)
         
     return paths
 
@@ -10919,7 +10916,7 @@ if __name__ == "__main__":
     uvicorn.run(
         "main:app",
         host="0.0.0.0",
-        port=8000,
+        port=int(os.environ.get("PORT", 8001)),
         reload=True,
         reload_excludes=["test_*.py", "results_*.json", "benchmark_*.json", "scratch/*", "*.log"]
     )

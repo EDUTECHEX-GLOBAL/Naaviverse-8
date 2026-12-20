@@ -63,9 +63,10 @@ function withLegacyMarketplaceSectionsForAdmin(data) {
   const copy = JSON.parse(JSON.stringify(data || {}));
 
   function normalizeRoadmap(roadmap) {
-    if (!roadmap?.steps) return;
+    if (!Array.isArray(roadmap?.steps)) return;
     roadmap.steps.forEach(step => {
-      const marketplace = step.marketplace || {};
+      if (!step || typeof step !== "object") return;
+      const marketplace = step.marketplace && typeof step.marketplace === "object" ? step.marketplace : {};
       MARKETPLACE_SECTIONS.forEach(section => {
         if (!Array.isArray(marketplace[section])) marketplace[section] = [];
       });
@@ -76,7 +77,7 @@ function withLegacyMarketplaceSectionsForAdmin(data) {
         const description = typeof rawView === "object" && rawView !== null
           ? rawView.description || ""
           : rawView || "";
-        const viewMarketplace = typeof rawView === "object" && rawView !== null && rawView.marketplace
+        const viewMarketplace = typeof rawView === "object" && rawView !== null && rawView.marketplace && typeof rawView.marketplace === "object"
           ? rawView.marketplace
           : {};
 
@@ -84,6 +85,7 @@ function withLegacyMarketplaceSectionsForAdmin(data) {
         if (marketplace[section].length === 0) {
           MARKETPLACE_CATEGORIES.forEach(category => {
             (Array.isArray(viewMarketplace[category]) ? viewMarketplace[category] : []).forEach(item => {
+              if (!item || typeof item !== "object") return;
               marketplace[section].push({
                 ...item,
                 category,
@@ -113,6 +115,7 @@ function withLegacyMarketplaceSectionsForAdmin(data) {
 
       MARKETPLACE_CATEGORIES.forEach(category => {
         (Array.isArray(marketplace[category]) ? marketplace[category] : []).forEach(item => {
+          if (!item || typeof item !== "object") return;
           const section = item.section || marketplaceSectionFromView(item.view) || marketplaceSectionFromCategory(category);
           if (MARKETPLACE_SECTIONS.includes(section)) {
             const identity = `${item?.name || ""}|${item?.type || ""}|${section}`.toLowerCase();
@@ -130,16 +133,23 @@ function withLegacyMarketplaceSectionsForAdmin(data) {
 
   if (Array.isArray(copy)) {
     copy.forEach(path => {
+      if (!path || typeof path !== "object") return;
       normalizeRoadmap(path.roadmap_data);
-      (path.roadmap_data?.alternatives || []).forEach(normalizeRoadmap);
+      if (Array.isArray(path.roadmap_data?.alternatives)) {
+        path.roadmap_data.alternatives.forEach(normalizeRoadmap);
+      }
     });
     return copy;
   }
 
   normalizeRoadmap(copy.roadmap_data);
   normalizeRoadmap(copy);
-  (copy.alternatives || []).forEach(normalizeRoadmap);
-  (copy.roadmap_data?.alternatives || []).forEach(normalizeRoadmap);
+  if (Array.isArray(copy.alternatives)) {
+    copy.alternatives.forEach(normalizeRoadmap);
+  }
+  if (Array.isArray(copy.roadmap_data?.alternatives)) {
+    copy.roadmap_data.alternatives.forEach(normalizeRoadmap);
+  }
   return copy;
 }
 
@@ -1071,11 +1081,26 @@ export default function AdminReview() {
       if (res.status === 401 || res.status === 403) {
         throw new Error(`Admin session expired or missing (HTTP ${res.status}). Please log out and sign in again as Admin.`);
       }
-      if (!res.ok) throw new Error("Failed to fetch paths");
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => null);
+        const detail = errBody?.detail ? `: ${errBody.detail}` : "";
+        throw new Error(`HTTP ${res.status} while loading admin review queue${detail}`);
+      }
       const data = await res.json();
-      setPathsQueue(withLegacyMarketplaceSectionsForAdmin(data));
+      setPathsQueue(withLegacyMarketplaceSectionsForAdmin(Array.isArray(data) ? data : []));
     } catch (e) {
-      setError(e.message && e.message.includes("Admin session") ? e.message : "Cannot load admin review queue. Verify the backend is running.");
+      console.error("[Naavi AdminReview] loadQueue error:", e);
+      const msg = String(e?.message || "");
+      const isNetworkError =
+        e?.name === "TypeError" ||
+        /failed to fetch|networkerror|load failed|err_connection/i.test(msg);
+      if (msg.includes("Admin session")) {
+        setError(msg);
+      } else if (isNetworkError) {
+        setError(`Cannot load admin review queue. Verify the backend is running${API ? ` at ${API}` : ""}.`);
+      } else {
+        setError(msg || "Cannot load admin review queue. Verify the backend is running.");
+      }
     } finally {
       setLoadingQueue(false);
     }
@@ -1317,7 +1342,9 @@ export default function AdminReview() {
   async function selectPathForReview(pathDoc, pushRoute = true) {
     setLoadingQueue(true); setError("");
     try {
-      const res = await fetch(`${API}/api/paths/${pathDoc.id}`);
+      const res = await fetch(`${API}/api/paths/${pathDoc.id}`, {
+        headers: getAdminHeaders(false),
+      });
       if (!res.ok) throw new Error("Failed to fetch path details");
       const fullPath = withLegacyMarketplaceSectionsForAdmin(await res.json());
       setSelectedPath(fullPath);
@@ -1356,7 +1383,9 @@ export default function AdminReview() {
       ));
       // Refresh selectedPath to pick up new modification records
       try {
-        const refreshRes = await fetch(`${API}/api/paths/${selectedPath.id}`);
+        const refreshRes = await fetch(`${API}/api/paths/${selectedPath.id}`, {
+          headers: getAdminHeaders(false),
+        });
         if (refreshRes.ok) setSelectedPath(withLegacyMarketplaceSectionsForAdmin(await refreshRes.json()));
       } catch (_) { /* non-critical */ }
       flash("Changes saved successfully!");

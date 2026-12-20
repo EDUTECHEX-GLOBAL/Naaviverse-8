@@ -314,6 +314,7 @@ class AdmissionRAGService:
 
     def __init__(self):
         self.knowledge_base = DOCUMENT_PATHWAYS_KB
+        self._dense_cached = False
         self._cache_embeddings()
 
     def _cache_embeddings(self):
@@ -324,10 +325,19 @@ class AdmissionRAGService:
                 f"Route: {entry['route_and_length']}. Eligibility: {entry['eligibility']}. Timeline: {entry['preparation_timeline']}. "
                 f"Application: {entry['application_package']}. Funding: {entry['funding']}. Visa: {entry['visa_and_arrival']}."
             )
+            entry["_combined_text"] = combined_text
             entry["sparse_vector"] = compute_sparse_vector(combined_text)
-            # Only compute dense vector if sentence-transformers is installed
-            if get_embedder() is not None:
-                entry["vector"] = compute_vector(combined_text)
+
+    def _ensure_dense_embeddings(self):
+        """Lazily compute dense embeddings on first semantic search so server startup stays fast."""
+        if self._dense_cached:
+            return
+        self._dense_cached = True
+        if get_embedder() is None:
+            return
+        for entry in self.knowledge_base:
+            if "vector" not in entry:
+                entry["vector"] = compute_vector(entry.get("_combined_text", ""))
 
     def retrieve_pathway_context(self, query: str, top_k: int = 1) -> Optional[Dict[str, Any]]:
         """
@@ -390,6 +400,7 @@ class AdmissionRAGService:
         candidate_score = max(best_fuzz_score, best_sparse_score)
 
         # ─── Stage 4: Dense semantic embedding if available ───
+        self._ensure_dense_embeddings()
         q_vec = compute_vector(query)
         if q_vec:
             for entry in self.knowledge_base:

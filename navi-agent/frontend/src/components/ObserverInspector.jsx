@@ -22,7 +22,7 @@ import {
 const API =
   (typeof import.meta !== "undefined" && import.meta.env && import.meta.env.VITE_API_URL) ||
   (typeof window !== "undefined" && window.location.origin) ||
-  "http://localhost:8000";
+  "http://127.0.0.1:8001";
 
 const DIMENSION_CONFIG = [
   {

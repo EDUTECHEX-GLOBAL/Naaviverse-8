@@ -7,9 +7,9 @@
     "install:all": "npm install --prefix naaviverse-frontend && npm install --prefix careers-backend-node-v.1 && npm install --prefix navi-agent/frontend",
     "dev:frontend": "npm start --prefix naaviverse-frontend",
     "dev:backend": "npm run dev --prefix careers-backend-node-v.1",
-    "dev:agent-api": "python -m uvicorn main:app --reload --port 8001",
+    "dev:agent-api": "node -e \"const cp=require('child_process'),fs=require('fs'),p=require('path');const found=['venv/Scripts/python.exe','venv/bin/python'].find(f=>fs.existsSync(f));const py=found?p.resolve(found):'python';const r=cp.spawnSync(py,['-m','uvicorn','main:app','--reload','--port','8001'],{cwd:p.resolve('navi-agent','code'),stdio:'inherit'});process.exit(r.status??1);\"",
     "dev:agent-ui": "npm run dev --prefix navi-agent/frontend",
-    "start": "concurrently --kill-others \"npm run dev:frontend\" \"npm run dev:backend\" \"npm run dev:agent-ui\""
+    "start": "concurrently --kill-others \"npm run dev:frontend\" \"npm run dev:backend\" \"npm run dev:agent-api\" \"npm run dev:agent-ui\""
   },
   "devDependencies": {
     "concurrently": "^8.2.2"
