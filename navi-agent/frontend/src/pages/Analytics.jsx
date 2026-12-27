@@ -117,6 +117,8 @@ export default function Analytics() {
   const navigate = useNavigate();
   const [range, setRange] = useState("all");
   const [data, setData] = useState(null);
+  const [sjteOverview, setSjteOverview] = useState(null);
+  const [naliSummary, setNaliSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [hoveredMonthIdx, setHoveredMonthIdx] = useState(null);
@@ -136,7 +138,12 @@ export default function Analytics() {
       if (token) {
         headers["Authorization"] = `Bearer ${String(token).trim()}`;
       }
-      const res = await fetch(`${apiUrl}/api/admin/analytics?range=${selectedRange}`, { headers });
+      const [res, sjteRes, reflRes, covRes] = await Promise.all([
+        fetch(`${apiUrl}/api/admin/analytics?range=${selectedRange}`, { headers }),
+        fetch(`${apiUrl}/api/admin/monitoring/overview`, { headers }).catch(() => null),
+        fetch(`${apiUrl}/api/nali/reflection/analytics`, { headers }).catch(() => null),
+        fetch(`${apiUrl}/api/nali/content/coverage`, { headers }).catch(() => null),
+      ]);
       if (res.status === 401 || res.status === 403) {
         throw new Error("Admin authorization required (401/403). Please sign in again with an Admin account.");
       }
@@ -145,6 +152,22 @@ export default function Analytics() {
       }
       const json = await res.json();
       setData(json);
+
+      if (sjteRes && sjteRes.ok) {
+        setSjteOverview(await sjteRes.json().catch(() => null));
+      } else {
+        setSjteOverview(null);
+      }
+
+      const [reflJson, covJson] = await Promise.all([
+        reflRes && reflRes.ok ? reflRes.json().catch(() => null) : null,
+        covRes && covRes.ok ? covRes.json().catch(() => null) : null,
+      ]);
+      if (reflJson || covJson) {
+        setNaliSummary({ reflection: reflJson, coverage: covJson });
+      } else {
+        setNaliSummary(null);
+      }
     } catch (err) {
       console.error("[Naavi Analytics Error]", err);
       setError(err.message || "Failed to load analytics data.");
@@ -442,6 +465,52 @@ export default function Analytics() {
                 <span className="qr-chip">{aiLearningsCount} AI rules</span>
               </div>
               <span className="qr-sub">Student evidence awaiting verification</span>
+            </div>
+
+            <div
+              className="quick-review-card quick-review-card--interactive"
+              onClick={() => navigate("/admin-review")}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => e.key === "Enter" && navigate("/admin-review")}
+              title="Open SJTE Student Monitoring"
+            >
+              <span className="qr-label">SJTE Journey Health</span>
+              <div className="qr-value-row">
+                <strong className="qr-value">
+                  {sjteOverview?.active_student_journeys ?? activeStudentJourneys}
+                </strong>
+                <span className="qr-chip">{sjteOverview?.students_on_track ?? 0} on track</span>
+              </div>
+              <span className="qr-sub">
+                {sjteOverview
+                  ? `${sjteOverview.students_needing_attention ?? 0} needing attention · ${sjteOverview.completed_journeys ?? 0} completed`
+                  : "Live Student Journey Tracking Engine"}
+              </span>
+            </div>
+
+            <div
+              className="quick-review-card quick-review-card--interactive"
+              onClick={() => navigate("/admin-review")}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => e.key === "Enter" && navigate("/admin-review")}
+              title="Open NALI Intelligence"
+            >
+              <span className="qr-label">NALI Intelligence</span>
+              <div className="qr-value-row">
+                <strong className="qr-value">
+                  {naliSummary?.reflection?.total_records ?? 0}
+                </strong>
+                <span className="qr-chip">
+                  {((naliSummary?.reflection?.avg_learning_delta || 0) * 100).toFixed(1)}% Δ mastery
+                </span>
+              </div>
+              <span className="qr-sub">
+                {naliSummary?.coverage
+                  ? `${naliSummary.coverage.total_approved_skills ?? 0} skills · ${naliSummary.coverage.total_approved_questions ?? 0} questions`
+                  : "Adaptive learning diagnostics & mastery"}
+              </span>
             </div>
           </section>
 

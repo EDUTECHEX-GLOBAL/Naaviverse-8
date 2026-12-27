@@ -712,8 +712,8 @@ export default function ObserverInspector({
                         </div>
                       </div>
                       <div className="obs-u-pair-actions">
-                        <span className="obs-u-res-badge resolved">
-                          ✓ Merged &amp; Remapped
+                        <span className="obs-u-res-badge resolved" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                          <IconCheck size={12} /> Merged &amp; Remapped
                         </span>
                       </div>
                     </div>
@@ -795,7 +795,7 @@ export default function ObserverInspector({
                   <div className="obs-issue-card-header">
                     <div className="obs-issue-tags">
                       <span className={`obs-badge-sev ${isFixed ? "fixed" : sev}`}>
-                        {isFixed ? "✓ AI Fixed" : (sev === "critical" ? "Critical Blocker" : sev === "high" ? "High Priority" : "Suggestion")}
+                        {isFixed ? <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><IconCheck size={11} /> AI Fixed</span> : (sev === "critical" ? "Critical Blocker" : sev === "high" ? "High Priority" : "Suggestion")}
                       </span>
                       <span className="obs-badge-dim">
                         {item.dimension_label || item.dimension || "Evaluation"}
@@ -814,7 +814,7 @@ export default function ObserverInspector({
                   <div className="obs-issue-what">
                     <strong>
                       {isFixed
-                        ? `✓ Fixed: Step ${item.step_id || (targetStep ? targetStep.id : "")} directive verified & updated ('${targetStep?.title || item.expected_order_or_correction || "Master Directive"}')`
+                        ? `Fixed: Step ${item.step_id || (targetStep ? targetStep.id : "")} directive verified & updated ('${targetStep?.title || item.expected_order_or_correction || "Master Directive"}')`
                         : (item.what_is_wrong || item.message)}
                     </strong>
                   </div>
@@ -849,7 +849,7 @@ export default function ObserverInspector({
                       {isFixed ? (
                         <div className="obs-fixed-pill-badge">
                           <IconCheck size={12} />
-                          <span>✓ AI Fixed</span>
+                          <span>AI Fixed</span>
                         </div>
                       ) : (
                         onApplyAuditCorrections && (

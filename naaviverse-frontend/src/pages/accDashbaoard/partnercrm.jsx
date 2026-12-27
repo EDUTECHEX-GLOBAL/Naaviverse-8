@@ -698,6 +698,28 @@ const CRMPage = ({
                           )}
                           <div className="pcrm-waypoint-footer">
                             <span>{p.completedStepsCount || 0} of {p.totalSteps || 0} steps completed</span>
+                            <span>
+                              {localStorage.getItem("partnerToken") && (
+                                <a
+                                  href="#nali-gaps"
+                                  onClick={async (e) => {
+                                    e.preventDefault();
+                                    try {
+                                      const res = await fetch(`${process.env.REACT_APP_API_BASE_URL || "http://localhost:4545"}/api/nali/mentor/students/${encodeURIComponent(selectedClient.email)}/gaps`, {
+                                        headers: { Authorization: `Bearer ${localStorage.getItem("partnerToken")}` },
+                                      });
+                                      if (res.ok) {
+                                        const d = await res.json();
+                                        alert(`Academic Skill Gaps (${selectedClient.email}): ${(d.gaps || []).length} active gap(s), Avg Mastery: ${Math.round((d.overall_readiness_summary?.average_mastery || 0) * 100)}%`);
+                                      }
+                                    } catch {}
+                                  }}
+                                  style={{ color: "#15803d", fontWeight: 600 }}
+                                >
+                                  View Academic Skill Gaps
+                                </a>
+                              )}
+                            </span>
                             <span>{getStatusLabel(selectedClient)}</span>
                           </div>
                         </div>

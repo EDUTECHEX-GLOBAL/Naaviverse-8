@@ -404,13 +404,17 @@
   border: 1.5px solid var(--border);
   border-radius: 10px;
   padding: 8px 14px;
-  flex: 1;
-  min-width: 240px;
+  flex: 1 1 240px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 
   input {
     border: none;
     background: none;
     outline: none;
+    min-width: 0;
+    width: 100%;
     font-family: var(--font-body);
     font-size: 13.5px;
     color: var(--text);
@@ -425,6 +429,7 @@
 .ar-status-filters {
   display: flex;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
 .filter-btn {
@@ -1929,6 +1934,28 @@
 
   .ar-filters-bar {
     gap: 12px;
+    padding: 12px;
+  }
+
+  .ar-search-input-wrapper {
+    flex: none;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .ar-status-filters {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 8px;
+
+    .filter-btn {
+      flex: 1 1 calc(50% - 4px);
+      min-width: 0;
+      padding: 8px 10px;
+      font-size: 12px;
+      justify-content: center;
+      text-align: center;
+    }
   }
 
   .ar-queue-grid,
@@ -2953,5 +2980,37 @@
 
   .ar-feedback-grid {
     grid-template-columns: 1fr;
+  }
+
+  .ar-header,
+  .ar-toolbar,
+  .ar-filter-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .ar-tabs {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    flex-wrap: nowrap;
+  }
+
+  .ar-card-actions,
+  .ar-modal-footer {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
+
+@media (max-width: 480px) {
+  .ar-page,
+  .admin-review-page {
+    padding: 12px 10px;
+  }
+
+  .ar-card {
+    padding: 14px 12px;
   }
 }

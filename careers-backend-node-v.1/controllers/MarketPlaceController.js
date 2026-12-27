@@ -622,6 +622,18 @@ const updateMarketplaceAnalytics = async (req, res) => {
       });
     }
 
+    if (String(action) === "nali_effectiveness") {
+      const providedSecret = String(req.headers["x-internal-service-secret"] || "");
+      const expectedSecret = String(process.env.INTERNAL_SERVICE_SECRET || "");
+      const okSecret =
+        expectedSecret &&
+        providedSecret.length === expectedSecret.length &&
+        require("crypto").timingSafeEqual(Buffer.from(providedSecret), Buffer.from(expectedSecret));
+      if (!okSecret) {
+        return res.status(403).json({ status: false, message: "Forbidden: internal secret required for nali_effectiveness" });
+      }
+    }
+
     const resolvedIdemKey = idempotencyKey || req.headers["x-idempotency-key"] || null;
     const clientKeyProvided = Boolean(resolvedIdemKey && String(resolvedIdemKey).trim());
     const enqueued = await enqueueAnalyticsEvent({
@@ -1484,15 +1496,20 @@ const getInternalStepRecommendations = async (req, res) => {
 
     const { items: dbItems, dbSignature, cacheHit: mongoCacheHit } = await loadCachedDbMarketplaceItems(view);
 
+    const naliContext = body.naliContext && typeof body.naliContext === "object" ? body.naliContext : null;
+    const naliGapText = naliContext && Array.isArray(naliContext.skillGaps) && naliContext.skillGaps.length
+      ? ` [Skill Gaps: ${naliContext.skillGaps.join(", ")}]`
+      : "";
+
     const ragPayload = {
         step: {
           _id: body.stepId || undefined,
           title: stepTitle,
-          description: stepDescription,
-          subject: body.subject || "",
+          description: `${stepDescription}${naliGapText}`,
+          subject: body.subject || naliContext?.subject || "",
           examType: body.examType || body.exam || "",
-          curriculum: body.curriculum || "",
-          grade: body.grade || body.stage || "",
+          curriculum: body.curriculum || naliContext?.curriculum || "",
+          grade: body.grade || body.stage || naliContext?.grade || "",
           goal: body.goal || "",
           destination: body.destination || "",
           domain: body.domain || "",
@@ -1501,9 +1518,12 @@ const getInternalStepRecommendations = async (req, res) => {
         activeSegment: contentCategory,
         subSegment,
         budgetTier,
-        curriculum: body.curriculum || "",
-        grade: body.grade || body.stage || "",
+        curriculum: body.curriculum || naliContext?.curriculum || "",
+        grade: body.grade || body.stage || naliContext?.grade || "",
+        preferredFormat: naliContext?.preferredFormat || "",
+        interventionType: naliContext?.interventionType || "",
       },
+      naliContext,
       layer: view,
       limit,
       topK: Math.min(120, Math.max(limit * 15, 80)),

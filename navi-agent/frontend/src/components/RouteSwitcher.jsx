@@ -1,4 +1,5 @@
 import React, { useState, useRef } from "react";
+import { Scale, Zap, Coins, GraduationCap, MapPin, Star, Check, Ban, BarChart3 } from "lucide-react";
 import "./RouteSwitcher.scss";
 
 // SVG Icons
@@ -76,7 +77,7 @@ function IconClose({ size = 16 }) {
 const ROUTE_ARCHETYPE_META = {
   standard_balanced: {
     label: "Standard Balanced",
-    icon: "⚖️",
+    icon: <Scale size={14} />,
     badge: "Recommended",
     color: "#2563eb",
     bg: "#eff6ff",
@@ -85,7 +86,7 @@ const ROUTE_ARCHETYPE_META = {
   },
   speed_optimized: {
     label: "Speed-Optimized",
-    icon: "⚡",
+    icon: <Zap size={14} />,
     badge: "Accelerated",
     color: "#d97706",
     bg: "#fffbeb",
@@ -94,7 +95,7 @@ const ROUTE_ARCHETYPE_META = {
   },
   budget_optimized: {
     label: "Budget-Optimized",
-    icon: "💰",
+    icon: <Coins size={14} />,
     badge: "Cost-Effective",
     color: "#059669",
     bg: "#f0fdf4",
@@ -103,7 +104,7 @@ const ROUTE_ARCHETYPE_META = {
   },
   depth_honors: {
     label: "Depth & Honors",
-    icon: "🎓",
+    icon: <GraduationCap size={14} />,
     badge: "High Prestige",
     color: "#7c3aed",
     bg: "#faf5ff",
@@ -217,7 +218,7 @@ export default function RouteSwitcher({
                 onClick={() => setShowCompareModal(true)}
                 title="Compare candidate routes side-by-side"
               >
-                <span>📊 Compare</span>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><BarChart3 size={13} /> Compare</span>
               </button>
             )}
           </div>
@@ -247,7 +248,7 @@ export default function RouteSwitcher({
                 <span className="rs-quick-name">{meta.label}</span>
                 <span className="rs-quick-step-badge">{count} Steps</span>
                 <span className="rs-quick-dur">{dur}</span>
-                {isSel && <span className="rs-quick-check">✓ Active</span>}
+                {isSel && <span className="rs-quick-check" style={{ display: "inline-flex", alignItems: "center", gap: 3 }}><Check size={12} /> Active</span>}
               </button>
             );
           })}
@@ -300,7 +301,7 @@ export default function RouteSwitcher({
               onClick={() => setShowCompareModal(true)}
               title="Compare candidate routes side-by-side in matrix"
             >
-              <span>📊 Compare</span>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><BarChart3 size={13} /> Compare</span>
             </button>
           )}
           {onGenerateAlternatives && (
@@ -372,12 +373,12 @@ export default function RouteSwitcher({
                   <span className="rs-archetype-name">{meta.label}</span>
                 </div>
                 <div className="rs-badges-right">
-                  <span className="rs-step-count-pill" title="Total sequential milestones in this route">
-                    📍 {stepCount} Steps
+                  <span className="rs-step-count-pill" title="Total sequential milestones in this route" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                    <MapPin size={12} /> {stepCount} Steps
                   </span>
                   {route.is_recommended && (
-                    <span className="rs-recommended-badge" title="Highest utility match for your academic profile">
-                      ⭐ Recommended
+                    <span className="rs-recommended-badge" title="Highest utility match for your academic profile" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                      <Star size={12} /> Recommended
                     </span>
                   )}
                   {route.is_pareto_optimal && !route.is_recommended && (
@@ -434,7 +435,7 @@ export default function RouteSwitcher({
                     onSelectRoute(typeKey, route);
                   }}
                 >
-                  {isSelected ? "✓ Active Route" : "Switch to this Route"}
+                  {isSelected ? <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><Check size={14} /> Active Route</span> : "Switch to this Route"}
                 </button>
               </div>
             </div>
@@ -446,7 +447,7 @@ export default function RouteSwitcher({
           const typeKey = unavail.route_type;
           const meta = ROUTE_ARCHETYPE_META[typeKey] || {
             label: unavail.route_title || unavail.route_name || "Alternative Route",
-            icon: "🚫",
+            icon: <Ban size={14} />,
             color: "#6b7280"
           };
           const reason = unavail.infeasibility_rationale || unavail.unavailability_reason || "Workload constraints exceeded.";
@@ -515,7 +516,7 @@ export default function RouteSwitcher({
                             <span>{meta.icon}</span> {meta.label}
                           </div>
                           <div className="rs-th-title">{r.route_title || r.route_name}</div>
-                          {r.is_recommended && <span className="rs-th-rec">⭐ Recommended</span>}
+                          {r.is_recommended && <span className="rs-th-rec" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><Star size={11} /> Recommended</span>}
                         </th>
                       );
                     })}
@@ -610,7 +611,7 @@ export default function RouteSwitcher({
                       <td key={i} className="rs-td-val">
                         <ul className="rs-compare-list adv">
                           {(r.advantages || []).slice(0, 3).map((adv, aIdx) => (
-                            <li key={aIdx}>✓ {adv}</li>
+                            <li key={aIdx} style={{ display: "flex", alignItems: "flex-start", gap: 5 }}><Check size={12} style={{ flexShrink: 0, marginTop: 2 }} /> <span>{adv}</span></li>
                           ))}
                         </ul>
                       </td>
@@ -643,7 +644,7 @@ export default function RouteSwitcher({
                               setShowCompareModal(false);
                             }}
                           >
-                            {isSel ? "✓ Active Route" : "Select this Route"}
+                            {isSel ? <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><Check size={14} /> Active Route</span> : "Select this Route"}
                           </button>
                         </td>
                       );

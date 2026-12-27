@@ -449,6 +449,26 @@ body {
   transition: grid-template-columns 0.24s ease;
 }
 
+.app-workspace {
+  min-width: 0;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+@media (min-width: 901px) {
+  .maps-shell {
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  .app-workspace {
+    height: 100vh;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+}
+
 .maps-shell.sidebar-closed {
   grid-template-columns: 72px minmax(0, 1fr);
 }
@@ -2880,4 +2900,51 @@ body {
   background: #2563eb;
   color: #ffffff;
   border-color: #1d4ed8;
+}
+
+/* ── Global Mobile & Tablet Responsiveness Safeguards ─────── */
+html,
+body,
+.app-root,
+.maps-shell,
+.maps-shell .app-main {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: hidden;
+  font-family: 'Poppins', sans-serif;
+}
+
+.nali-admin-split {
+  display: grid;
+  grid-template-columns: minmax(250px, 300px) 1fr;
+  gap: 14px;
+  align-items: start;
+}
+
+.nali-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(110px, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.asm-table-wrap,
+.rs-modal-table-wrap,
+.fb-table-container {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 860px) {
+  .nali-admin-split {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .nali-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

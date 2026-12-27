@@ -1,4 +1,5 @@
 import { useState } from "react";
+import NALIStepPanel from "../components/nali/NALIStepPanel";
 import {
   IconArrowRight,
   IconFileText,
@@ -52,7 +53,7 @@ function renderDetailedContent(value, fallback) {
   );
 }
 
-export default function StepDetail({ step, initialView = "macro", onViewClick }) {
+export default function StepDetail({ step, pathId = "default", pathVersion = 1, profile = {}, initialView = "macro", onViewClick }) {
   const [active, setActive] = useState(initialView);
   if (!step) return null;
 
@@ -75,6 +76,7 @@ export default function StepDetail({ step, initialView = "macro", onViewClick })
         </div>
         <h2 className="sd-title">{step.title}</h2>
         <p className="sd-desc">{stepDescription}</p>
+        <NALIStepPanel step={step} pathId={pathId} pathVersion={pathVersion} profile={profile} />
       </div>
 
       <div className="sd-tabs">

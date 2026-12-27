@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Check } from "lucide-react";
 import {
   IconBuilding,
   IconPackage,
@@ -1048,7 +1049,7 @@ export default function Marketplace({ step, view, pathId, userInput, profile, on
                         onClick={() => handleSaveMarketplaceItem(displayItem)}
                         disabled={savingItemKey === saveKey}
                       >
-                        {savingItemKey === saveKey ? "Saving..." : isSaved ? "✓ Saved in Library" : "Save Resource"}
+                        {savingItemKey === saveKey ? "Saving..." : isSaved ? <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><Check size={13} /> Saved in Library</span> : "Save Resource"}
                       </button>
                     );
                   })()}
@@ -1184,7 +1185,7 @@ export default function Marketplace({ step, view, pathId, userInput, profile, on
                         onClick={() => handleSaveMarketplaceItem(displayItem)}
                         disabled={savingItemKey === saveKey}
                       >
-                        {savingItemKey === saveKey ? "Saving..." : isSaved ? "✓ Saved in Library" : "Save Resource"}
+                        {savingItemKey === saveKey ? "Saving..." : isSaved ? <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><Check size={13} /> Saved in Library</span> : "Save Resource"}
                       </button>
                     );
                   })()}
@@ -1253,7 +1254,7 @@ export default function Marketplace({ step, view, pathId, userInput, profile, on
                         onClick={() => handleSaveMarketplaceItem(gItem)}
                         disabled={savingItemKey === saveKey}
                       >
-                        {savingItemKey === saveKey ? "Saving..." : isSaved ? "✓ Saved in Library" : "Save Resource"}
+                        {savingItemKey === saveKey ? "Saving..." : isSaved ? <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><Check size={13} /> Saved in Library</span> : "Save Resource"}
                       </button>
                     );
                   })()}

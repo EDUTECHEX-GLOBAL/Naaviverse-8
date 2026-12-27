@@ -292,6 +292,55 @@ export default function App() {
     window.location.replace("/login");
   }
 
+  // Auto-load assigned published academic path for authenticated student when no local pathData exists
+  useEffect(() => {
+    if (!activeEmail || pathData) return;
+    let canceled = false;
+    const token = sessionStorage.getItem("nv_auth_token");
+    const headers = { "X-User-Email": activeEmail };
+    if (token) headers.Authorization = `Bearer ${token}`;
+
+    fetch(`${API}/api/student/assigned-paths`, { headers })
+      .then((res) => (res.ok ? res.json() : null))
+      .then(async (data) => {
+        if (canceled || !data?.assignments?.length) return;
+        const first = data.assignments[0];
+        let rm = first.roadmap_data;
+        if (!rm?.steps?.length && first.path_id) {
+          const pRes = await fetch(`${API}/api/paths/${first.path_id}`, { headers });
+          if (pRes.ok) {
+            const pDoc = await pRes.json();
+            rm = pDoc?.roadmap_data || pDoc;
+          }
+        }
+        if (!canceled && rm?.steps?.length) {
+          const normSteps = rm.steps.map((s, idx) => ({
+            ...s,
+            id: typeof s.id === "number" ? s.id : (Number(s.step_id) || idx + 1),
+            step_id: String(s.step_id ?? s.id ?? idx + 1),
+          }));
+          setPathData({
+            ...rm,
+            steps: normSteps,
+            _id: first.path_id,
+            id: first.path_id,
+            db_id: first.path_id,
+            path_id: first.path_id,
+            version_number: first.path_version || 1,
+          });
+          setUserInput({
+            current: first.current_coordinate || "",
+            goal: first.destination_coordinate || "",
+          });
+        }
+      })
+      .catch((err) => console.warn("[Naavi App] Assigned path load notice:", err));
+
+    return () => {
+      canceled = true;
+    };
+  }, [activeEmail, pathData]);
+
   useEffect(() => {
     if (!activeEmail || !pathData) return;
 
@@ -747,6 +796,8 @@ export default function App() {
               currentStep ? (
                 <StepDetail
                   step={currentStep}
+                  pathId={pathData?._id || pathData?.id || pathData?.db_id || "default"}
+                  pathVersion={pathData?.version_number || pathData?.current_version_number || 1}
                   initialView={currentView}
                   onViewClick={handleViewClick}
                   onBack={() => navigate("/dashboard")}

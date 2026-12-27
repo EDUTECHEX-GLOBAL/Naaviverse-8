@@ -1,4 +1,7 @@
 import React, { useState, useEffect } from "react";
+import { X, Star } from "lucide-react";
+import SkillMasteryDrawer from "./nali/SkillMasteryDrawer";
+import AgentGuidancePanel from "./nali/AgentGuidancePanel";
 import "./StudentProgressDashboard.css";
 import "./StudentProgressDashboard.scss";
 
@@ -106,6 +109,7 @@ export default function StudentProgressDashboard({
   const [showNotificationsModal, setShowNotificationsModal] = useState(false);
   const [showMarketplaceModal, setShowMarketplaceModal] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
+  const [showNaliMastery, setShowNaliMastery] = useState(false);
 
   // Profile update form state
   const [marksInput, setMarksInput] = useState({ subject: "Mathematics", term: "Class 11 Finals", score: 85 });
@@ -152,6 +156,8 @@ export default function StudentProgressDashboard({
   const fetchNextAction = async () => {
     try {
       const headers = studentEmail ? { "X-User-Email": studentEmail } : {};
+      const token = sessionStorage.getItem("nv_auth_token");
+      if (token) headers.Authorization = `Bearer ${token}`;
       const res = await fetch(`${API}/api/path/${pathId}/next-actions`, { headers });
       if (res.ok) {
         const data = await res.json();
@@ -478,6 +484,15 @@ export default function StudentProgressDashboard({
             <span>Profile Health</span>
           </button>
 
+          <button
+            type="button"
+            className="spd-update-marks-btn"
+            onClick={() => setShowNaliMastery(true)}
+            title="View NALI topic mastery, learning gaps, and retention checks"
+          >
+            <span>Skill Mastery (NALI)</span>
+          </button>
+
           {/* Academic signals update button */}
           <button
             type="button"
@@ -563,7 +578,7 @@ export default function StudentProgressDashboard({
                     Mark All as Read
                   </button>
                 )}
-                <button type="button" className="spd-modal-close" onClick={() => setShowNotificationsModal(false)}>✕</button>
+                <button type="button" className="spd-modal-close" onClick={() => setShowNotificationsModal(false)} aria-label="Close"><X size={16} /></button>
               </div>
             </div>
 
@@ -611,7 +626,7 @@ export default function StudentProgressDashboard({
                 <div className="spd-modal-title">Official Resources & Practice</div>
                 <div className="spd-modal-sub">{marketplaceData.activity_title}</div>
               </div>
-              <button type="button" className="spd-modal-close" onClick={() => setShowMarketplaceModal(false)}>✕</button>
+              <button type="button" className="spd-modal-close" onClick={() => setShowMarketplaceModal(false)} aria-label="Close"><X size={16} /></button>
             </div>
 
             <div className="spd-market-tabs">
@@ -674,7 +689,7 @@ export default function StudentProgressDashboard({
                       </div>
                       <p className="spd-res-desc">{res.description || res.relevance_explanation}</p>
                       <div className="spd-res-foot">
-                        <div className="spd-res-rating">★ {res.rating || "4.8"} ({reviews} reviews)</div>
+                        <div className="spd-res-rating" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><Star size={13} fill="#f59e0b" color="#f59e0b" /> {res.rating || "4.8"} ({reviews} reviews)</div>
                         <a
                           href={resUrl}
                           target="_blank"
@@ -702,7 +717,7 @@ export default function StudentProgressDashboard({
                 <IconShieldCheck size={18} />
                 <span>CBSE Science Profile Health</span>
               </div>
-              <button type="button" className="spd-modal-close" onClick={() => setShowProfileModal(false)}>✕</button>
+              <button type="button" className="spd-modal-close" onClick={() => setShowProfileModal(false)} aria-label="Close"><X size={16} /></button>
             </div>
 
             <div className="spd-profile-body">
@@ -807,7 +822,7 @@ export default function StudentProgressDashboard({
           <div className="spd-modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="spd-modal-header">
               <div className="spd-modal-title">Log Academic Performance & Availability</div>
-              <button type="button" className="spd-modal-close" onClick={() => setShowUpdateModal(false)}>✕</button>
+              <button type="button" className="spd-modal-close" onClick={() => setShowUpdateModal(false)} aria-label="Close"><X size={16} /></button>
             </div>
             <form onSubmit={handleUpdateMarks} className="spd-modal-form">
               <div className="spd-form-group">
@@ -877,6 +892,18 @@ export default function StudentProgressDashboard({
           </div>
         </div>
       )}
+      {showNaliMastery && (
+        <SkillMasteryDrawer
+          pathId={pathId}
+          onClose={() => setShowNaliMastery(false)}
+        />
+      )}
+
+      <AgentGuidancePanel
+        pathId={pathId}
+        stepId={currentActionId || undefined}
+        onOpenMarketplace={handleOpenMarketplace}
+      />
     </div>
   );
 }

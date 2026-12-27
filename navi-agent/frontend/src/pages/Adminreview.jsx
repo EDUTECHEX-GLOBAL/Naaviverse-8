@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { useNavigate, useParams } from "react-router-dom";
 import './Adminreview.scss';
 import AdminStudentMonitoring from '../components/AdminStudentMonitoring';
+import AdminNaliIntelligencePanel from '../components/nali/AdminNaliIntelligencePanel';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import {
@@ -1996,10 +1997,20 @@ export default function AdminReview() {
               <button className={`filter-btn ${filterStatus === "student_monitoring" ? "active" : ""}`} onClick={() => setFilterStatus("student_monitoring")} data-testid="admin-tab-monitoring">
                 Student Monitoring
               </button>
+              <button className={`filter-btn ${filterStatus === "nali_intelligence" ? "active" : ""}`} onClick={() => setFilterStatus("nali_intelligence")} data-testid="admin-tab-nali-intelligence">
+                NALI Intelligence
+              </button>
             </div>
           </div>
 
-          {loadingQueue ? (
+          <div style={{ display: filterStatus === "nali_intelligence" ? "block" : "none" }}>
+            <AdminNaliIntelligencePanel getAdminHeaders={getAdminHeaders} />
+          </div>
+          <div style={{ display: filterStatus === "student_monitoring" ? "block" : "none" }}>
+            <AdminStudentMonitoring getAdminHeaders={getAdminHeaders} />
+          </div>
+
+          {filterStatus !== "nali_intelligence" && filterStatus !== "student_monitoring" && (loadingQueue ? (
             <div className="ar-loading-state card">
               <div className="dot-pulse"><span /><span /><span /></div>
               <p>Loading database records...</p>
@@ -2009,8 +2020,6 @@ export default function AdminReview() {
               <IconAlert size={28} /><p>{error}</p>
               <button className="btn-primary" onClick={loadQueue} style={{ marginTop: 12 }}>Retry Connection</button>
             </div>
-          ) : filterStatus === "student_monitoring" ? (
-            <AdminStudentMonitoring getAdminHeaders={getAdminHeaders} />
           ) : filterStatus === "ai_learnings" ? (
             <div className="ar-learnings-shell">
               {/* Top Summary + Filter + Add Rule Bar */}
@@ -2304,7 +2313,7 @@ export default function AdminReview() {
                 );
               })}
             </div>
-          )}
+          ))}
         </div>
 
       ) : (

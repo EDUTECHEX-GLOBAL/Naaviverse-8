@@ -200,6 +200,9 @@ app.use("/api/subscriptions", platformSubscriptionRoutes);
 // ── AI Agent published paths (fetched from HuggingFace) ───────────────────
 app.use("/api/agent-paths", agentPathsRouter);
 
+// ── NALI Adaptive Learning Intelligence Proxy ─────────────────────────────
+app.use("/api/nali", require("./routes/NaliProxyRouter"));
+
 // ── Student Feedback routes (forwarded to Naav Agent) ─────────────────────
 const {
   getPartnerFeedbacks,

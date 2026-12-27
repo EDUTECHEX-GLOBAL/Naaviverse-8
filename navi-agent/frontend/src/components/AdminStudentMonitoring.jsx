@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useMemo } from "react";
 import { createPortal } from "react-dom";
+import { Check, X } from "lucide-react";
 import "./AdminStudentMonitoring.scss";
 
 const API = (import.meta.env.VITE_API_URL || (import.meta.env.DEV ? "http://127.0.0.1:8001" : "")).replace(/\/+$/, "");
@@ -131,6 +132,7 @@ export default function AdminStudentMonitoring({ getAdminHeaders }) {
   const [verifyReviewAct, setVerifyReviewAct] = useState(null);
   const [verifyRejectNote, setVerifyRejectNote] = useState("Incomplete or unclear transcript/evidence");
   const [verifyingBusy, setVerifyingBusy] = useState(false);
+  const [naliSummary, setNaliSummary] = useState(null);
 
   async function loadMonitoring() {
     setLoading(true);
@@ -159,6 +161,18 @@ export default function AdminStudentMonitoring({ getAdminHeaders }) {
       setAllStudentsUnfiltered(allStudents);
       setPublishedPathsList(Array.isArray(pubJson) ? pubJson : []);
       setEvents(evJson.events || []);
+      try {
+        const [reflRes, covRes] = await Promise.all([
+          fetch(`${API}/api/nali/reflection/analytics`, { headers }),
+          fetch(`${API}/api/nali/content/coverage`, { headers }),
+        ]);
+        if (reflRes.ok && covRes.ok) {
+          setNaliSummary({
+            reflection: await reflRes.json(),
+            coverage: await covRes.json(),
+          });
+        }
+      } catch {}
     } catch (e) {
       setError(e.message || "Failed to load student monitoring.");
     } finally {
@@ -432,6 +446,13 @@ export default function AdminStudentMonitoring({ getAdminHeaders }) {
           <button type="button" className="btn-primary" onClick={loadMonitoring}>Refresh</button>
         </div>
 
+        {naliSummary && (
+          <div style={{ marginBottom: 14, padding: "10px 14px", borderRadius: 10, background: "#f0fdf4", border: "1px solid #bbf7d0", fontSize: 12, color: "#14532d", display: "flex", gap: 16, flexWrap: "wrap" }}>
+            <span><strong>NALI Coverage:</strong> {naliSummary.coverage?.total_approved_objectives || 0} objectives · {naliSummary.coverage?.total_approved_skills || 0} skills · {naliSummary.coverage?.total_approved_questions || 0} questions</span>
+            <span><strong>NALI Reflection:</strong> {naliSummary.reflection?.total_records || 0} outcomes · Avg Δ Mastery: {((naliSummary.reflection?.avg_learning_delta || 0) * 100).toFixed(1)}% · Failed Interventions: {naliSummary.reflection?.failed_interventions_count || 0}</span>
+          </div>
+        )}
+
         {filteredStudents.length === 0 ? (
           <p style={{ color: "#64748b", margin: 0 }}>No tracked academic student journeys match this filter.</p>
         ) : (
@@ -571,7 +592,7 @@ export default function AdminStudentMonitoring({ getAdminHeaders }) {
                 <h3>{kpiModalData.card?.label}: {kpiModalData.card?.val}</h3>
                 <p>{kpiModalData.card?.desc}</p>
               </div>
-              <button type="button" className="asm-modal-close" onClick={() => setKpiModalKey(null)}>Close ✕</button>
+              <button type="button" className="asm-modal-close" onClick={() => setKpiModalKey(null)} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>Close <X size={14} /></button>
             </div>
             <div className="asm-modal-body">
               {kpiModalData.mode === "paths" ? (
@@ -668,7 +689,7 @@ export default function AdminStudentMonitoring({ getAdminHeaders }) {
                     <h3><CapIcon size={17} /> Academic Journey Progress: {formatStudentDisplayName(doc.student_email)}</h3>
                     <p>{doc.student_email} • {destTitle}</p>
                   </div>
-                  <button type="button" className="asm-modal-close" onClick={() => setSelectedDetail(null)}>Close ✕</button>
+                  <button type="button" className="asm-modal-close" onClick={() => setSelectedDetail(null)} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>Close <X size={14} /></button>
                 </div>
 
                 <div className="asm-modal-body">
@@ -970,7 +991,7 @@ export default function AdminStudentMonitoring({ getAdminHeaders }) {
                 <h3>Verify Step {String(verifyReviewAct.act.activity_id).replace(/^step_/i, "")} Completion</h3>
                 <p>{verifyReviewAct.act.activity_title}</p>
               </div>
-              <button type="button" className="asm-modal-close" onClick={() => setVerifyReviewAct(null)}>Close ✕</button>
+              <button type="button" className="asm-modal-close" onClick={() => setVerifyReviewAct(null)} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>Close <X size={14} /></button>
             </div>
             <div className="asm-modal-body">
               <div className="asm-verify-stats">
@@ -1047,7 +1068,7 @@ export default function AdminStudentMonitoring({ getAdminHeaders }) {
                   disabled={verifyingBusy}
                   onClick={() => handleVerifyEvidence(verifyReviewAct.pathId, verifyReviewAct.act.activity_id)}
                 >
-                  {verifyingBusy ? "Verifying..." : "Confirm & Verify ✓"}
+                  {verifyingBusy ? "Verifying..." : <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>Confirm &amp; Verify <Check size={14} /></span>}
                 </button>
               </div>
             </div>

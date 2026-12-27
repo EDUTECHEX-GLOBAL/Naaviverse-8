@@ -191,6 +191,8 @@ try:
     observer_agent.db = db
     from student_progress_service import student_progress_service
     student_progress_service.set_db(db)
+    from nali_service import nali_service
+    nali_service.set_db(db, student_progress_service)
     from adaptive_replanning_engine import adaptive_replanning_engine
     adaptive_replanning_engine.set_db(db)
     from notification_service import notification_service, NotificationType, NotificationSeverity
@@ -232,7 +234,10 @@ async def startup_db_init():
             "admin_feedbacks", "marketplace_feedback", "research_evaluations",
             "student_progress", "path_versions", "replan_proposals",
             "notifications", "marketplace_catalog", "journey_events",
-            "student_path_assignments"
+            "student_path_assignments",
+            "nali_curriculum_objectives", "nali_skill_graph", "nali_question_bank",
+            "nali_assessments", "nali_attempt_history", "nali_skill_mastery",
+            "nali_interventions", "nali_reflection_records", "nali_policy_configs"
         ]:
             if col not in existing_cols:
                 await db.create_collection(col)
@@ -248,6 +253,12 @@ async def startup_db_init():
             print(f"[MongoDB Index Warning] journey_events/assignments index: {idx_err}")
         # Ensure Phase 6 high-performance compound indexes
         await db_optimization_service.ensure_indexes()
+        # Persist approved NALI baseline content & policy idempotently, then load from DB
+        from nali_content_service import nali_content_service
+        nali_content_service.set_db(db)
+        seed_res = await nali_content_service.ensure_baseline_persisted()
+        load_res = await nali_content_service.load_from_db()
+        print(f"[NALI Content Init] seed={seed_res.get('status')} loaded={load_res}")
     except Exception as e:
         print(f"[MongoDB Init Warning] Could not pre-create collections: {e}")
 
@@ -370,7 +381,10 @@ class AcademicGraphInspectionRequest(BaseModel):
 def verify_graph_endpoint_security(
     authorization: Optional[str] = Header(None),
     x_user_email: Optional[str] = Header(None),
-    x_api_key: Optional[str] = Header(None)
+    x_api_key: Optional[str] = Header(None),
+    x_internal_service_secret: Optional[str] = Header(None),
+    x_verified_student_email: Optional[str] = Header(None),
+    x_verified_path_id: Optional[str] = Header(None),
 ):
     """
     Enforces authentication and authorization on graph endpoints.
@@ -383,6 +397,20 @@ def verify_graph_endpoint_security(
         os.environ.get("ADMIN_USERNAME", "pathengine.admin@gmail.com").lower(),
         "admin@gmail.com"
     }
+
+    # 0. Verified internal service proxy (e.g. Node NaliProxyRouter)
+    expected_internal = os.environ.get("INTERNAL_SERVICE_SECRET", "").strip()
+    if x_internal_service_secret and expected_internal and _hmac.compare_digest(
+        x_internal_service_secret.strip(), expected_internal
+    ):
+        v_email = (x_verified_student_email or "").strip().lower()
+        return {
+            "auth_type": "internal",
+            "user_email": v_email,
+            "is_admin": False,
+            "authorized": True,
+            "verified_path_id": (x_verified_path_id or "").strip(),
+        }
 
     # 1. API Key or Bearer Token check
     token = None
@@ -497,8 +525,25 @@ def _verify_session_token(token: str) -> dict:
 async def require_admin_access(
     authorization: Optional[str] = Header(None),
     x_api_key: Optional[str] = Header(None),
+    x_internal_service_secret: Optional[str] = Header(None),
+    x_verified_admin_email: Optional[str] = Header(None),
 ):
-    """Enforces cryptographic Bearer token or exact API-key admin auth. Never trusts X-User-Email."""
+    """Enforces cryptographic Bearer token, internal service secret + verified admin email, or exact API-key admin auth."""
+    internal_secret = os.environ.get("INTERNAL_SERVICE_SECRET", "").strip()
+    if (
+        internal_secret
+        and x_internal_service_secret
+        and _hmac.compare_digest(x_internal_service_secret.strip(), internal_secret)
+        and x_verified_admin_email
+        and x_verified_admin_email.strip()
+    ):
+        return {
+            "auth_type": "internal_service_admin",
+            "user_email": x_verified_admin_email.strip().lower(),
+            "role": "admin",
+            "is_admin": True,
+        }
+
     valid_keys = {os.environ.get("GRAPH_API_KEY", "naavi-graph-sec-token")}
     admin_emails = {
         os.environ.get("ADMIN_USERNAME", "pathengine.admin@gmail.com").lower(),
@@ -3363,6 +3408,19 @@ EXISTING ROADMAP BLUEPRINT TO MODIFY:
     except Exception as e:
         print(f"[Feedback Learning Warning] {e}")
 
+    # Inject live NALI Student Learning Context into Agent 1 blueprint prompt (non-blocking)
+    try:
+        stu_email_ctx = (profile.get("email") or "").strip().lower()
+        if stu_email_ctx:
+            from nali_service import nali_service as _ns
+            m_sum = await _ns.get_mastery_summary(stu_email_ctx, str(profile.get("active_path_id") or "blueprint"))
+            gaps_ctx = m_sum.get("gaps") or []
+            if gaps_ctx:
+                gap_str = "; ".join(f"{g.get('skill_name', g.get('skill_id'))} ({round((g.get('mastery_prob', 0))*100)}%)" for g in gaps_ctx[:5])
+                prompt += f"\n\n==================================================\nLIVE NALI LEARNER CONTEXT (EVIDENCE-BASED):\n- Diagnosed Skill Gaps: {gap_str}\n- Prioritize remediation milestones for these verified gaps.\n==================================================\n"
+    except Exception as nali_prompt_err:
+        print(f"[NALI Prompt Injection Notice] {nali_prompt_err}")
+
     print(f"[Agent 1] Generating roadmap blueprint (cat: {cat}, focus: {focus or 'default'}, requested_steps: {requested_steps or 'auto'}, step_intent: {is_step_increase_intent}) using 120B...")
 
     # Generation loop with semantic validation & auto-regeneration
@@ -5244,6 +5302,43 @@ async def _assert_path_access(path_id: str, sec: dict) -> None:
     if not req_email:
         return
 
+    # 0. Trusted Node proxy already verified req.user owns/selected this path_id in Node MongoDB
+    v_pid = (sec.get("verified_path_id") or "").strip()
+    if v_pid and v_pid == str(path_id).split("::", 1)[0].strip():
+        return
+
+    # 1. Allow immediately if the requesting student holds an assignment for this path_id
+    own_asgn = await student_progress_service.get_assignment_for_path(path_id, student_id=req_email)
+    if own_asgn:
+        return
+
+    # 2. Allow if the requesting student has progress, userpaths, or selectedPath (str or ObjectId)
+    if db is not None:
+        try:
+            own_prog = await db.student_progress.find_one(
+                {"path_id": path_id, "student_email": req_email}, {"_id": 1}
+            )
+            if own_prog:
+                return
+            path_candidates = [path_id]
+            if ObjectId.is_valid(path_id):
+                path_candidates.append(ObjectId(path_id))
+            email_rx = {"$regex": f"^{re.escape(req_email)}$", "$options": "i"}
+            user_doc = await db.users.find_one(
+                {"email": email_rx, "selectedPath": {"$in": path_candidates}},
+                {"_id": 1},
+            )
+            if user_doc:
+                return
+            user_path_doc = await db.userpaths.find_one(
+                {"email": email_rx, "pathId": {"$in": path_candidates}},
+                {"_id": 1},
+            )
+            if user_path_doc:
+                return
+        except Exception:
+            pass
+
     asgn = await student_progress_service.get_assignment_for_path(path_id)
     if asgn and asgn.student_id and asgn.student_id != req_email:
         raise HTTPException(status_code=403, detail="Access denied: cannot access another student's private journey.")
@@ -5256,20 +5351,42 @@ async def _assert_path_access(path_id: str, sec: dict) -> None:
 
 async def _resolve_pathway_roadmap(path_id: str) -> Tuple[Optional[dict], Optional[dict]]:
     """Helper to fetch document and roadmap_data for a given path_id."""
+    def _extract_rm(d: Optional[dict]) -> dict:
+        if not isinstance(d, dict):
+            return {}
+        rm = d.get("roadmap_data") or d.get("roadmap")
+        if isinstance(rm, dict) and rm.get("steps"):
+            return rm
+        if d.get("steps"):
+            return {"path_title": d.get("path_title") or d.get("target_goal") or "", "steps": d["steps"]}
+        return rm if isinstance(rm, dict) else {}
+
     base_path_id = str(path_id).split("::", 1)[0].strip()
     if base_path_id in PUBLISHED_PATHS_MEMORY:
         mem_pub = PUBLISHED_PATHS_MEMORY[base_path_id]
-        return mem_pub, mem_pub.get("roadmap_data") or {}
+        rm_pub = _extract_rm(mem_pub)
+        if rm_pub.get("steps"):
+            return mem_pub, rm_pub
     if base_path_id in PENDING_PATHS_MEMORY:
         mem_pend = PENDING_PATHS_MEMORY[base_path_id]
-        return mem_pend, mem_pend.get("roadmap_data") or {}
+        rm_pend = _extract_rm(mem_pend)
+        if rm_pend.get("steps"):
+            return mem_pend, rm_pend
     try:
         obj_id = ObjectId(base_path_id)
-        doc = await pending_paths_collection.find_one({"_id": obj_id})
+        doc = await published_paths_collection.find_one({"_id": obj_id})
         if not doc:
-            doc = await published_paths_collection.find_one({"_id": obj_id})
+            doc = await pending_paths_collection.find_one({"_id": obj_id})
         if doc:
-            return doc, doc.get("roadmap_data") or {}
+            return doc, _extract_rm(doc)
+    except Exception:
+        pass
+    try:
+        doc = await published_paths_collection.find_one({"path_id": base_path_id})
+        if not doc:
+            doc = await pending_paths_collection.find_one({"path_id": base_path_id})
+        if doc:
+            return doc, _extract_rm(doc)
     except Exception:
         pass
     return None, None
@@ -5649,17 +5766,30 @@ async def api_get_path_progress_history(path_id: str):
 
 
 @app.get("/api/path/{path_id}/next-actions")
-async def api_get_path_next_actions(path_id: str):
+async def api_get_path_next_actions(path_id: str, sec=Depends(verify_graph_endpoint_security)):
     """
-    Returns navigation-style next actions: next recommended milestone,
-    ready-to-start activities, in-progress activities, and blocked items,
-    powered by NextActionService.
+    Returns navigation-style next actions powered by NextActionService + live NALI Shared Learning Context.
     """
     doc, roadmap_data = await _resolve_pathway_roadmap(path_id)
     prog_doc = await student_progress_service.get_or_initialize_progress(path_id, roadmap_data)
     
     rec = next_action_service.compute_next_best_action(prog_doc, roadmap_data)
     nav = prog_doc.navigation_state
+
+    nali_guidance = None
+    verified_email = (sec or {}).get("user_email") or prog_doc.student_email
+    if verified_email and (sec or {}).get("auth_type") in ("bearer", "token", "internal", "session"):
+        try:
+            from nali_service import nali_service as _ns
+            nali_guidance = await _ns.generate_agent_guidance(
+                student_email=verified_email,
+                path_id=path_id,
+                step_id=rec.activity_id,
+                roadmap_data=roadmap_data,
+                doc=doc,
+            )
+        except Exception as nali_err:
+            print(f"[NextActions NALI Context Notice] {nali_err}")
 
     return {
         "path_id": path_id,
@@ -5676,8 +5806,37 @@ async def api_get_path_next_actions(path_id: str):
         "in_progress": nav.current_position.activities_in_progress,
         "blocked": nav.current_position.activities_blocked[:5],
         "expected_admission_milestone": nav.future_position.expected_admission_readiness_milestone,
-        "remaining_visa_milestones": nav.future_position.remaining_visa_and_predeparture_milestones
+        "remaining_visa_milestones": nav.future_position.remaining_visa_and_predeparture_milestones,
+        "nali_agent_guidance": nali_guidance,
     }
+
+
+@app.post("/api/agent/chat")
+async def api_conversational_naavi_agent(payload: Dict[str, Any], sec=Depends(verify_graph_endpoint_security)):
+    """
+    Conversational Naavi Agent entry point backed by Shared Student Learning Context,
+    NALI diagnostics/interventions, SJTE progress, Marketplace, and Agent Reflection.
+    """
+    if not sec or sec.get("auth_type") not in ("bearer", "token", "internal"):
+        raise HTTPException(status_code=401, detail="Verified Bearer JWT or internal service authentication required")
+    student_email = (sec.get("user_email") or sec.get("email") or "").strip().lower()
+    if not student_email:
+        raise HTTPException(status_code=401, detail="Authenticated student email missing")
+    path_id = str(payload.get("path_id") or "").strip()
+    if not path_id:
+        raise HTTPException(status_code=400, detail="path_id is required")
+    await _assert_path_access(path_id, sec)
+    doc, roadmap_data = await _resolve_pathway_roadmap(path_id)
+    from nali_agent_chat_service import nali_agent_chat_service
+    return await nali_agent_chat_service.handle_chat(
+        student_email=student_email,
+        path_id=path_id,
+        message=str(payload.get("message") or ""),
+        step_id=payload.get("step_id"),
+        confirm_action=payload.get("confirm_action"),
+        roadmap_data=roadmap_data,
+        doc=doc,
+    )
 
 
 # ─── NOTIFICATION & REMINDER ENDPOINTS (PHASE 2.4) ──────────────────────────
@@ -5764,6 +5923,9 @@ async def api_get_activity_marketplace_recommendations(
     curriculum: Optional[str] = None,
     grade: Optional[str] = None,
     goal: Optional[str] = None,
+    skill_gaps: Optional[str] = None,
+    intervention_type: Optional[str] = None,
+    preferred_format: Optional[str] = None,
     limit: int = 6
 ):
     """
@@ -5831,6 +5993,14 @@ async def api_get_activity_marketplace_recommendations(
         "goal": goal or act.get("goal") or (doc or {}).get("goal") or "",
         "excludeIds": exclude_list,
         "limit": max(1, min(limit, 20)),
+        "naliContext": {
+            "skillGaps": [g.strip() for g in (skill_gaps or "").split(",") if g.strip()],
+            "interventionType": intervention_type or "",
+            "preferredFormat": preferred_format or "",
+            "curriculum": curriculum or act.get("curriculum") or doc_profile.get("curriculum") or "",
+            "grade": grade or act.get("grade") or stage or act.get("academic_stage") or doc_profile.get("grade") or "",
+            "subject": subject or act.get("subject") or "",
+        } if (skill_gaps or intervention_type or preferred_format) else None,
     }
 
     bridge_timeout = float(os.environ.get("NODE_MARKETPLACE_TIMEOUT_SEC", "12.0"))
@@ -8952,12 +9122,30 @@ async def get_admin_paths(
     _admin=Depends(require_admin_access),
 ):
     paths = []
-    # Exclude heavy nested step arrays (200+ steps per path/version) from list queries
+    # Whitelist lightweight list fields + omit .sort() on unindexed created_at (sorted in Python below)
+    # so Atlas M0 returns in ~75ms instead of buffering 200+ step arrays for 44s.
     projection = {
-        "roadmap_data.steps": 0,
-        "original_roadmap_data": 0,
-        "published_versions": 0,
-        "alternatives": 0,
+        "_id": 1,
+        "path_id": 1,
+        "status": 1,
+        "created_at": 1,
+        "updated_at": 1,
+        "published_at": 1,
+        "current_position": 1,
+        "target_goal": 1,
+        "category": 1,
+        "sub_segment": 1,
+        "created_by": 1,
+        "createdBy": 1,
+        "profile": 1,
+        "path_version": 1,
+        "observer_score": 1,
+        "observer_evaluation": 1,
+        "human_review_status": 1,
+        "roadmap_data.path_title": 1,
+        "roadmap_data.total_duration": 1,
+        "roadmap_data.executive_summary": 1,
+        "roadmap_data.steps_count": 1,
     }
     
     # 1. Fetch raw documents from DB concurrently with lightweight projection
@@ -8965,7 +9153,7 @@ async def get_admin_paths(
 
     async def _fetch_pending():
         docs = []
-        cursor = pending_paths_collection.find({}, projection).sort("created_at", -1).limit(100)
+        cursor = pending_paths_collection.find({}, projection).limit(100)
         async for doc in cursor:
             doc["status"] = "under_admin_review"
             docs.append(doc)
@@ -8973,7 +9161,7 @@ async def get_admin_paths(
 
     async def _fetch_published():
         docs = []
-        cursor = published_paths_collection.find({}, projection).sort("created_at", -1).limit(100)
+        cursor = published_paths_collection.find({}, projection).limit(100)
         async for doc in cursor:
             doc["status"] = "published"
             docs.append(doc)
@@ -9591,6 +9779,12 @@ async def update_path(path_id: str, req: UpdatePathRequest, _admin=Depends(requi
         
     if pending_doc:
         if req.status == "published":
+            pub_steps = (roadmap_data or {}).get("steps") if isinstance(roadmap_data, dict) else None
+            if not isinstance(pub_steps, list) or len(pub_steps) == 0:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Cannot publish an academic path with zero steps. At least one valid step is required.",
+                )
             pub_version = int(pending_doc.get("path_version") or 1)
             pub_by = req.edited_by or _admin.get("user_email") or "Admin"
             pub_at = datetime.datetime.now(datetime.timezone.utc)
@@ -10888,6 +11082,22 @@ async def delete_saved_marketplace_resource(item_id: str):
     except Exception as e:
         print(f"[Saved Marketplace Delete Error] {e}")
         raise HTTPException(status_code=500, detail=str(e))
+
+
+from nali_router import create_nali_router
+async def _nali_assert_path_access(path_id: str, sec: dict):
+    return await _assert_path_access(path_id, sec)
+async def _nali_resolve_pathway_roadmap(path_id: str):
+    return await _resolve_pathway_roadmap(path_id)
+app.include_router(
+    create_nali_router(
+        verify_student_dep=verify_graph_endpoint_security,
+        verify_admin_dep=require_admin_access,
+        assert_path_access_fn=_nali_assert_path_access,
+        resolve_roadmap_fn=_nali_resolve_pathway_roadmap,
+        progress_service=student_progress_service,
+    )
+)
 
 
 # Serve React frontend if built

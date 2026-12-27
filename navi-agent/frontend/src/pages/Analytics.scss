@@ -471,20 +471,17 @@ $shadow-hover:   0 4px 14px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0
   // ── TWO-COLUMN GRID ───────────────────────────────────────────────────────
   .analytics-grid {
     display: grid;
-    grid-template-columns: 1.35fr 1fr;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
     gap: 24px;
     align-items: flex-start;
 
-    .grid-left-col {
-      display: flex;
-      flex-direction: column;
-      gap: 24px;
-    }
-
+    .grid-left-col,
     .grid-right-col {
       display: flex;
       flex-direction: column;
       gap: 24px;
+      min-width: 0;
+      max-width: 100%;
     }
   }
 
@@ -495,6 +492,9 @@ $shadow-hover:   0 4px 14px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0
     border-radius: $radius-lg;
     padding: 22px 24px;
     box-shadow: $shadow-card;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
 
     .card-header {
       display: flex;
@@ -977,7 +977,7 @@ $shadow-hover:   0 4px 14px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0
   // ── QUICK ADMIN REVIEW SIGNALS ───────────────────────────────────────────
   .quick-review-strip {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
     gap: 14px;
     margin-bottom: 24px;
   }
@@ -1220,7 +1220,47 @@ $shadow-hover:   0 4px 14px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0
   }
 
   @media (max-width: 640px) {
-    padding: 16px 14px 40px;
+    padding: 14px 10px 40px;
+
+    .quick-review-strip {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+
+      .quick-review-card {
+        min-width: 0;
+        padding: 14px 12px;
+      }
+
+      .quick-review-card:last-child:nth-child(odd) {
+        grid-column: span 2;
+      }
+    }
+
+    .analytics-card {
+      padding: 16px 14px;
+    }
+
+    .goal-row,
+    .goal-item,
+    .priority-item,
+    .activity-item,
+    .priority-item__info,
+    .activity-item__content {
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .goal-row__title,
+    .priority-item__goal,
+    .activity-item__goal,
+    .activity-item__from,
+    .card-header__subtitle {
+      white-space: normal;
+      overflow: visible;
+      text-overflow: clip;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+    }
 
     .overview-strip {
       grid-template-columns: 1fr 1fr;

@@ -287,7 +287,7 @@ if (!user.selectedPath) {
 }
 // ──────────────────────────────────────────────────────────────────
 
-const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET_KEY, { expiresIn: "1d" });
+const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET_KEY, { expiresIn: process.env.JWT_EXPIRES_IN || "7d" });
   
 
     // [OK] Log login activity — non-blocking, never breaks login
@@ -401,7 +401,7 @@ const verifyOTP = async (req, res) => {
       await newUser.save();
       deletePendingRegistration(cleanEmail);
 
-      const token = jwt.sign({ id: newUser._id }, process.env.JWT_SECRET_KEY, { expiresIn: "1d" });
+      const token = jwt.sign({ id: newUser._id }, process.env.JWT_SECRET_KEY, { expiresIn: process.env.JWT_EXPIRES_IN || "7d" });
 
       return res.status(200).json({
         success: true,
@@ -433,7 +433,7 @@ const verifyOTP = async (req, res) => {
     userFound.OTPCreatedTime = null;
     await userFound.save();
 
-    const token = jwt.sign({ id: userFound._id }, process.env.JWT_SECRET_KEY, { expiresIn: "1d" });
+    const token = jwt.sign({ id: userFound._id }, process.env.JWT_SECRET_KEY, { expiresIn: process.env.JWT_EXPIRES_IN || "7d" });
 
     return res.status(200).json({
       success: true,
@@ -611,7 +611,7 @@ const googleLogin = async (req, res) => {
         }
       }
 
-      const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET_KEY, { expiresIn: "1d" });
+      const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET_KEY, { expiresIn: process.env.JWT_EXPIRES_IN || "7d" });
 
       logActivityInternal({
         userId: user._id.toString(),
@@ -702,7 +702,7 @@ const googleLogin = async (req, res) => {
       await partner.save();
     }
 
-    const token = jwt.sign({ id: partner._id }, process.env.JWT_SECRET_KEY, { expiresIn: "1d" });
+    const token = jwt.sign({ id: partner._id }, process.env.JWT_SECRET_KEY, { expiresIn: process.env.JWT_EXPIRES_IN || "7d" });
 
     const isInternal = partner.creationSource === "admin_created";
     const approval = await Approval.findOne({ email: partner.email.toLowerCase().trim() });

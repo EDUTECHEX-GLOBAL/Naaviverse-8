@@ -42,6 +42,7 @@ const SubscriptionList = lazy(() => import("./AdminDashboard/components/Subscrip
 const VisitorsList = lazy(() => import("./AdminDashboard/components/VisitorsList"));
 const MarketplaceAssistance = lazy(() => import("./AdminDashboard/components/MarketplaceAssistance"));
 const ObserverQualityDashboard = lazy(() => import("./AdminDashboard/components/ObserverQualityDashboard"));
+const AdminNaliIntelligencePanel = lazy(() => import("./components/AdminNaliIntelligencePanel"));
 const MarketplaceGovernance = lazy(() => import("./AdminDashboard/components/MarketplaceGovernance"));
 
 /* Partner & Purchase */
@@ -171,6 +172,7 @@ function App() {
               <Route path="admin-visitors" element={<VisitorsList />} />
               <Route path="admin-marketplace-assistance" element={<MarketplaceAssistance />} />
               <Route path="admin-observer-quality" element={<ObserverQualityDashboard />} />
+              <Route path="admin-nali-intelligence" element={<AdminNaliIntelligencePanel />} />
               <Route path="admin-marketplace" element={<MarketplaceGovernance />} />
             </Route>
 

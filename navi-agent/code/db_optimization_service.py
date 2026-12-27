@@ -38,6 +38,46 @@ REQUIRED_COLLECTION_INDEXES = {
     ],
     "published_paths": [
         {"keys": [("student_email", 1), ("created_at", -1)], "unique": False, "name": "idx_published_paths_student"}
+    ],
+    "nali_curriculum_objectives": [
+        {"keys": [("objective_id", 1)], "unique": True, "name": "idx_nali_obj_id"},
+        {"keys": [("curriculum", 1), ("grade", 1), ("subject", 1), ("status", 1)], "unique": False, "name": "idx_nali_obj_lookup"}
+    ],
+    "nali_skill_graph": [
+        {"keys": [("skill_id", 1)], "unique": True, "name": "idx_nali_skill_id"},
+        {"keys": [("domain", 1), ("status", 1)], "unique": False, "name": "idx_nali_skill_domain"}
+    ],
+    "nali_question_bank": [
+        {"keys": [("question_id", 1)], "unique": True, "name": "idx_nali_q_id"},
+        {"keys": [("curriculum", 1), ("grade", 1), ("subject", 1), ("status", 1)], "unique": False, "name": "idx_nali_q_lookup"},
+        {"keys": [("skill_ids", 1)], "unique": False, "name": "idx_nali_q_skills"}
+    ],
+    "nali_assessments": [
+        {"keys": [("assessment_id", 1)], "unique": True, "name": "idx_nali_assess_id"},
+        {"keys": [("student_email", 1), ("idempotency_key", 1)], "unique": True, "name": "idx_nali_assess_idem"},
+        {"keys": [("student_email", 1), ("path_id", 1), ("canonical_step_id", 1)], "unique": False, "name": "idx_nali_assess_step"}
+    ],
+    "nali_attempt_history": [
+        {"keys": [("attempt_id", 1)], "unique": True, "name": "idx_nali_attempt_id"},
+        {"keys": [("assessment_id", 1), ("idempotency_key", 1)], "unique": True, "name": "idx_nali_attempt_idem"},
+        {"keys": [("student_email", 1), ("skill_ids", 1), ("created_at", -1)], "unique": False, "name": "idx_nali_attempt_skill"}
+    ],
+    "nali_skill_mastery": [
+        {"keys": [("student_email", 1), ("skill_id", 1)], "unique": True, "name": "idx_nali_mastery_pk"},
+        {"keys": [("student_email", 1), ("retention_due_at", 1)], "unique": False, "name": "idx_nali_mastery_retention"}
+    ],
+    "nali_interventions": [
+        {"keys": [("intervention_id", 1)], "unique": True, "name": "idx_nali_interv_id"},
+        {"keys": [("student_email", 1), ("idempotency_key", 1)], "unique": True, "name": "idx_nali_interv_idem"},
+        {"keys": [("student_email", 1), ("path_id", 1)], "unique": False, "name": "idx_nali_interv_path"}
+    ],
+    "nali_reflection_records": [
+        {"keys": [("reflection_id", 1)], "unique": True, "name": "idx_nali_refl_id"},
+        {"keys": [("curriculum", 1), ("grade", 1), ("created_at", -1)], "unique": False, "name": "idx_nali_refl_cohort"}
+    ],
+    "nali_policy_configs": [
+        {"keys": [("policy_version", 1)], "unique": True, "name": "idx_nali_policy_ver"},
+        {"keys": [("active", 1)], "unique": False, "name": "idx_nali_policy_active"}
     ]
 }
 

@@ -444,9 +444,9 @@ class StudentProgressService:
 
         if time_spent_hours > 0:
             act_record.actual_time_spent_hours += float(time_spent_hours)
-        elif status == ActivityStatus.COMPLETED and act_record.actual_time_spent_hours == 0 and act_record.started_at:
+        elif status == ActivityStatus.COMPLETED and act_record.actual_time_spent_hours == 0 and act_record.start_date:
             try:
-                st_dt = datetime.fromisoformat(str(act_record.started_at).replace("Z", "+00:00"))
+                st_dt = datetime.fromisoformat(str(act_record.start_date).replace("Z", "+00:00"))
                 elapsed_hrs = max(0.05, round((now - st_dt).total_seconds() / 3600.0, 2))
                 act_record.actual_time_spent_hours = elapsed_hrs
             except Exception:

@@ -33,6 +33,7 @@ class EvidenceType(str, Enum):
     PORTFOLIO_LINK = "portfolio_link"
     CERTIFICATE = "certificate"
     COUNSELOR_ATTESTATION = "counselor_attestation"
+    ASSESSMENT_REPORT = "assessment_report"
     OTHER = "other"
 
 
@@ -77,6 +78,8 @@ class ActivityEvidenceReference(BaseModel):
     url_or_hash: str
     uploaded_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     verified_by_counselor: bool = False
+    source: str = "student"  # "student" | "counselor" | "nali" | "system"
+    metadata: Dict[str, Any] = Field(default_factory=dict)
 
 
 class ActivityProgressRecord(BaseModel):

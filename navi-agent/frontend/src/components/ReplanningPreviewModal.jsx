@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { Check, X, ArrowRight } from "lucide-react";
 import "./ReplanningPreviewModal.scss";
 
 function IconCompass({ size = 18 }) {
@@ -94,7 +95,7 @@ export default function ReplanningPreviewModal({
               <div className="rpm-sub">Google Maps-style dynamic recalculation for {proposal.target_institution}</div>
             </div>
           </div>
-          <button type="button" className="rpm-close-btn" onClick={onClose}>✕</button>
+          <button type="button" className="rpm-close-btn" onClick={onClose} aria-label="Close"><X size={16} /></button>
         </div>
 
         {/* Body Content */}
@@ -117,7 +118,7 @@ export default function ReplanningPreviewModal({
               </div>
             </div>
 
-            <div className="rpm-arrow">➔</div>
+            <div className="rpm-arrow"><ArrowRight size={18} /></div>
 
             <div className="rpm-route-col new">
               <div className="rpm-col-tag new-tag">Proposed Calibrated Route</div>
@@ -145,8 +146,8 @@ export default function ReplanningPreviewModal({
             <div className="rpm-diff-title">What Changes on this Detour?</div>
             
             <div className="rpm-diff-item preserved">
-              <div className="rpm-diff-item-title">
-                ✓ <strong>{preservedCount} Completed Activities Preserved</strong>
+              <div className="rpm-diff-item-title" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <Check size={14} /> <strong>{preservedCount} Completed Activities Preserved</strong>
               </div>
               <div className="rpm-diff-item-desc">
                 All previously completed coursework, diagnostic assessments, and test milestones remain locked in your permanent record.
@@ -186,16 +187,18 @@ export default function ReplanningPreviewModal({
             className="rpm-keep-btn"
             onClick={handleReject}
             disabled={submitting}
+            style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
           >
-            ✕ Keep Current Route
+            <X size={14} /> Keep Current Route
           </button>
           <button
             type="button"
             className="rpm-approve-btn"
             onClick={handleApprove}
             disabled={submitting}
+            style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
           >
-            {submitting ? "Applying Detour..." : "✓ Approve & Switch to New Route"}
+            {submitting ? "Applying Detour..." : <><Check size={14} /> Approve &amp; Switch to New Route</>}
           </button>
         </div>
       </div>

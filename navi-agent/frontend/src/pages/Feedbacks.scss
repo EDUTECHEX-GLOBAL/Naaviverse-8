@@ -800,21 +800,36 @@ $cat-general: #6b7a8d;
 
     // ---------- Small screens ----------
     @media (max-width: 640px) {
-        padding: 20px 16px 40px;
+        padding: 20px 12px 40px;
+
+        .fb-table-card,
+        .fb-table-container {
+            max-width: 100%;
+            min-width: 0;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
 
         .fb-controls-bar {
             flex-direction: column;
             align-items: stretch;
 
             .fb-search-wrap {
+                flex: none;
+                width: 100%;
+                min-width: 0;
                 max-width: none;
             }
 
             .fb-tabs {
                 width: 100%;
+                flex-wrap: wrap;
 
                 .fb-tab-btn {
-                    flex: 1;
+                    flex: 1 1 auto;
+                    min-width: 0;
+                    padding: 8px 10px;
+                    font-size: 12px;
                     justify-content: center;
                 }
             }

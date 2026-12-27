@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo } from "react";
+import { Check } from "lucide-react";
 import "./SavedMarketplace.scss";
 
 const API = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? "http://127.0.0.1:8001" : "");
@@ -265,7 +266,7 @@ export default function SavedMarketplace() {
                       </a>
                     )}
                     <button type="button" className="saved-mp-copy-btn" onClick={() => handleCopyResource(item)}>
-                      {copiedId === id ? "Copied ✓" : "Copy Details"}
+                      {copiedId === id ? <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>Copied <Check size={13} /></span> : "Copy Details"}
                     </button>
                   </div>
                   <button className="saved-mp-delete-btn" onClick={() => handleDelete(id)}>

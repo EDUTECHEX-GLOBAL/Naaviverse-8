@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { X, Check } from "lucide-react";
 import './Dashboard.scss';
 import {
   IconArrowRight, IconBrain, IconNavigation, IconRoute, IconCheck, IconEye, IconUser, IconSparkles,
@@ -1611,7 +1612,7 @@ export default function Dashboard({ profile, pathData, userInput, initialCurrent
             {error && !error.toLowerCase().includes("quota") && !error.toLowerCase().includes("setitem") && (
               <div className="db-error">
                 <span>{error}</span>
-                <button type="button" className="db-error-close" onClick={() => setError("")} title="Dismiss">✕</button>
+                <button type="button" className="db-error-close" onClick={() => setError("")} title="Dismiss" aria-label="Dismiss"><X size={14} /></button>
               </div>
             )}
 
@@ -1790,7 +1791,7 @@ export default function Dashboard({ profile, pathData, userInput, initialCurrent
             {/* Phase 2.3 & 2.4: Real-Time Student Progress Tracking, Navigation & Notifications */}
             {activePath && (
               <StudentProgressDashboard
-                pathId={pathData?._id || pathData?.id || "default_path"}
+                pathId={pathData?._id || pathData?.id || pathData?.path_id || pathData?.db_id || "default_path"}
                 activeRouteType={activePath?.route_type || "standard_balanced"}
                 destinationName={userInput?.goal || goal || "Target Degree"}
                 studentEmail={(() => {
@@ -2073,7 +2074,7 @@ export default function Dashboard({ profile, pathData, userInput, initialCurrent
                                   <div className="db-step-title-group">
                                     <span className="db-step-title">{step.title}</span>
                                     {isHealed && (
-                                      <span className="db-step-fixed-pill">✓ AI Fixed</span>
+                                      <span className="db-step-fixed-pill" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><Check size={12} /> AI Fixed</span>
                                     )}
                                   </div>
                                   <span

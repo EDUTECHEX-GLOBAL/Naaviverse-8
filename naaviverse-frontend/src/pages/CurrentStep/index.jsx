@@ -3,6 +3,7 @@ import "./currentstep.scss";
 import { useCoinContextData } from "../../context/CoinContext";
 import { useStore } from "../../components/store/store.ts";
 import axios from "axios";
+import NaliCurrentStepWidget from "../../components/NaliCurrentStepWidget";
 import Step4 from "../dashboard/MallProduct/Step4.jsx";
 import CoinComponent from "../dashboard/MallProduct/CoinComponent.jsx";
 import { useRazorpayPayment } from "../../app/useRazorpayPayment";
@@ -1015,6 +1016,15 @@ const CurrentStep = ({ productDataArray, selectedPathId, showSelectedPath, selec
             </div>
             {stepName && <h1>{stepName}</h1>}
             {stepDesc && <p>{stepDesc}</p>}
+            {!isPageLoading && stepName && (
+              <NaliCurrentStepWidget
+                pathId={selectedPathId || localStorage.getItem("selectedPathId") || ""}
+                stepId={localStorage.getItem("selectedStepId") || currentStepPageData?._id || ""}
+                stepTitle={stepName}
+                stepDescription={stepDesc}
+                pathVersion={currentStepPageData?.path_version}
+              />
+            )}
           </div>
         )}
 
