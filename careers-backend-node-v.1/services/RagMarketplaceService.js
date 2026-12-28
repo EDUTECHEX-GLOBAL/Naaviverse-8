@@ -86,7 +86,7 @@ function isBlockedIp(rawIp) {
 
   return false;
 }
-const { s3MarketplaceService } = require("./S3MarketplaceService");
+const { s3MarketplaceService, splitCoursesOffered } = require("./S3MarketplaceService");
 const {
   calculateMarketplaceScore,
   attachAnalyticsToItems,
@@ -154,7 +154,7 @@ const DOMAIN_CONCEPTS = {
     strictRequired: ["robotics", "mechatronics", "arduino", "vex", "first robotics", "embedded"],
   },
   arts: {
-    terms: ["arts", "fine arts", "visual arts", "design", "art portfolio", "design portfolio", "architecture portfolio", "illustration", "architecture", "music", "filmmaking", "photography", "graphic design"],
+    terms: ["arts", "fine arts", "visual arts", "art portfolio", "design portfolio", "architecture portfolio", "illustration", "architecture", "music", "filmmaking", "photography", "graphic design"],
     strictRequired: ["fine arts", "visual arts", "art portfolio", "design portfolio", "architecture", "music", "filmmaking", "photography"],
   },
   humanities: {
@@ -296,10 +296,155 @@ function computeLocalDenseEmbedding(text = "") {
   return vec;
 }
 
+
+/**
+ * Dynamic Step-to-"Courses Offered" matcher.
+ * Evaluates ONLY step-specific text (title, description, subject, examType) against each
+ * organization's "Courses Offered" column so:
+ *  - Every academic/admissions/exam/board/subject step matches organizations genuinely offering those courses.
+ *  - Steps unrelated to any course offered in the directory return 0 matches so the UI can guide
+ *    the student to call with Naavi experts.
+ */
+const COURSE_CONCEPT_RULES = [
+  // Primary anchor concepts (high specificity — if present in step, org's Courses Offered must match at least one)
+  { id: "cbse", primary: true, weight: 3.5, stepRe: /\bcbse\b/i, courseRe: /\bcbse\b/i },
+  { id: "icse", primary: true, weight: 3.5, stepRe: /\b(icse|isc)\b/i, courseRe: /\b(icse|isc)\b/i },
+  { id: "ib", primary: true, weight: 3.5, stepRe: /\b(ib|ibdp|myp|international baccalaureate)\b/i, courseRe: /\b(ib|ibdp|myp)\b/i },
+  { id: "igcse", primary: true, weight: 3.5, stepRe: /\b(igcse|cambridge|a-?levels?)\b/i, courseRe: /\b(igcse|a-?levels?|cambridge)\b/i },
+  { id: "state_board", primary: true, weight: 3.0, stepRe: /\b(state board|tsbie|bieap|msbshse|tnbse|kseab|puc|gseb|upmsp|wbchse|indian board)\b/i, courseRe: /\b(state board|cbse|icse|isc)\b/i },
+  { id: "sat", primary: true, weight: 3.5, stepRe: /\b(sat|digital sat|psat|bluebook)\b/i, courseRe: /\b(sat|psat)\b/i },
+  { id: "act", primary: true, weight: 3.5, stepRe: /\bact\b/i, courseRe: /\bact\b/i },
+  { id: "ielts", primary: true, weight: 3.5, stepRe: /\bielts\b/i, courseRe: /\bielts\b/i },
+  { id: "toefl", primary: true, weight: 3.5, stepRe: /\btoefl\b/i, courseRe: /\btoefl\b/i },
+  { id: "det", primary: true, weight: 3.5, stepRe: /\b(duolingo|det)\b/i, courseRe: /\b(duolingo|det)\b/i },
+  { id: "ap", primary: true, weight: 3.2, stepRe: /\b(ap |advanced placement|ap calculus|ap physics|ap chemistry|ap biology|ap computer science|ap statistics|ap economics|ap english)\b/i, courseRe: /\b(ap |ap\b|honors & ap)/i },
+  { id: "jee", primary: true, weight: 3.5, stepRe: /\b(jee|iit-?jee)\b/i, courseRe: /\bjee\b/i },
+  { id: "neet", primary: true, weight: 3.5, stepRe: /\bneet\b/i, courseRe: /\bneet\b/i },
+  { id: "cuet", primary: true, weight: 3.5, stepRe: /\bcuet\b/i, courseRe: /\bcuet\b/i },
+  { id: "visa_predeparture", primary: true, weight: 3.5, stepRe: /\b(f-?1 visa|visa interview|ds-160|sevis|i-20|pre-?departure|consular|embassy)\b/i, courseRe: /\b(f-?1 visa|pre-?departure|visa)\b/i },
+  { id: "research_capstone", primary: true, weight: 3.2, stepRe: /\b(research paper|academic research|independent research|capstone|publication|symposium|passion project)\b/i, courseRe: /\b(research|capstone|publication|symposium)\b/i },
+  { id: "essays_lor", primary: true, weight: 3.2, stepRe: /\b(essay|essays|personal statement|common app|supplemental|sop|lor|letter of recommendation|recommendation letter|piq)\b/i, courseRe: /\b(essay|common app|sop\/lor)\b/i },
+  { id: "scholarship_aid", primary: true, weight: 3.2, stepRe: /\b(scholarship|scholarships|financial aid|css profile|fafsa|education loan|merit aid|tuition funding)\b/i, courseRe: /\b(scholarship|financial aid|education loan)\b/i },
+  { id: "interviews", primary: true, weight: 3.0, stepRe: /\b(admissions interview|mock interview|alumni interview|interview prep|interview preparation)\b/i, courseRe: /\b(interview|interviews)\b/i },
+  { id: "robotics_olympiads", primary: true, weight: 3.0, stepRe: /\b(robotics|olympiad|olympiads|amc|aime|usamo|usaco)\b/i, courseRe: /\b(robotics|olympiads|amc|aime|usamo)\b/i },
+
+  // Secondary academic, subject & admissions pathway concepts
+  { id: "us_high_school", primary: false, weight: 2.2, stepRe: /\b(us high school|honors curriculum|a-g curriculum|dual credit|dual enrollment|credit alignment|coursework rigor|curriculum mapping|syllabus|syllabi)\b/i, courseRe: /\b(us high school|honors curriculum|credit alignment|course selection|course planning|dual credit|dual enrollment|curriculum support|cbse|ib|ap)\b/i },
+  { id: "english_proficiency", primary: false, weight: 2.4, stepRe: /\b(english proficiency|esl|eap|academic english)\b/i, courseRe: /\b(ielts|toefl|duolingo|academic english|esl|eap)\b/i },
+  { id: "mock_tests", primary: false, weight: 2.0, stepRe: /\b(mock test|practice test|timed test|diagnostic test|standardized test)\b/i, courseRe: /\b(mock tests|digital sat|act|sat|psat)\b/i },
+  { id: "math", primary: false, weight: 2.4, stepRe: /\b(math|mathematics|calculus|precalculus|algebra|geometry|trigonometry|statistics|quantitative|number theory)\b/i, courseRe: /\b(math|mathematics|calculus|precalculus|algebra|geometry|trigonometry|statistics|quantitative)\b/i },
+  { id: "physics", primary: false, weight: 2.6, stepRe: /\b(physics|mechanics|kinematics|electromagnetism|thermodynamics|optics)\b/i, courseRe: /\bphysics\b/i },
+  { id: "chemistry", primary: false, weight: 2.6, stepRe: /\b(chemistry|stoichiometry|organic chemistry|inorganic chemistry)\b/i, courseRe: /\bchemistry\b/i },
+  { id: "biology", primary: false, weight: 2.6, stepRe: /\b(biology|genetics|biochemistry|pre-?med|bs\/md|life sciences)\b/i, courseRe: /\b(biology|pre-?med|bs\/md)\b/i },
+  { id: "science_lab", primary: false, weight: 2.0, stepRe: /\b(science|laboratory|lab hours|stem)\b/i, courseRe: /\b(science|physics|chemistry|biology|stem|research labs)\b/i },
+  { id: "cs", primary: false, weight: 2.6, stepRe: /\b(computer science|coding|programming|python|algorithms|data structures|artificial intelligence|machine learning|data science|deep learning|ict)\b/i, courseRe: /\b(computer science|coding|python|artificial intelligence|machine learning|data science|deep learning|ict)\b/i },
+  { id: "economics_business", primary: false, weight: 2.4, stepRe: /\b(economics|microeconomics|macroeconomics|commerce|business studies|finance)\b/i, courseRe: /\b(economics|commerce|business)\b/i },
+  { id: "english_humanities", primary: false, weight: 2.2, stepRe: /\b(english literature|reading & writing|humanities|world history|us history|social studies|world languages|fine arts)\b/i, courseRe: /\b(english|literature|humanities|history|social studies|world languages|arts)\b/i },
+  { id: "shortlisting_admissions", primary: false, weight: 2.2, stepRe: /\b(shortlist|shortlisting|early decision|early action|regular decision|admissions standards|academic record|transcript|gpa|college application|university application|admissions dossier|direct admissions|transfer pathway|subject prerequisites|prerequisites|college counseling|college readiness)\b/i, courseRe: /\b(admissions|shortlisting|early decision|college counseling|college readiness|pathway programs|course selection|course planning|credit alignment)\b/i },
+  { id: "profile_extracurricular", primary: false, weight: 2.4, stepRe: /\b(extracurricular|profile building|leadership portfolio|candidacy|activities list|internship|career exploration|stream counseling)\b/i, courseRe: /\b(extracurricular|profile building|portfolio|internship|career exploration|stream counseling|4-year academic)\b/i },
+  { id: "study_skills", primary: false, weight: 2.2, stepRe: /\b(study skills|executive function|time management|study schedule|problem-?solving velocity|critical thinking)\b/i, courseRe: /\b(executive function|study skills|critical thinking|4-year academic)\b/i },
+];
+
+function extractStepCourseSignals(stepCtx = {}) {
+  const stepSpecificText = [
+    stepCtx.title || "",
+    stepCtx.description || "",
+    stepCtx.subject || "",
+    stepCtx.examType || "",
+  ].filter(Boolean).join(" ").trim();
+
+  let activeConcepts = COURSE_CONCEPT_RULES.filter((rule) => rule.stepRe.test(stepSpecificText));
+
+  // If the step is explicitly about F-1 Visa Interview, do not treat generic "interview" as a separate primary anchor
+  const hasVisaAnchor = activeConcepts.some((c) => c.id === "visa_predeparture");
+  if (hasVisaAnchor) {
+    activeConcepts = activeConcepts.filter((c) => c.id !== "interviews");
+  }
+
+  return {
+    stepSpecificText,
+    stepSpecificLower: stepSpecificText.toLowerCase(),
+    activeConcepts,
+    activePrimaries: activeConcepts.filter((c) => c.primary),
+  };
+}
+
+function matchStepToCoursesOffered(stepSignals, docMeta = {}) {
+  const coursesOffered = String(docMeta.coursesOffered || "").trim();
+  const coursesLower = String(docMeta.coursesLower || coursesOffered.toLowerCase());
+  const coursesList = Array.isArray(docMeta.coursesList) ? docMeta.coursesList : [];
+
+  if (!coursesOffered) {
+    return { hasCoursesData: false, matched: false, score: 0, ratio: 0, matchedCourses: [], matchedConcepts: [] };
+  }
+
+  const { stepSpecificLower, activeConcepts, activePrimaries } = stepSignals;
+  const matchedCourses = [];
+  const seenCourses = new Set();
+  const matchedConcepts = [];
+  const matchedPrimaries = [];
+  let score = 0;
+
+  if (activeConcepts.length > 0) {
+    for (const rule of activeConcepts) {
+      if (rule.courseRe.test(coursesLower)) {
+        score += rule.weight;
+        matchedConcepts.push(rule.id);
+        if (rule.primary) matchedPrimaries.push(rule.id);
+        for (const course of coursesList) {
+          if (rule.courseRe.test(course) && !seenCourses.has(course)) {
+            seenCourses.add(course);
+            matchedCourses.push(course);
+          }
+        }
+      }
+    }
+
+    if (activePrimaries.length > 0 && matchedPrimaries.length === 0) {
+      return { hasCoursesData: true, matched: false, score: 0, ratio: 0, matchedCourses: [], matchedConcepts: [] };
+    }
+
+    const totalPossible = activeConcepts.reduce((sum, c) => sum + c.weight, 0) || 1;
+    return {
+      hasCoursesData: true,
+      matched: matchedConcepts.length > 0,
+      score: Math.round(score * 100) / 100,
+      ratio: Math.round((score / totalPossible) * 1000) / 1000,
+      matchedCourses: matchedCourses.slice(0, 6),
+      matchedConcepts,
+    };
+  }
+
+  // Fallback for any custom/niche course explicitly named verbatim in Courses Offered
+  if (stepSpecificLower.length >= 4) {
+    for (const course of coursesList) {
+      const parenIdx = course.indexOf("(");
+      const cleanCourse = (parenIdx > 0 ? course.slice(0, parenIdx) : course).trim().toLowerCase();
+      if (cleanCourse.length >= 5 && new RegExp(`\\b${cleanCourse.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(stepSpecificLower)) {
+        if (!seenCourses.has(course)) {
+          seenCourses.add(course);
+          matchedCourses.push(course);
+          score += 2.5;
+        }
+      }
+    }
+  }
+
+  return {
+    hasCoursesData: true,
+    matched: matchedCourses.length > 0,
+    score: Math.round(score * 100) / 100,
+    ratio: matchedCourses.length > 0 ? 0.75 : 0,
+    matchedCourses: matchedCourses.slice(0, 6),
+    matchedConcepts: matchedCourses.length > 0 ? ["direct_course_match"] : [],
+  };
+}
+
 class RagMarketplaceService {
   constructor(options = {}) {
     this._vectorIndex = null;
     this._indexedSignature = null;
+    this._s3PreparedCache = null;
     this._groqClient = options.groqClient || null;
     this._httpClient = options.httpClient || axios;
     this._dnsLookup = options.dnsLookup || ((hostname) => dns.promises.lookup(hostname, { all: true }));
@@ -337,6 +482,7 @@ class RagMarketplaceService {
     const destination = String(step.destination || profile.destination || profile.targetCountry || "").trim();
     const studentGoal = String(profile.goal || profile.targetGoal || "").trim();
     const requiredResourceType = String(step.requiredResourceType || step.category || payload.category || "").trim().toLowerCase();
+    const contentCategory = String(payload.contentCategory || step.contentCategory || profile.activeSegment || "academic").trim().toLowerCase();
     const layer = String(payload.layer || step.layer || "macro").trim().toLowerCase();
     const budgetMaxUsd = payload.budgetMaxUsd !== undefined && payload.budgetMaxUsd !== null
       ? Number(payload.budgetMaxUsd)
@@ -374,6 +520,7 @@ class RagMarketplaceService {
         pathwayProgress: profile.pathwayProgress || null,
       },
       requiredResourceType,
+      contentCategory,
       layer: ["macro", "micro", "nano"].includes(layer) ? layer : "macro",
       budgetMaxUsd: Number.isFinite(budgetMaxUsd) ? budgetMaxUsd : null,
       isFreeOnly,
@@ -407,32 +554,57 @@ class RagMarketplaceService {
     const name = item.name || raw["Organization Name"] || "";
     const category = item.originalCategory || item.category || item.role || "";
     const services = item.goal || raw["Services Offered"] || "";
-    const outcomes = item.outcomes || raw["Target US Universities"] || "";
+    const outcomes = item.outcomes || raw["Target Universities"] || raw["Target US Universities"] || "";
     const notes = item.features || raw["Notes & Description"] || "";
     const gradeFocus = item.gradeFocus || raw["Grade Focus"] || item.duration || "";
     const hq = item.headquarters || raw["Headquarters (City, State)"] || "";
-    const region = item.usRegion || raw["US Region"] || "";
-    const costStr = item.estimatedCostUsd !== undefined ? `$${item.estimatedCostUsd}` : (item.cost || "");
+    const region = item.region || item.usRegion || raw["Region"] || raw["US Region"] || "";
+    const country = item.country || raw["Country"] || "";
+    const accreditation = item.accreditation || raw["Accreditation / Trust Signal"] || "";
+    const coursesOffered = String(item.coursesOffered || raw["Courses Offered"] || "").trim();
+    const coursesList = Array.isArray(item.coursesList) && item.coursesList.length > 0
+      ? item.coursesList
+      : (typeof splitCoursesOffered === "function" ? splitCoursesOffered(coursesOffered) : []);
+    const currency = item.currency || raw["Currency"] || "USD";
+    const costStr = item.price !== undefined
+      ? (Number(item.price) === 0 ? "Free" : `${currency} ${item.price}`)
+      : (item.estimatedCostUsd !== undefined ? `$${item.estimatedCostUsd}` : (item.cost || ""));
 
     const chunks = [
       {
         chunkId: `${item._id}::identity`,
         chunkType: "identity_services",
-        text: `${name}. Category: ${category}. Services: ${services}.`,
+        text: `${name}. Country: ${country}. Category: ${category}. Services: ${services}.`,
       },
+      ...(coursesOffered ? [{
+        chunkId: `${item._id}::courses`,
+        chunkType: "courses_offered",
+        text: `Courses Offered: ${coursesOffered}.`,
+      }] : []),
       {
         chunkId: `${item._id}::outcomes`,
         chunkType: "target_outcomes",
-        text: `Grade Focus: ${gradeFocus}. Target Outcomes: ${outcomes}. Details: ${notes}.`,
+        text: `Grade Focus: ${gradeFocus}. Target Outcomes: ${outcomes}. Accreditation: ${accreditation}. Details: ${notes}.`,
       },
       {
         chunkId: `${item._id}::logistics`,
         chunkType: "logistics_cost",
-        text: `Location: ${hq} ${region}. Access: ${item.access || "Paid"} ${costStr}.`,
+        text: `Location: ${hq} ${region} ${country}. Access: ${item.access || "Paid"} ${costStr}.`,
       },
     ];
 
     const fullText = chunks.map((c) => c.text).join(" ");
+    const fullTokens = tokenize(fullText);
+    const fullBigrams = addBigrams(fullTokens);
+    const bigramSet = new Set();
+    for (let i = 0; i < fullTokens.length - 1; i++) {
+      bigramSet.add(`${fullTokens[i]}_${fullTokens[i + 1]}`);
+    }
+    const precomputedChunkTokens = chunks.map((chunk) => ({
+      chunkType: chunk.chunkType,
+      tokens: addBigrams(tokenize(chunk.text)),
+    }));
+    const denseVector = computeLocalDenseEmbedding(fullText);
 
     return {
       id: String(item._id),
@@ -441,17 +613,26 @@ class RagMarketplaceService {
       chunks,
       fullText,
       lowerFullText: fullText.toLowerCase(),
-      tokenSet: new Set(tokenize(fullText)),
+      fullBigrams,
+      precomputedChunkTokens,
+      denseVector,
+      tokenSet: new Set(fullTokens),
+      bigramSet,
       metadata: {
         id: String(item._id),
         source,
         category: (item.category || item.role || "resource").toLowerCase(),
         layer: (item.layer || "macro").toLowerCase(),
         costUsd: Number(item.estimatedCostUsd ?? item.cost ?? 0) || 0,
-        isFree: item.access === "Free" || Number(item.estimatedCostUsd ?? item.cost) === 0,
+        isFree: item.access === "Free" || Number(item.price ?? item.estimatedCostUsd ?? item.cost) === 0,
+        country: country.toLowerCase(),
         region: region.toLowerCase(),
         headquarters: hq.toLowerCase(),
         gradeFocus: gradeFocus.toLowerCase(),
+        coursesOffered,
+        coursesLower: coursesOffered.toLowerCase(),
+        coursesList,
+        isVerifiedProvider: Boolean(item.isVerifiedProvider || /^verified\b/i.test(accreditation)),
         website: item.website || "",
       },
     };
@@ -471,10 +652,12 @@ class RagMarketplaceService {
     const chunkTokensList = [];
 
     for (const doc of preparedDocs) {
-      const docChunkTokens = doc.chunks.map((chunk) => {
-        const tokens = addBigrams(tokenize(chunk.text));
-        return { chunk, tokens };
-      });
+      const docChunkTokens = Array.isArray(doc.precomputedChunkTokens)
+        ? doc.precomputedChunkTokens
+        : doc.chunks.map((chunk) => ({
+            chunkType: chunk.chunkType,
+            tokens: addBigrams(tokenize(chunk.text)),
+          }));
       chunkTokensList.push({ doc, docChunkTokens });
 
       const uniqueTermsInDoc = new Set();
@@ -514,12 +697,14 @@ class RagMarketplaceService {
     };
 
     const indexedDocs = chunkTokensList.map(({ doc, docChunkTokens }) => {
-      const chunkVectors = docChunkTokens.map(({ chunk, tokens }) => ({
-        chunkType: chunk.chunkType,
+      const chunkVectors = docChunkTokens.map(({ chunk, chunkType, tokens }) => ({
+        chunkType: chunkType || chunk?.chunkType,
         vector: toVector(tokens),
       }));
-      const fullVector = toVector(addBigrams(tokenize(doc.fullText)));
-      const denseVector = computeLocalDenseEmbedding(doc.fullText);
+      const fullVector = toVector(
+        Array.isArray(doc.fullBigrams) ? doc.fullBigrams : addBigrams(tokenize(doc.fullText))
+      );
+      const denseVector = doc.denseVector || computeLocalDenseEmbedding(doc.fullText);
       return {
         ...doc,
         chunkVectors,
@@ -614,7 +799,7 @@ class RagMarketplaceService {
    */
   async retrieveFromInternalIndex(
     stepCtx,
-    { s3Items = [], dbItems = [], datasetVersion = "none", dbSignature = null, retrievalMode = "hybrid", rankingMode = "baseline", returnMeta = false } = {}
+    { s3Items = [], dbItems = [], datasetVersion = "none", dbSignature = null, retrievalMode = "hybrid", rankingMode = "baseline", returnMeta = false, excludeIds = [] } = {}
   ) {
     const tRetrieveStart = Date.now();
     const computedDbSig = dbSignature || `${dbItems.length}`;
@@ -629,7 +814,14 @@ class RagMarketplaceService {
       vectorIndexHit = true;
     } else {
       const tIdxStart = Date.now();
-      const preparedS3 = s3Items.map((it) => this.prepareDocumentChunks(it, "s3_excel"));
+      const s3PrepSig = `${datasetVersion}::${s3Items.length}`;
+      let preparedS3;
+      if (this._s3PreparedCache && this._s3PreparedCache.sig === s3PrepSig) {
+        preparedS3 = this._s3PreparedCache.docs;
+      } else {
+        preparedS3 = s3Items.map((it) => this.prepareDocumentChunks(it, "s3_excel"));
+        this._s3PreparedCache = { sig: s3PrepSig, docs: preparedS3 };
+      }
       const preparedDb = dbItems.map((it) => this.prepareDocumentChunks(it, "mongodb"));
 
       // Deduplicate by id (MongoDB items take precedence over S3 items if same _id)
@@ -654,14 +846,48 @@ class RagMarketplaceService {
 
     const candidates = [];
 
-    for (const doc of index.indexedDocs) {
-      if (!this._passesMetadataFilters(doc, stepCtx)) continue;
-      if (!this._passesDomainGate(doc, stepCtx)) continue;
+    const SPECIALIZED_NON_US_EXAMS = new Set(["jee", "neet", "ielts", "toefl"]);
+    const stepCourseSignals = extractStepCourseSignals(stepCtx);
+    const excludeIdSet = new Set(Array.isArray(excludeIds) ? excludeIds.map((id) => String(id)) : []);
+    const queryTokens = tokenize(stepCtx.combinedText);
+    const queryBigrams = new Set(addBigrams(queryTokens).filter((t) => t.includes("_")));
+    const meaningfulQueryTokens = queryTokens.filter((t) => !GENERIC_LOW_SIGNAL_TOKENS.has(t));
+    const stepLower = stepCtx.combinedText.toLowerCase();
 
-      // Sparse TF-IDF + bigram cosine similarity
+    for (const doc of index.indexedDocs) {
+      if (excludeIdSet.has(doc.id)) continue;
+      if (!this._passesMetadataFilters(doc, stepCtx)) continue;
+
+      const isS3AcademicPrep =
+        doc.source === "s3_excel" &&
+        (!stepCtx.contentCategory || stepCtx.contentCategory === "academic");
+
+      let courseMatch = { hasCoursesData: false, matched: false, score: 0, ratio: 0, matchedCourses: [], matchedConcepts: [] };
+      if (isS3AcademicPrep && doc.metadata.coursesOffered) {
+        courseMatch = matchStepToCoursesOffered(stepCourseSignals, doc.metadata);
+        // Strictly require a real Courses Offered match for this step; unrelated steps yield 0 matches
+        if (!courseMatch.matched) continue;
+      }
+
+      const hasSpecializedExamOnly =
+        (stepCtx.detectedDomains || []).length > 0 &&
+        stepCtx.detectedDomains.every((d) => SPECIALIZED_NON_US_EXAMS.has(d));
+
+      if (!isS3AcademicPrep || (hasSpecializedExamOnly && !courseMatch.matched)) {
+        if (!this._passesDomainGate(doc, stepCtx)) continue;
+      }
+
+      // Sparse TF-IDF + bigram cosine similarity (Courses Offered chunk weighted highest)
       const chunkSims = doc.chunkVectors.map((cv) => {
         const sim = cosineSimilarity(queryVec, cv.vector);
-        const weight = cv.chunkType === "identity_services" ? 1.15 : cv.chunkType === "target_outcomes" ? 1.0 : 0.75;
+        const weight =
+          cv.chunkType === "courses_offered"
+            ? 1.35
+            : cv.chunkType === "identity_services"
+              ? 1.15
+              : cv.chunkType === "target_outcomes"
+                ? 1.0
+                : 0.75;
         return sim * weight;
       });
       const maxChunkSim = Math.max(...chunkSims, 0);
@@ -679,10 +905,7 @@ class RagMarketplaceService {
             : Math.min(1, 0.55 * tfidfScore + 0.45 * denseScore);
 
       // Minimum semantic threshold & Phase 3 Step-to-Resource Relevance Tiering
-      const queryTokens = tokenize(stepCtx.combinedText);
-      const queryBigrams = new Set(addBigrams(queryTokens).filter((t) => t.includes("_")));
-      const docBigrams = new Set(addBigrams(tokenize(doc.fullText)).filter((t) => t.includes("_")));
-      const meaningfulQueryTokens = queryTokens.filter((t) => !GENERIC_LOW_SIGNAL_TOKENS.has(t));
+      const docBigrams = doc.bigramSet || new Set();
       const exactTokenHits = queryTokens.filter((t) => doc.tokenSet ? doc.tokenSet.has(t) : doc.lowerFullText.includes(t)).length;
       const meaningfulTokenHits = meaningfulQueryTokens.filter((t) => doc.tokenSet ? doc.tokenSet.has(t) : doc.lowerFullText.includes(t)).length;
       let exactBigramHits = 0;
@@ -690,28 +913,31 @@ class RagMarketplaceService {
         if (docBigrams.has(bg)) exactBigramHits++;
       }
 
-      const minSemanticGate = mode === "dense" ? 0.50 : mode === "hybrid" ? 0.26 : 0.08;
-      if (mode === "hybrid" && tfidfScore === 0 && exactTokenHits === 0) {
-        continue;
-      }
-      // Do not treat a lone generic word (e.g. "management", "admissions", "university", "education") as sufficient evidence
-      if (meaningfulQueryTokens.length > 0 && meaningfulTokenHits === 0 && exactBigramHits === 0) {
-        continue;
-      }
-      // If all query tokens were generic (e.g. "Class 9 Science Learning Resources"), require strong multi-token or phrase match
-      if (meaningfulQueryTokens.length === 0 && exactTokenHits < 2 && exactBigramHits === 0 && tfidfScore < 0.38) {
-        continue;
-      }
-      // Title-only / empty-description records require stronger multi-token or TF-IDF evidence
-      if (doc.tokenSet && doc.tokenSet.size <= 6 && meaningfulTokenHits < 2 && tfidfScore < 0.40) {
-        continue;
-      }
-      if (semanticScore < minSemanticGate && (mode === "tfidf" ? exactTokenHits === 0 : exactTokenHits < 2)) {
-        continue;
+      // Apply strict lexical gates to non-S3 items; allow verified S3 US-prep directory items
+      // matching the requested layer + partner category to rank smoothly on academic steps.
+      if (!isS3AcademicPrep) {
+        const minSemanticGate = mode === "dense" ? 0.50 : mode === "hybrid" ? 0.26 : 0.08;
+        if (mode === "hybrid" && tfidfScore === 0 && exactTokenHits === 0) {
+          continue;
+        }
+        // Do not treat a lone generic word (e.g. "management", "admissions", "university", "education") as sufficient evidence
+        if (meaningfulQueryTokens.length > 0 && meaningfulTokenHits === 0 && exactBigramHits === 0) {
+          continue;
+        }
+        // If all query tokens were generic (e.g. "Class 9 Science Learning Resources"), require strong multi-token or phrase match
+        if (meaningfulQueryTokens.length === 0 && exactTokenHits < 2 && exactBigramHits === 0 && tfidfScore < 0.38) {
+          continue;
+        }
+        // Title-only / empty-description records require stronger multi-token or TF-IDF evidence
+        if (doc.tokenSet && doc.tokenSet.size <= 6 && meaningfulTokenHits < 2 && tfidfScore < 0.40) {
+          continue;
+        }
+        if (semanticScore < minSemanticGate && (mode === "tfidf" ? exactTokenHits === 0 : exactTokenHits < 2)) {
+          continue;
+        }
       }
 
       // Narrow program/degree mismatch guard (e.g., "Economics Program ..." must not match general "Career Confusion Counselling")
-      const stepLower = stepCtx.combinedText.toLowerCase();
       const itemTitleLower = String(doc.item?.name || doc.item?.title || "").toLowerCase();
       if (/\beconomics program\b/.test(itemTitleLower) && !/\beconomics\b/.test(stepLower)) {
         continue;
@@ -738,15 +964,37 @@ class RagMarketplaceService {
         }
       }
 
+      // Boost Courses Offered match strength + verified HQ/Branch providers + tier fit
+      let tierQualityBonus = 0;
+      if (isS3AcademicPrep) {
+        const rep = Number(doc.item?.reputationScore || doc.item?.placementRate || 0.9);
+        const verifiedBoost = doc.metadata.isVerifiedProvider ? 0.12 : 0;
+        const courseBoost = courseMatch.matched
+          ? Math.min(0.28, 0.10 + 0.18 * (courseMatch.ratio || 0))
+          : 0;
+        if (stepCtx.layer === "nano") {
+          tierQualityBonus = courseBoost + verifiedBoost + Math.min(0.16, Math.max(0, (rep - 0.85) * 1.0));
+        } else if (stepCtx.layer === "macro") {
+          const freeBoost = doc.metadata.isFree ? 0.05 : 0;
+          tierQualityBonus = courseBoost + verifiedBoost + 0.04 + freeBoost;
+        } else {
+          tierQualityBonus = courseBoost + verifiedBoost + 0.04;
+        }
+      }
+
       candidates.push({
         doc,
-        semanticSimilarity: Math.min(1, semanticScore + locationBonus),
+        semanticSimilarity: Math.min(1, Math.max(isS3AcademicPrep ? 0.30 : 0, semanticScore) + locationBonus + tierQualityBonus),
         tfidfScore,
         denseScore,
         exactTokenHits,
         meaningfulTokenHits,
         exactBigramHits,
-        matchTier,
+        matchTier: courseMatch.matched && courseMatch.ratio >= 0.5 ? "strong" : matchTier,
+        courseMatchScore: courseMatch.score || 0,
+        courseMatchRatio: courseMatch.ratio || 0,
+        matchedCourses: courseMatch.matchedCourses || [],
+        matchedConcepts: courseMatch.matchedConcepts || [],
       });
     }
 
@@ -755,9 +1003,21 @@ class RagMarketplaceService {
       return returnMeta ? { items: [], meta: { vectorIndexHit, vectorIndexingMs, retrievalMs } } : [];
     }
 
-    // Sort by semantic similarity; retain up to 120 top candidates PLUS any matching MongoDB items
+    // Sort by semantic similarity; retain balanced India + USA S3 candidates (up to 120) PLUS MongoDB items
     candidates.sort((a, b) => b.semanticSimilarity - a.semanticSimilarity);
-    const topPool = candidates.slice(0, 120);
+    const indiaCands = candidates.filter((c) => c.doc.source === "s3_excel" && c.doc.metadata.country === "india");
+    const nonIndiaS3Cands = candidates.filter((c) => c.doc.source === "s3_excel" && c.doc.metadata.country !== "india");
+    const nonS3Cands = candidates.filter((c) => c.doc.source !== "s3_excel");
+    let topPool;
+    if (indiaCands.length > 0 && nonIndiaS3Cands.length > 0) {
+      topPool = [
+        ...indiaCands.slice(0, 60),
+        ...nonIndiaS3Cands.slice(0, 60),
+        ...nonS3Cands.slice(0, 30),
+      ];
+    } else {
+      topPool = candidates.slice(0, 120);
+    }
     const poolIds = new Set(topPool.map((c) => c.doc.id));
     for (const cand of candidates.slice(120)) {
       if (cand.doc.source === "mongodb" && !poolIds.has(cand.doc.id)) {
@@ -828,6 +1088,11 @@ class RagMarketplaceService {
         relevanceScore,
         confidence,
         matchTier: cand.matchTier || "acceptable",
+        courseMatchScore: cand.courseMatchScore || 0,
+        courseMatchRatio: cand.courseMatchRatio || 0,
+        matchedCourses: cand.matchedCourses || [],
+        matchedConcepts: cand.matchedConcepts || [],
+        coursesOffered: cand.doc.metadata.coursesOffered || "",
         explanation: expl.explanation,
         explanationDetails: expl.explanationDetails,
       };
@@ -1729,6 +1994,9 @@ Sub-Segment: ${stepCtx.subSegment || stepCtx.studentProfile?.subSegment || ""}`;
 
     const dbItems = Array.isArray(options.dbItems) ? options.dbItems : [];
     const dbSignature = options.dbSignature || null;
+    const excludeIds = Array.isArray(payload.excludeIds)
+      ? payload.excludeIds
+      : (Array.isArray(options.excludeIds) ? options.excludeIds : []);
 
     // Retrieve & rerank from S3 + MongoDB via multiple targeted pulls
     const { items: internalRecs, meta: retrieveMeta, pullStats } = await this.retrieveMultiPullCandidates(stepCtx, {
@@ -1738,6 +2006,7 @@ Sub-Segment: ${stepCtx.subSegment || stepCtx.studentProfile?.subSegment || ""}`;
       dbSignature,
       retrievalMode,
       rankingMode,
+      excludeIds,
     }, candidatePoolLimit);
 
     let finalRecs = internalRecs.slice(0, candidatePoolLimit);
@@ -1942,9 +2211,48 @@ Sub-Segment: ${stepCtx.subSegment || stepCtx.studentProfile?.subSegment || ""}`;
       },
     };
   }
+
+  /**
+   * Pre-warms the Excel dataset and precomputed S3 document vectors in the background
+   * when Node.js boots so the first Marketplace open never hits a cold-start timeout.
+   */
+  async warmupIndex() {
+    if (this._warmupPromise) return this._warmupPromise;
+    this._warmupPromise = (async () => {
+      const t0 = Date.now();
+      try {
+        const s3Res = await s3MarketplaceService.getMarketplaceDataset();
+        const s3Items = s3Res?.items || [];
+        if (s3Items.length === 0) return;
+        const datasetVersion = s3Res?.metadata?.datasetVersion || "none";
+        const s3PrepSig = `${datasetVersion}::${s3Items.length}`;
+        if (!this._s3PreparedCache || this._s3PreparedCache.sig !== s3PrepSig) {
+          const preparedS3 = s3Items.map((it) => this.prepareDocumentChunks(it, "s3_excel"));
+          this._s3PreparedCache = { sig: s3PrepSig, docs: preparedS3 };
+        }
+        const sig = `${datasetVersion}::db:0::s3:${s3Items.length}`;
+        if (!this._vectorIndex) {
+          this._buildVectorIndex(this._s3PreparedCache.docs, sig);
+        }
+        console.info(`[RagMarketplace] Startup warmup ready: ${s3Items.length} rows indexed in ${Date.now() - t0}ms`);
+      } catch (err) {
+        console.warn(`[RagMarketplace] Startup warmup skipped: ${err.message}`);
+      } finally {
+        this._warmupPromise = null;
+      }
+    })();
+    return this._warmupPromise;
+  }
 }
 
 const ragMarketplaceService = new RagMarketplaceService();
+
+if (process.env.NODE_ENV !== "test" && process.env.DISABLE_RAG_WARMUP !== "true") {
+  const warmupTimer = setTimeout(() => {
+    ragMarketplaceService.warmupIndex().catch(() => {});
+  }, 1500);
+  if (typeof warmupTimer.unref === "function") warmupTimer.unref();
+}
 
 module.exports = {
   RagMarketplaceService,
@@ -1954,4 +2262,6 @@ module.exports = {
   tokenize,
   isBlockedIp,
   DOMAIN_CONCEPTS,
+  extractStepCourseSignals,
+  matchStepToCoursesOffered,
 };

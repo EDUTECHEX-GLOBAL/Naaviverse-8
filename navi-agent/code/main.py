@@ -5767,7 +5767,7 @@ async def api_get_activity_marketplace_recommendations(
     curriculum: Optional[str] = None,
     grade: Optional[str] = None,
     goal: Optional[str] = None,
-    limit: int = 6
+    limit: int = 12
 ):
     """
     Bridges Python Path Engine Marketplace requests to the authenticated Node.js
@@ -5792,7 +5792,11 @@ async def api_get_activity_marketplace_recommendations(
         }
 
     resolved_view = (view or ("macro" if budget_tier in ("free",) else ("nano" if budget_tier == "premium" else "micro"))).lower().strip()
-    resolved_budget = budget_tier if view is None else ("free" if resolved_view == "macro" else ("low_cost" if resolved_view == "micro" else "premium"))
+    resolved_budget = (
+        budget_tier
+        if (view is None and budget_tier != "standard")
+        else ("free_and_low" if resolved_view == "macro" else ("medium" if resolved_view == "micro" else "premium"))
+    )
     doc_profile = (doc or {}).get("profile") or {}
     resolved_content_cat = (
         content_category
@@ -5831,12 +5835,12 @@ async def api_get_activity_marketplace_recommendations(
         "curriculum": curriculum or act.get("curriculum") or doc_profile.get("curriculum") or "",
         "grade": grade or act.get("grade") or stage or act.get("academic_stage") or doc_profile.get("grade") or "",
         "stage": stage or act.get("academic_stage") or act.get("stage") or "",
-        "goal": goal or act.get("goal") or (doc or {}).get("goal") or "",
+        "goal": goal or act.get("goal") or (doc or {}).get("target_goal") or (doc or {}).get("goal") or "",
         "excludeIds": exclude_list,
-        "limit": max(1, min(limit, 20)),
+        "limit": max(1, min(limit, 30)),
     }
 
-    bridge_timeout = float(os.environ.get("NODE_MARKETPLACE_TIMEOUT_SEC", "12.0"))
+    bridge_timeout = float(os.environ.get("NODE_MARKETPLACE_TIMEOUT_SEC", "45.0"))
     try:
         async with httpx.AsyncClient(timeout=bridge_timeout) as http_client:
             resp = await http_client.post(
@@ -5900,17 +5904,47 @@ async def api_get_activity_marketplace_recommendations(
         item = dict(r)
         item["id"] = item.get("resourceId") or item.get("id")
         item["name"] = item.get("name") or item.get("title") or "Marketplace Resource"
-        item["provider"] = item.get("providerName") or item.get("provider") or None
-        raw_url = item.get("url")
+        item["provider"] = item.get("providerName") or item.get("provider") or item["name"]
+        raw_url = item.get("url") or item.get("website")
         item["url"] = raw_url if (isinstance(raw_url, str) and raw_url.startswith(("http://", "https://"))) else None
         item["source_url"] = item["url"]
-        item["cost_display"] = item.get("costDisplay") or ("Free" if item.get("price") == 0 else (f"{item.get('currency', 'INR')} {item.get('price')}" if item.get("price") is not None else "Price unavailable"))
-        item["why"] = " ".join(item.get("whyRecommended") or []) if isinstance(item.get("whyRecommended"), list) else (item.get("why") or "")
+
+        price_val = item.get("price")
+        currency = item.get("currency") or ("INR" if str(item.get("country") or "").lower() == "india" else ("USD" if item.get("dataset_source") == "s3" else None))
+        if price_val == 0:
+            item["cost_display"] = "Free"
+        elif isinstance(price_val, (int, float)) and currency == "USD":
+            item["cost_display"] = f"${price_val:,.0f}/yr"
+        elif isinstance(price_val, (int, float)) and currency == "INR":
+            item["cost_display"] = f"₹{price_val:,.0f}/yr"
+        elif item.get("costDisplay"):
+            item["cost_display"] = item["costDisplay"]
+        elif isinstance(price_val, (int, float)) and currency:
+            item["cost_display"] = f"{currency} {price_val:,.0f}"
+        else:
+            item["cost_display"] = "Price unavailable"
+
+        item["why"] = " ".join(item.get("whyRecommended") or []) if isinstance(item.get("whyRecommended"), list) else (item.get("why") or item.get("description") or "")
         item["why_recommended"] = item["why"]
         item["category"] = item.get("partnerCategory") or item.get("category") or "resource"
-        item["source_type"] = item.get("source_type") or "dataset"
+        hq_raw = str(item.get("headquarters") or "").strip()
+        hq_parts = [p.strip() for p in hq_raw.split(",")] if hq_raw else []
+        item["country"] = item.get("country")
+        item["city"] = item.get("city") or (hq_parts[0] if len(hq_parts) >= 1 else None)
+        item["state"] = item.get("state") or (", ".join(hq_parts[1:]) if len(hq_parts) >= 2 else None)
+        item["location"] = item.get("location") or (", ".join(p for p in [hq_raw, str(item.get("country") or "").strip()] if p) or None)
+        item["region"] = item.get("region")
+        item["accreditation"] = item.get("accreditation")
+        item["courses_offered"] = item.get("coursesOffered") or item.get("courses_offered")
+        item["matched_courses"] = item.get("matchedCourses") or item.get("matched_courses") or []
+        item["is_verified_provider"] = bool(item.get("isVerifiedProvider", False))
+        item["tier_label"] = item.get("tierLabel")
+        item["placement_rate"] = item.get("placementRate")
+        item["target_universities"] = item.get("targetUniversities")
+        item["headquarters"] = item.get("headquarters")
+        item["source_type"] = item.get("source_type") or "unknown"
         item["dataset_source"] = item.get("dataset_source")
-        item["verified"] = bool(item.get("verified", False))
+        item["verified"] = bool(item.get("verified", item.get("dataset_source") == "s3"))
         enriched_recs.append(item)
 
     return {
@@ -5921,6 +5955,11 @@ async def api_get_activity_marketplace_recommendations(
         "view": node_data.get("view", resolved_view),
         "budget_tier": node_data.get("budgetTier", resolved_budget),
         "counts": node_data.get("counts", {}),
+        "expert_guidance_required": bool(node_data.get("expertGuidanceRequired", len(enriched_recs) == 0)),
+        "expert_guidance_message": node_data.get("expertGuidanceMessage") or (
+            "No matching courses were found in our directory for this step. Please call with our experts so that they can guide you very well."
+            if len(enriched_recs) == 0 else None
+        ),
         "empty_reason": node_data.get("emptyReason"),
         "recommendations": enriched_recs,
         "status": "ok",

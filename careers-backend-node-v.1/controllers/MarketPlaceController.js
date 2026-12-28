@@ -1148,6 +1148,13 @@ function matchesViewTier(item, view, budgetTier, thresholdCfg = null) {
     if (expectedCredits === null) return false;
     return Number(item.creditCost ?? expectedCredits) === expectedCredits && item.url === null;
   }
+
+  // Verified S3 Excel items already carry balanced per-category layers from S3MarketplaceService:
+  // Macro = Free + Low Budget, Micro = Medium Budget, Nano = High Reputation & Premium Price
+  if (item.source_type === "dataset" && item.dataset_source === "s3" && ["macro", "micro", "nano"].includes(explicitLayer)) {
+    return explicitLayer === v;
+  }
+
   const priceInfo = resolvePriceAndCurrency(item.cost, item.price, item.currency);
   const numericCost = priceInfo.price;
   const accessLower = String(item.access || item.cost_display || "").toLowerCase();
@@ -1155,14 +1162,13 @@ function matchesViewTier(item, view, budgetTier, thresholdCfg = null) {
   const currency = priceInfo.currency;
   const cfg = thresholdCfg || getPriceThresholdConfig();
 
-  if (v === "macro" || budgetTier === "free") {
-    // Macro: free resources or generated guidance; never paid or unknown price
-    if (numericCost !== null && numericCost > 0) return false;
-    return isExplicitFree || item.source_type === "generated";
+  if (v === "macro") {
+    if (budgetTier === "free_only") return isExplicitFree;
+    return isExplicitFree || explicitLayer === "macro";
   }
 
   if (v === "micro") {
-    // Micro: affordable paid resources; currency-aware threshold (never compare INR vs USD)
+    // Micro: medium-budget paid resources; currency-aware threshold (never compare INR vs USD)
     if (isExplicitFree) return false;
     const maxForCurrency = currency === "USD" ? cfg.microMaxUsd : currency === "INR" ? cfg.microMaxInr : null;
     if (maxForCurrency !== null && numericCost !== null && numericCost > maxForCurrency) {
@@ -1172,7 +1178,7 @@ function matchesViewTier(item, view, budgetTier, thresholdCfg = null) {
   }
 
   if (v === "nano") {
-    // Nano: premium resources & 1-on-1 mentorship/advising; currency-aware threshold
+    // Nano: qualified / high-reputation & premium resources + 1-on-1 mentorship/advising
     if (isExplicitFree) return false;
     const roleCat = normalizePartnerCategory(item.category || item.role || "");
     const isOneOnOne = roleCat === "mentor" || /1-on-1|1:1|mentorship|advis|coaching/i.test(`${item.name || ""} ${item.description || ""}`);
@@ -1198,8 +1204,9 @@ function buildCandidateText(item = {}) {
   const metaGradeFocus = String(item.gradeFocus || item.metadata?.["Grade Focus"] || "");
   const metaServices = String(item.metadata?.["Services Offered"] || "");
   const metaNotes = String(item.metadata?.["Notes & Description"] || "");
+  const metaCourses = String(item.coursesOffered || item.rawColumns?.["Courses Offered"] || item.metadata?.["Courses Offered"] || "");
   const structuredDomain = String(item.domain || item.subject || item.category || "");
-  return `${item.name || item.title || ""} ${item.description || item.goal || ""} ${item.features || ""} ${item.outcomes || ""} ${structuredDomain} ${metaGradeFocus} ${metaServices} ${metaNotes}`.toLowerCase();
+  return `${item.name || item.title || ""} ${item.description || item.goal || ""} ${item.features || ""} ${item.outcomes || ""} ${metaCourses} ${structuredDomain} ${metaGradeFocus} ${metaServices} ${metaNotes}`.toLowerCase();
 }
 
 function buildStepText(stepContext = {}) {
@@ -1292,6 +1299,11 @@ function evaluateCategoryAndSubSegment(item, contentCategory, subSegment = "", s
 }
 
 function evaluateGradeAndStage(item, stepContext = {}, contentCategory = "academic") {
+  const isS3PrepRow = String(item.source || item.sourceType || "").toLowerCase().includes("s3");
+  const rawGradeFocus = String(item.gradeFocus || item.duration || item.rawColumns?.["Grade Focus"] || "").toLowerCase();
+  if (isS3PrepRow && contentCategory === "academic" && /grades?\s*9|grades?\s*10|grades?\s*11|grades?\s*12|high school|senior secondary/.test(rawGradeFocus)) {
+    return { allowed: true, reason: null, gradeMetadataMissing: false };
+  }
   const stepText = buildStepText(stepContext);
   const hay = buildCandidateText(item);
   const metaGradeFocus = String(item.gradeFocus || item.duration || item.metadata?.["Grade Focus"] || "").toLowerCase();
@@ -1444,8 +1456,14 @@ function evaluateTopicRelevance(item, stepContext = {}) {
       ? "closely_related"
       : "broad_subject";
 
-  // Reject completely unrelated items when the step has specific topic tokens and 0 signals matched
+  // Reject completely unrelated items when the step has specific topic tokens and 0 signals matched.
+  // Allow verified S3 rows ONLY if they genuinely matched the step via Courses Offered.
+  const isS3PrepRow = String(item.source || item.sourceType || "").toLowerCase().includes("s3");
+  const matchedCoursesArr = Array.isArray(item.matchedCourses) ? item.matchedCourses : [];
   if (stepTokens.length > 0 && matchedSignals.length === 0 && !exactPhraseMatch) {
+    if (isS3PrepRow && matchedCoursesArr.length > 0) {
+      return { allowed: true, reason: null, tier: "closely_related", matchedSignals: matchedCoursesArr.slice(0, 4) };
+    }
     return { allowed: false, reason: "unrelated_topic", tier: null, matchedSignals: [] };
   }
 
@@ -1460,6 +1478,49 @@ function passesContentCategoryIsolation(item, contentCategory, stepContext = {})
   const topicCheck = evaluateTopicRelevance(item, stepContext);
   if (!topicCheck.allowed) return false;
   return true;
+}
+
+// Server-side per-path, per-view, per-category step assignment tracker so
+// organizations shown on Step 1 never repeat on Step 2 (across tabs or page refreshes).
+const PATH_STEP_RESOURCE_BUCKETS = new Map();
+const MAX_TRACKED_PATH_BUCKETS = 500;
+
+function getPathBucketKey(pathId, view, partnerCategory) {
+  return `${String(pathId || "default").trim()}::${String(view || "macro").toLowerCase()}::${String(partnerCategory || "all").toLowerCase()}`;
+}
+
+function getOtherStepExcludedIds(bucketKey, currentStepId) {
+  const bucket = PATH_STEP_RESOURCE_BUCKETS.get(bucketKey);
+  if (!bucket) return { allOtherIds: new Set(), stepEntries: [] };
+  const allOtherIds = new Set();
+  const stepEntries = [];
+  const curKey = String(currentStepId || "").trim();
+  for (const [sid, ids] of bucket.entries()) {
+    if (sid !== curKey) {
+      stepEntries.push({ stepId: sid, ids });
+      for (const id of ids) allOtherIds.add(id);
+    }
+  }
+  return { allOtherIds, stepEntries };
+}
+
+function recordStepAssignedIds(bucketKey, currentStepId, resourceIds = [], mergeWithExisting = false) {
+  const curKey = String(currentStepId || "").trim();
+  if (!curKey || !Array.isArray(resourceIds) || resourceIds.length === 0) return;
+  if (!PATH_STEP_RESOURCE_BUCKETS.has(bucketKey)) {
+    if (PATH_STEP_RESOURCE_BUCKETS.size >= MAX_TRACKED_PATH_BUCKETS) {
+      const oldestKey = PATH_STEP_RESOURCE_BUCKETS.keys().next().value;
+      if (oldestKey !== undefined) PATH_STEP_RESOURCE_BUCKETS.delete(oldestKey);
+    }
+    PATH_STEP_RESOURCE_BUCKETS.set(bucketKey, new Map());
+  }
+  const bucket = PATH_STEP_RESOURCE_BUCKETS.get(bucketKey);
+  const nextSet = mergeWithExisting && bucket.has(curKey) ? new Set(bucket.get(curKey)) : new Set();
+  for (const id of resourceIds) {
+    if (id) nextSet.add(String(id));
+  }
+  bucket.delete(curKey);
+  bucket.set(curKey, nextSet);
 }
 
 // POST /api/marketplace/recommendations/internal-step (Service-to-Service from Python Path Engine)
@@ -1477,26 +1538,38 @@ const getInternalStepRecommendations = async (req, res) => {
     const subSegment = String(body.subSegment || body.sub_segment || "").trim();
     const partnerCategory = normalizePartnerCategory(body.partnerCategory || body.category || "");
     const view = String(body.view || body.layer || "macro").toLowerCase().trim();
-    const budgetTier = String(body.budgetTier || body.budget_tier || (view === "macro" ? "free" : view === "micro" ? "low_cost" : "premium")).toLowerCase().trim();
-    const limit = Math.max(1, Math.min(Number(body.limit) || 6, 20));
-    const excludeSet = new Set(Array.isArray(body.excludeIds) ? body.excludeIds.map((id) => String(id)) : []);
+    const budgetTier = String(
+      body.budgetTier || body.budget_tier || (view === "macro" ? "free_and_low" : view === "micro" ? "medium" : "premium")
+    ).toLowerCase().trim();
+    const limit = Math.max(1, Math.min(Number(body.limit) || 12, 30));
+    const bucketKey = getPathBucketKey(body.pathId, view, partnerCategory);
+    const clientExcludeIds = Array.isArray(body.excludeIds) ? body.excludeIds.map((id) => String(id)) : [];
+    const { allOtherIds: serverOtherStepIds, stepEntries: otherStepEntries } = getOtherStepExcludedIds(bucketKey, body.stepId);
+    const existingSelfIds = PATH_STEP_RESOURCE_BUCKETS.get(bucketKey)?.get(String(body.stepId || "").trim()) || new Set();
+    const isSingleCardRegen = clientExcludeIds.some((id) => existingSelfIds.has(id));
+    let excludeSet = new Set([...clientExcludeIds, ...serverOtherStepIds]);
     const thresholdCfg = getPriceThresholdConfig();
 
     const { items: dbItems, dbSignature, cacheHit: mongoCacheHit } = await loadCachedDbMarketplaceItems(view);
 
     const ragPayload = {
-        step: {
-          _id: body.stepId || undefined,
-          title: stepTitle,
-          description: stepDescription,
-          subject: body.subject || "",
-          examType: body.examType || body.exam || "",
-          curriculum: body.curriculum || "",
-          grade: body.grade || body.stage || "",
-          goal: body.goal || "",
-          destination: body.destination || "",
-          domain: body.domain || "",
-        },
+      step: {
+        _id: body.stepId || undefined,
+        title: stepTitle,
+        description: stepDescription,
+        subject: body.subject || "",
+        examType: body.examType || body.exam || "",
+        curriculum: body.curriculum || "",
+        grade: body.grade || body.stage || "",
+        goal: body.goal || "",
+        destination: body.destination || "",
+        domain: body.domain || "",
+        category: partnerCategory || "",
+        requiredResourceType: partnerCategory || "",
+        contentCategory,
+      },
+      category: partnerCategory || "",
+      contentCategory,
       studentProfile: {
         activeSegment: contentCategory,
         subSegment,
@@ -1507,13 +1580,32 @@ const getInternalStepRecommendations = async (req, res) => {
       layer: view,
       limit,
       topK: Math.min(120, Math.max(limit * 15, 80)),
+      excludeIds: Array.from(excludeSet),
       allowExternal: false, // Phase 6.6.3: run dataset filtering first, then orchestrate fallback if needed
     };
 
-    const ragResult = await ragMarketplaceService.recommendForStep(
+    let ragResult = await ragMarketplaceService.recommendForStep(
       ragPayload,
-      { dbItems, dbSignature, mongoCacheHit, allowExternal: false }
+      { dbItems, dbSignature, mongoCacheHit, allowExternal: false, excludeIds: Array.from(excludeSet) }
     );
+
+    // Pool wrap-around guard (for 223-step roadmaps): if cross-step exclusions exhausted every matching org
+    // in this tier, retry while still keeping the most recent neighboring steps excluded so adjacent steps
+    // never share organizations. Truly unrelated steps will still return 0 matches -> Expert Guidance card.
+    if ((!Array.isArray(ragResult.recommendations) || ragResult.recommendations.length === 0) && excludeSet.size > 0 && !isSingleCardRegen) {
+      const recentStepsExclude = new Set();
+      for (const entry of otherStepEntries.slice(-2)) {
+        for (const id of entry.ids) recentStepsExclude.add(id);
+      }
+      if (recentStepsExclude.size < excludeSet.size) {
+        excludeSet = recentStepsExclude;
+        ragPayload.excludeIds = Array.from(excludeSet);
+        ragResult = await ragMarketplaceService.recommendForStep(
+          ragPayload,
+          { dbItems, dbSignature, mongoCacheHit, allowExternal: false, excludeIds: Array.from(excludeSet) }
+        );
+      }
+    }
 
     const stepCtx = {
       stepTitle,
@@ -1558,6 +1650,26 @@ const getInternalStepRecommendations = async (req, res) => {
           : "dataset";
       const dataset_source = source_type === "dataset" ? (rawSource.includes("s3") ? "s3" : "mongodb") : null;
 
+      // Block stale MongoDB items hardcoded to a different target university (e.g. Case Western when goal is Minnesota)
+      if (dataset_source === "mongodb") {
+        const goalLower = String(stepCtx.goal || "").toLowerCase();
+        const itemText = `${raw.name || ""} ${raw.description || ""} ${raw.goal || ""} ${raw.why || ""}`.toLowerCase();
+        const mentionedUnis = itemText.match(/\b[a-z]+(?:\s+[a-z]+){0,3}\s+university\b/g) || [];
+        if (goalLower && mentionedUnis.length > 0) {
+          const hasMismatchedUni = mentionedUnis.some((uni) => {
+            if (uni.includes("target university") || uni.includes("us university") || uni.includes("top university")) {
+              return false;
+            }
+            const uniCore = uni.replace(/\buniversity\b/, "").trim();
+            return uniCore.length >= 3 && !goalLower.includes(uniCore);
+          });
+          if (hasMismatchedUni) {
+            recordRejection(itemName, "stale_university_mismatch");
+            return false;
+          }
+        }
+      }
+
       if (source_type === "generated" && !["macro", "micro", "nano"].includes(view)) {
         recordRejection(itemName, "view_or_price_ineligible");
         return false;
@@ -1592,13 +1704,22 @@ const getInternalStepRecommendations = async (req, res) => {
 
       const genCreditCost = view === "macro" ? 0 : view === "micro" ? 2 : 4;
       const genCostDisplay = view === "macro" ? "Free" : `${genCreditCost} Naavi Credits`;
+      const inferredS3Currency =
+        raw.currency ||
+        raw.rawColumns?.Currency ||
+        (String(raw.country || raw.rawColumns?.Country || "").toLowerCase() === "india" ? "INR" : (dataset_source === "s3" ? "USD" : null));
       const priceInfo = source_type === "generated"
         ? { price: view === "macro" ? 0 : null, rawPrice: view === "macro" ? "0" : genCostDisplay, costDisplay: genCostDisplay, currency: null, currencyUnknown: false }
-        : resolvePriceAndCurrency(raw.cost, raw.price, raw.currency, {
-          source: dataset_source || rawSource,
-          country: raw.country,
-          region: raw.region || raw.usRegion || raw.metadata?.["US Region"],
-        });
+        : resolvePriceAndCurrency(
+          raw.cost,
+          raw.price ?? raw.estimatedCostUsd,
+          inferredS3Currency,
+          {
+            source: dataset_source || rawSource,
+            country: raw.country || raw.rawColumns?.Country || (dataset_source === "s3" ? "USA" : ""),
+            region: raw.region || raw.usRegion || raw.rawColumns?.Region || raw.metadata?.["US Region"],
+          }
+        );
       const rawUrl = source_type === "generated" ? null : (raw.external_url || raw.url || raw.website || null);
       const validUrl = rawUrl && /^https?:\/\//i.test(String(rawUrl).trim()) ? String(rawUrl).trim() : null;
       const normUrl = validUrl ? validUrl.replace(/\/+$/, "").toLowerCase() : null;
@@ -1640,7 +1761,33 @@ const getInternalStepRecommendations = async (req, res) => {
         currency: priceInfo.currency,
         currencyUnknown: priceInfo.currencyUnknown,
         url: validUrl,
-        providerName: source_type === "generated" ? null : (raw.provider || raw.partnerName || raw.organization || null),
+        providerName: source_type === "generated" ? null : (raw.provider || raw.partnerName || raw.organization || itemName),
+        country: raw.country || raw.rawColumns?.Country || null,
+        city: (() => {
+          const hq = String(raw.headquarters || raw.rawColumns?.["Headquarters (City, State)"] || "").trim();
+          return hq.includes(",") ? hq.split(",")[0].trim() : (hq || null);
+        })(),
+        state: (() => {
+          const hq = String(raw.headquarters || raw.rawColumns?.["Headquarters (City, State)"] || "").trim();
+          return hq.includes(",") ? hq.split(",").slice(1).join(",").trim() : null;
+        })(),
+        location: (() => {
+          const hq = String(raw.headquarters || raw.rawColumns?.["Headquarters (City, State)"] || "").trim();
+          const c = String(raw.country || raw.rawColumns?.Country || "").trim();
+          return [hq, c].filter(Boolean).join(", ") || null;
+        })(),
+        region: raw.region || raw.usRegion || raw.rawColumns?.Region || null,
+        accreditation: raw.accreditation || raw.rawColumns?.["Accreditation / Trust Signal"] || null,
+        coursesOffered: raw.coursesOffered || raw.rawColumns?.["Courses Offered"] || null,
+        matchedCourses: Array.isArray(raw.matchedCourses) ? raw.matchedCourses : [],
+        courseMatchScore: Number(raw.courseMatchScore || 0),
+        isVerifiedProvider: Boolean(raw.isVerifiedProvider || /^verified\b/i.test(String(raw.accreditation || raw.rawColumns?.["Accreditation / Trust Signal"] || ""))),
+        estimatedCostUsd: raw.estimatedCostUsd ?? (priceInfo.currency === "INR" && priceInfo.price !== null ? Math.round((priceInfo.price / 84) * 100) / 100 : priceInfo.price),
+        reputationScore: raw.reputationScore ?? null,
+        tierLabel: raw.tierLabel || (view === "macro" ? (priceInfo.price === 0 ? "Free Tier" : "Low Budget") : view === "micro" ? "Medium Budget" : "Premium & High Reputation"),
+        placementRate: raw.placementRate ?? null,
+        targetUniversities: raw.outcomes || raw.rawColumns?.["Target Universities"] || raw.rawColumns?.["Target US Universities"] || null,
+        headquarters: raw.headquarters || raw.rawColumns?.["Headquarters (City, State)"] || null,
         source_type,
         dataset_source,
         verified: source_type === "external" ? Boolean(raw.verified) : source_type === "dataset",
@@ -1689,7 +1836,8 @@ const getInternalStepRecommendations = async (req, res) => {
     let externalVerifiedCount = 0;
     let externalRejectedCount = 0;
     let externalRejectionReasons = {};
-    const allowExternal = body.allowExternal !== false;
+    // Groq external organization recommendations disabled in Marketplace
+    const allowExternal = false;
 
     const ragStepCtx = ragMarketplaceService.extractStepContext
       ? ragMarketplaceService.extractStepContext(ragPayload)
@@ -1698,7 +1846,13 @@ const getInternalStepRecommendations = async (req, res) => {
     ragStepCtx.subSegment = subSegment;
     ragStepCtx.stage = body.stage || "";
 
-    if (freshCandidates.length < limit && allowExternal) {
+    const minDatasetCoverage = Math.min(3, limit);
+    // If an academic step has 0 course matches in our directory, it is unrelated to available courses:
+    // skip external/Groq fabrication and direct the student to call with our experts instead.
+    const noCourseMatchForAcademicStep = contentCategory === "academic" && freshCandidates.length === 0;
+
+    // Only invoke External fallback when dataset has partial matches below minimum coverage (never on 0-match unrelated steps)
+    if (!noCourseMatchForAcademicStep && freshCandidates.length < minDatasetCoverage && allowExternal) {
       externalAttempted = true;
       const hasGroq = typeof ragMarketplaceService._getGroqClient === "function" ? Boolean(ragMarketplaceService._getGroqClient()) : true;
       if (!hasGroq) {
@@ -1741,24 +1895,25 @@ const getInternalStepRecommendations = async (req, res) => {
       }
     }
 
-    // Phase 6.6.5: Step-Specific Naavi AI-Generated Fallback across Macro (Free), Micro (2 Credits), Nano (4 Credits)
+    // Only invoke Groq AI generation fallback if dataset + verified external still fall below minimum coverage
     let generationAttempted = false;
     let generationStatus = "not_needed";
     let generatedCount = 0;
     let generationFailureReason = null;
     let generationMetrics = { ms: 0, retries: 0, timedOut: false, partialPreserved: false, model: null };
-    const allowGenerated = body.allowGenerated !== false;
-    const targetGeneratedCount = 2;
+    // Groq AI-generated organization recommendations disabled in Marketplace
+    const allowGenerated = false;
 
-    if (allowGenerated) {
+    if (!noCourseMatchForAcademicStep && allowGenerated && freshCandidates.length < minDatasetCoverage) {
       if (!["macro", "micro", "nano"].includes(view)) {
         generationStatus = "invalid_view_for_generation";
       } else {
         generationAttempted = true;
+        const needed = Math.min(2, limit - freshCandidates.length);
         try {
           const genRes = await ragMarketplaceService.generateStepSpecificResources(ragStepCtx, {
             view,
-            count: Math.min(targetGeneratedCount, limit),
+            count: needed,
             timeoutMs: Number(body.generationTimeoutMs ?? process.env.RAG_GENERATION_TIMEOUT_MS ?? 7000),
           });
           generationStatus = genRes.status || "generation_failed";
@@ -1771,7 +1926,7 @@ const getInternalStepRecommendations = async (req, res) => {
             model: genRes.model || null,
           };
           for (const genRaw of genRes.items || []) {
-            if (generatedCount >= targetGeneratedCount) break;
+            if (generatedCount >= needed) break;
             if (evaluateAndAddCandidate(genRaw, "generated")) {
               generatedCount += 1;
             }
@@ -1783,16 +1938,80 @@ const getInternalStepRecommendations = async (req, res) => {
       }
     }
 
-    // Balance final slice up to `limit` while preserving verified dataset/external first
-    // and retaining up to 2 Naavi AI-generated resources when available
-    const nonGenCandidates = freshCandidates.filter((r) => r.source_type !== "generated");
-    const genCandidates = freshCandidates.filter((r) => r.source_type === "generated").slice(0, 2);
-    let filtered;
-    if (genCandidates.length > 0 && nonGenCandidates.length + genCandidates.length > limit) {
-      const nonGenCap = Math.max(2, limit - genCandidates.length);
-      filtered = [...nonGenCandidates.slice(0, nonGenCap), ...genCandidates].slice(0, limit);
+    // Build final balanced dataset-first slice (comparing USD-equivalent cost across USA + India
+    // and prioritizing Verified HQ / Verified Branch providers ahead of regional directory entries):
+    // - Macro: mix of Free ($0 / ₹0) + Low-Budget S3 rows
+    // - Micro: Medium-Budget S3 rows (verified providers first)
+    // - Nano:  High-Reputation / Premium-Price S3 rows (verified HQ & top placement first)
+    const s3Rows = freshCandidates.filter((r) => r.source_type === "dataset" && r.dataset_source === "s3");
+    const freeDbRows = freshCandidates.filter((r) => r.source_type === "dataset" && r.dataset_source === "mongodb" && r.price === 0);
+    const paidDbRows = freshCandidates.filter((r) => r.source_type === "dataset" && r.dataset_source === "mongodb" && r.price !== 0);
+    const extRows = freshCandidates.filter((r) => r.source_type === "external");
+    const genRows = freshCandidates.filter((r) => r.source_type === "generated");
+
+    const usdFee = (r) => Number(r.estimatedCostUsd ?? r.price ?? 0) || 0;
+    const verifiedRank = (r) => (r.isVerifiedProvider ? 1 : 0);
+
+    const interleaveByCountry = (rows) => {
+      const indiaList = rows.filter((r) => String(r.country || "").toLowerCase() === "india");
+      const usaList = rows.filter((r) => String(r.country || "").toLowerCase() !== "india");
+      if (indiaList.length === 0 || usaList.length === 0) return rows;
+      const blended = [];
+      const maxLen = Math.max(indiaList.length, usaList.length);
+      for (let i = 0; i < maxLen; i++) {
+        if (i < indiaList.length) blended.push(indiaList[i]);
+        if (i < usaList.length) blended.push(usaList[i]);
+      }
+      return blended;
+    };
+
+    const courseScore = (r) => Number(r.courseMatchScore || 0);
+
+    if (view === "macro") {
+      const s3Free = interleaveByCountry(
+        s3Rows
+          .filter((r) => Number(r.price) === 0)
+          .sort((a, b) => courseScore(b) - courseScore(a) || verifiedRank(b) - verifiedRank(a) || (Number(b.relevanceScore) || 0) - (Number(a.relevanceScore) || 0))
+      );
+      const s3LowPaid = interleaveByCountry(
+        s3Rows
+          .filter((r) => Number(r.price) !== 0)
+          .sort((a, b) => courseScore(b) - courseScore(a) || verifiedRank(b) - verifiedRank(a) || usdFee(a) - usdFee(b) || (Number(b.relevanceScore) || 0) - (Number(a.relevanceScore) || 0))
+      );
+      const freeS3Quota = Math.min(s3Free.length, Math.max(2, Math.floor(limit / 3)));
+      s3Rows.splice(0, s3Rows.length, ...s3Free.slice(0, freeS3Quota), ...s3LowPaid, ...s3Free.slice(freeS3Quota));
+    } else if (view === "nano") {
+      const sortedNano = interleaveByCountry(
+        s3Rows.sort((a, b) =>
+          courseScore(b) - courseScore(a) ||
+          verifiedRank(b) - verifiedRank(a) ||
+          (Number(b.reputationScore || b.placementRate) || 0) - (Number(a.reputationScore || a.placementRate) || 0) ||
+          usdFee(b) - usdFee(a)
+        )
+      );
+      s3Rows.splice(0, s3Rows.length, ...sortedNano);
     } else {
-      filtered = freshCandidates.slice(0, limit);
+      const sortedMicro = interleaveByCountry(
+        s3Rows.sort((a, b) =>
+          courseScore(b) - courseScore(a) ||
+          verifiedRank(b) - verifiedRank(a) ||
+          (Number(b.relevanceScore) || 0) - (Number(a.relevanceScore) || 0)
+        )
+      );
+      s3Rows.splice(0, s3Rows.length, ...sortedMicro);
+    }
+
+    let ordered;
+    if (view === "macro") {
+      const freeQuota = Math.min(1, freeDbRows.length);
+      ordered = [...s3Rows, ...freeDbRows.slice(0, freeQuota), ...paidDbRows, ...freeDbRows.slice(freeQuota)];
+    } else {
+      ordered = [...s3Rows, ...paidDbRows, ...freeDbRows];
+    }
+
+    const filtered = ordered.slice(0, limit);
+    if (filtered.length > 0 && body.stepId) {
+      recordStepAssignedIds(bucketKey, body.stepId, filtered.map((r) => r.id), isSingleCardRegen);
     }
     const totalRejectedCount = Object.values(rejectionReasonCounts).reduce((a, b) => a + b, 0);
     const finalCounts = {
@@ -1868,7 +2087,13 @@ const getInternalStepRecommendations = async (req, res) => {
       budgetTier,
       recommendations: filtered,
       counts: finalCounts,
-      emptyReason: filtered.length === 0 ? `No verified ${view} resources matched this ${contentCategory} step.` : null,
+      expertGuidanceRequired: filtered.length === 0,
+      expertGuidanceMessage: filtered.length === 0
+        ? "No matching courses were found in our directory for this step. Please call with our experts so that they can guide you very well."
+        : null,
+      emptyReason: filtered.length === 0
+        ? "No matching courses were found in our directory for this step. Please call with our experts so that they can guide you very well."
+        : null,
       thresholdConfigStatus: {
         microMaxInrConfigured: thresholdCfg.microMaxInr !== null,
         microMaxUsdConfigured: thresholdCfg.microMaxUsd !== null,
@@ -1918,6 +2143,7 @@ const getSmartStepRecommendations = async (req, res) => {
       dbItems,
       dbSignature,
       mongoCacheHit,
+      allowExternal: false,
     });
 
     return res.json({
@@ -2006,8 +2232,8 @@ const getPathwayMarketplaceRecommendations = async (req, res) => {
 
     const { items: dbItems, dbSignature, cacheHit: mongoCacheHit } = await loadCachedDbMarketplaceItems(layer);
     const result = await ragMarketplaceService.recommendForPathway(
-      { ...body, pathId, steps: gatedSteps, studentProfile, layer },
-      { dbItems, dbSignature, mongoCacheHit }
+      { ...body, pathId, steps: gatedSteps, studentProfile, layer, allowExternal: false },
+      { dbItems, dbSignature, mongoCacheHit, allowExternal: false }
     );
 
     return res.json({
