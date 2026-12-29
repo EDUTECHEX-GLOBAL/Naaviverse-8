@@ -96,10 +96,17 @@ const UserProfile = () => {
         } catch {}
 
         const isComplete =
+          result?.isProfileCompleted === true ||
           data.isProfileCompleted === true ||
-          (Number(data.user_level) >= 3 &&
-           data.name && data.username && data.phoneNumber &&
-           data.school);
+          (Number(data.user_level) >= 3 && Boolean(data.personality)) ||
+          Boolean(
+            data.name &&
+            data.country &&
+            data.city &&
+            data.school &&
+            data.grade &&
+            data.personality
+          );
 
         setShowCreation(!isComplete);
         await checkApprovalStatus(email, data);
@@ -146,6 +153,10 @@ const UserProfile = () => {
         setRejectionReason(reason);
         setApprovalStatus("rejected");
         updateUserLocalStorage("rejected");
+      } else if (liveStatus === "deactivated") {
+        setRejectionReason(reason);
+        setApprovalStatus("deactivated");
+        updateUserLocalStorage("deactivated");
       } else if (liveStatus === "pending") {
         setApprovalStatus("pending");
         updateUserLocalStorage("pending");
@@ -197,8 +208,7 @@ const UserProfile = () => {
     );
   }
 
-  // ── Block unapproved users: must only see "Waiting for Super Admin Approval" screen ──
-  if (approvalStatus !== "approved") {
+  const renderBlockedScreen = () => {
     const rawUser = getUserFromStorage() || {};
     const userEmail = rawUser?.email || "";
     return (
@@ -211,7 +221,10 @@ const UserProfile = () => {
           import('../../components/LogoutModal/LogoutManager').then(({ triggerLogout }) => {
             triggerLogout(() => {
               localStorage.removeItem("user");
+              localStorage.removeItem("userProfile");
+              localStorage.removeItem("userType");
               localStorage.removeItem("loginEmail");
+              localStorage.removeItem("authToken");
               localStorage.removeItem("token");
               navigate("/login");
             });
@@ -219,9 +232,14 @@ const UserProfile = () => {
         }}
       />
     );
+  };
+
+  // ── Rejected / Deactivated users are immediately blocked ─────────────────
+  if (approvalStatus === "rejected" || approvalStatus === "deactivated") {
+    return renderBlockedScreen();
   }
 
-  // ── Profile creation flow ────────────────────────────────────────────────
+  // ── Mandatory Profile Creation Flow BEFORE Pending Approval Gate ──────────
   if (showCreation) {
     return (
       <div className="dashboard-main">
@@ -242,6 +260,11 @@ const UserProfile = () => {
         <ToastContainer position="bottom-right" />
       </div>
     );
+  }
+
+  // ── After profile submission, unapproved users must wait on Approval Screen ──
+  if (approvalStatus !== "approved") {
+    return renderBlockedScreen();
   }
 
   // ── Determine if read-only (pending or rejected) ─────────────────────────

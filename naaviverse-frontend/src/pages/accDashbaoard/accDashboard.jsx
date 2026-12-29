@@ -129,7 +129,7 @@ const AccDashboard = () => {
     try {
       const currentPartner = getPartner();
       if (!currentPartner || !currentPartner.email) return "";
-      const isInternal = currentPartner.creationSource === "admin_created" || String(currentPartner.partnerType).toLowerCase() === "internal";
+      const isInternal = currentPartner.creationSource === "admin_created";
       if (isInternal) return "approved";
       return currentPartner.approvalStatus || "";
     } catch {
@@ -151,14 +151,14 @@ const AccDashboard = () => {
           return;
         }
 
-        const isInternal = currentPartner?.creationSource === "admin_created" || String(currentPartner?.partnerType).toLowerCase() === "internal";
+        const isInternal = currentPartner?.creationSource === "admin_created";
         if (isInternal) {
           if (isMounted) setPartnerApprovalStatus("approved");
           return;
         }
 
         let liveStatus = currentPartner?.approvalStatus || "pending";
-        let reason = "";
+        let reason = currentPartner?.rejectionReason || "";
         try {
           const res = await axios.get(`${BASE_URL}/api/approvals/status?email=${encodeURIComponent(email)}&role=Partner`);
           if (res.data?.data?.status) {
@@ -169,11 +169,35 @@ const AccDashboard = () => {
           console.warn("Could not fetch partner approval status:", e?.message);
         }
 
+        let isProfileComplete = true;
+        if (liveStatus !== "approved" && liveStatus !== "rejected" && liveStatus !== "deactivated") {
+          try {
+            const profileRes = await axios.get(`${BASE_URL}/api/partner/get?email=${encodeURIComponent(email)}`);
+            const raw = profileRes.data?.data || {};
+            isProfileComplete =
+              profileRes.data?.profileIncomplete === false ||
+              Boolean(
+                raw.businessName &&
+                String(raw.businessName).trim() !== "" &&
+                Boolean(raw.firstName || raw.city || raw.street || raw.website || raw.phone || raw.phoneNumber)
+              );
+          } catch (_) {}
+        }
+
         if (isMounted) {
           setPartnerApprovalStatus(liveStatus);
           setPartnerRejectionReason(reason);
-          const updated = { ...currentPartner, approvalStatus: liveStatus };
+          const updated = {
+            ...currentPartner,
+            approvalStatus: liveStatus,
+            rejectionReason: reason,
+            profileCreated: isProfileComplete,
+          };
           localStorage.setItem("partner", JSON.stringify(updated));
+
+          if (!isProfileComplete && liveStatus !== "approved" && liveStatus !== "rejected" && liveStatus !== "deactivated") {
+            navigate("/dashboard/accountants/profile", { replace: true });
+          }
         }
       } catch (err) {
         console.error("Partner approval check error:", err);
@@ -1881,7 +1905,9 @@ const AccDashboard = () => {
           import('../../components/LogoutModal/LogoutManager').then(({ triggerLogout }) => {
             triggerLogout(() => {
               localStorage.removeItem("partner");
+              localStorage.removeItem("userType");
               localStorage.removeItem("loginEmail");
+              localStorage.removeItem("authToken");
               localStorage.removeItem("token");
               navigate("/login");
             });

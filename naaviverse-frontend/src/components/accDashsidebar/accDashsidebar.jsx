@@ -311,11 +311,9 @@ const AccDashsidebar = ({ isNotOnMainPage, handleChangeAccDashsidebar, admin, ac
           <div
             className="partner-profile-row"
             onClick={() => {
-              if (!isLocked) {
-                navigate("/dashboard/accountants/profile");
-                setaccsideNav("Profile");
-                handleSidebarClose();
-              }
+              navigate("/dashboard/accountants/profile");
+              setaccsideNav("Profile");
+              handleSidebarClose();
             }}
           >
             <div className="partner-profile-info">

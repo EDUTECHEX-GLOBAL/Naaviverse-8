@@ -1,6 +1,71 @@
 const userModel = require('../models/UsersModel');
 const VaultTransaction = require('../models/VaultTransactionModel');
+const Approval = require('../models/ApprovalModel');
 const { validatePersonName } = require('../utils/emailValidator');
+
+const escapeRegex = (val) => String(val || "").trim().replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&");
+
+const buildEmailRegex = (email) => new RegExp(`^${escapeRegex(email)}$`, "i");
+
+const isUserBlockedOrRejected = (user, approval) => {
+    if (!user) return false;
+    return Boolean(
+        user.isBlocked ||
+        user.status === "inactive" ||
+        user.status === "rejected" ||
+        user.accountStatus === "inactive" ||
+        approval?.status === "rejected" ||
+        approval?.status === "deactivated"
+    );
+};
+
+const syncUserApprovalRecord = async (user) => {
+    if (!user || !user.email) return null;
+    const emailRegex = buildEmailRegex(user.email);
+    const existing = await Approval.findOne({ email: { $regex: emailRegex }, role: "User" });
+
+    const profileFields = {
+        businessName: user.name || user.username || "",
+        firstName: user.name || user.username || "",
+        country: user.country || "",
+        type: user.userType || "student",
+        phone: user.phoneNumber || "",
+        phoneNumber: user.phoneNumber || "",
+        city: user.city || "",
+        state: user.state || "",
+        pincode: user.postalCode || "",
+    };
+
+    if (!existing) {
+        const initialStatus = user.status === "active" || user.status === "approved"
+            ? "approved"
+            : user.status === "rejected"
+            ? "rejected"
+            : user.status === "inactive" || user.accountStatus === "inactive"
+            ? "deactivated"
+            : "pending";
+        return Approval.create({
+            role: "User",
+            email: user.email.trim().toLowerCase(),
+            ...profileFields,
+            status: initialStatus,
+            date: new Date().toLocaleDateString("en-US", {
+                weekday: "short", month: "short", day: "numeric", year: "numeric",
+            }),
+        });
+    }
+
+    const updateSet = { ...profileFields };
+    if (existing.status !== "approved" && existing.status !== "rejected" && existing.status !== "deactivated") {
+        updateSet.status = "pending";
+    }
+    return Approval.findOneAndUpdate(
+        { _id: existing._id },
+        { $set: updateSet },
+        { new: true }
+    );
+};
+
 // Controller to add or update profile data
 const addUserProfile = async (req, res) => {
     try {
@@ -12,10 +77,24 @@ const addUserProfile = async (req, res) => {
             req.body.name = nameVal.cleanName;
         }
 
-        // Check if the user already exists by email
-        let user = await userModel.findOne({ email: req.body.email });
+        const cleanEmail = (req.body.email || "").trim().toLowerCase();
+        // Check if the user already exists by email (case-insensitive)
+        let user = cleanEmail
+            ? await userModel.findOne({ email: { $regex: buildEmailRegex(cleanEmail) } })
+            : null;
 
         if (user) {
+            const existingApproval = user.email
+                ? await Approval.findOne({ email: { $regex: buildEmailRegex(user.email) }, role: "User" })
+                : null;
+            if (isUserBlockedOrRejected(user, existingApproval)) {
+                return res.status(403).json({
+                    status: false,
+                    approvalStatus: existingApproval?.status || (user.status === "rejected" ? "rejected" : "deactivated"),
+                    message: "Account is rejected or deactivated and cannot be modified",
+                });
+            }
+
             // User exists, update missing profile fields
             let profileUpdated = false;
 
@@ -34,7 +113,7 @@ const addUserProfile = async (req, res) => {
             });
 
             if (!user.profileComplete) {
-                user.user_level = 1;
+                if ((user.user_level || 0) < 1) user.user_level = 1;
                 user.profileComplete = true;
                 profileUpdated = true;
 
@@ -62,33 +141,21 @@ const addUserProfile = async (req, res) => {
                 }
             }
 
+            // Never auto-approve on profile submission
+            if (user.status !== "active" && user.status !== "approved") {
+                user.status = "pending";
+                user.accountStatus = "pending";
+            }
+
             // Save updated user details if any field was modified
             if (profileUpdated) {
                 await user.save();
                 console.log('User profile updated:', user);  // Debugging line
 
                 // Sync to Approval collection
+                let syncedApproval = existingApproval;
                 try {
-                    const Approval = require('../models/ApprovalModel');
-                    if (user.email) {
-                        await Approval.findOneAndUpdate(
-                            { email: { $regex: new RegExp(`^${user.email.trim().replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&")}$`, "i") }, role: "User" },
-                            {
-                                $set: {
-                                    businessName: user.name || user.username || "",
-                                    firstName: user.name || user.username || "",
-                                    country: user.country || "",
-                                    type: user.userType || "student",
-                                    phone: user.phoneNumber || "",
-                                    phoneNumber: user.phoneNumber || "",
-                                    city: user.city || "",
-                                    state: user.state || "",
-                                    pincode: user.postalCode || "",
-                                }
-                            },
-                            { upsert: true }
-                        );
-                    }
+                    syncedApproval = await syncUserApprovalRecord(user);
                 } catch (e) {
                     console.warn("Could not sync approval record in addUserProfile:", e.message);
                 }
@@ -96,19 +163,21 @@ const addUserProfile = async (req, res) => {
                 return res.json({
                     status: true,
                     message: 'Profile details added successfully',
+                    approvalStatus: syncedApproval?.status || (user.status === "active" ? "approved" : "pending"),
                     data: user,
                 });
             } else {
                 return res.json({
                     status: true,
                     message: 'Profile is already complete',
+                    approvalStatus: existingApproval?.status || (user.status === "active" ? "approved" : "pending"),
                     data: user,
                 });
             }
         } else {
-            // Create a new user if not found
+            // Create a new user if not found (defaults to pending approval)
             const newUser = new userModel({
-                email: req.body.email,
+                email: cleanEmail || req.body.email,
                 name: req.body.name,
                 country: req.body.country,
                 state: req.body.state,
@@ -118,35 +187,19 @@ const addUserProfile = async (req, res) => {
                 username: req.body.username,
                 phoneNumber: req.body.phoneNumber,
                 userType: req.body.userType || "student",
-                user_level: 1, // Set user level to 1
-                profileComplete: true, // Mark profile as complete
+                user_level: 1,
+                profileComplete: true,
+                status: "pending",
+                accountStatus: "pending",
             });
 
             await newUser.save();
             console.log('New user created:', newUser);
 
             // Sync new user to Approval collection
+            let syncedApproval = null;
             try {
-                const Approval = require('../models/ApprovalModel');
-                if (newUser.email) {
-                    await Approval.findOneAndUpdate(
-                        { email: { $regex: new RegExp(`^${newUser.email.trim().replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&")}$`, "i") }, role: "User" },
-                        {
-                            $set: {
-                                businessName: newUser.name || newUser.username || "",
-                                firstName: newUser.name || newUser.username || "",
-                                country: newUser.country || "",
-                                type: newUser.userType || "student",
-                                phone: newUser.phoneNumber || "",
-                                phoneNumber: newUser.phoneNumber || "",
-                                city: newUser.city || "",
-                                state: newUser.state || "",
-                                pincode: newUser.postalCode || "",
-                            }
-                        },
-                        { upsert: true }
-                    );
-                }
+                syncedApproval = await syncUserApprovalRecord(newUser);
             } catch (e) {
                 console.warn("Could not sync approval record for new user:", e.message);
             }
@@ -213,11 +266,22 @@ const updateUserProfile = async (req, res) => {
         if (!user && req.body.email) {
             const rawEmail = (req.body.email || "").trim();
             user = await userModel.findOne({
-                email: { $regex: new RegExp(`^${rawEmail}$`, "i") }
+                email: { $regex: buildEmailRegex(rawEmail) }
             });
         }
 
         if (!user) return res.json({ status: false, message: "User not found" });
+
+        const existingApproval = user.email
+            ? await Approval.findOne({ email: { $regex: buildEmailRegex(user.email) }, role: "User" })
+            : null;
+        if (isUserBlockedOrRejected(user, existingApproval)) {
+            return res.status(403).json({
+                status: false,
+                approvalStatus: existingApproval?.status || (user.status === "rejected" ? "rejected" : "deactivated"),
+                message: "Account is rejected or deactivated and cannot be modified",
+            });
+        }
 
         // [OK] Check for username conflict BEFORE saving
         if (req.body.username && req.body.username !== user.username) {
@@ -259,32 +323,19 @@ const updateUserProfile = async (req, res) => {
         await user.save(); // [OK] Triggers pre("save") → usernameLower synced
 
         // [OK] Sync approval record if present so Admin dashboard stays updated
+        let syncedApproval = existingApproval;
         try {
-            const Approval = require('../models/ApprovalModel');
-            if (user.email) {
-                await Approval.findOneAndUpdate(
-                    { email: { $regex: new RegExp(`^${user.email.trim().replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&")}$`, "i") }, role: "User" },
-                    {
-                        $set: {
-                            businessName: user.name || user.username || "",
-                            firstName: user.name || user.username || "",
-                            country: user.country || "",
-                            type: user.userType || "student",
-                            phone: user.phoneNumber || "",
-                            phoneNumber: user.phoneNumber || "",
-                            city: user.city || "",
-                            state: user.state || "",
-                            pincode: user.postalCode || "",
-                        }
-                    },
-                    { upsert: true }
-                );
-            }
+            syncedApproval = await syncUserApprovalRecord(user);
         } catch (e) {
             console.warn("Could not sync approval record in updateUserProfile:", e.message);
         }
 
-        return res.json({ status: true, message: "Profile updated successfully", data: user });
+        return res.json({
+            status: true,
+            message: "Profile updated successfully",
+            approvalStatus: syncedApproval?.status || (user.status === "active" ? "approved" : "pending"),
+            data: user,
+        });
     } catch (err) {
         console.error("Error in updateUserProfile:", err);
         if (err.code === 11000 && err.keyPattern?.usernameLower) {
@@ -298,9 +349,8 @@ const updateUserProfile = async (req, res) => {
 const getUserProfile = async (req, res) => {
     try {
         const rawEmail = (req.params.email || "").trim();
-        const cleanEmail = rawEmail.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&");
         const user = await userModel.findOne({
-            email: { $regex: new RegExp(`^${cleanEmail}$`, "i") }
+            email: { $regex: buildEmailRegex(rawEmail) }
         });
 
         if (!user) {
@@ -308,6 +358,21 @@ const getUserProfile = async (req, res) => {
                 status: false,
                 message: 'User not found',
             });
+        }
+
+        const approval = user.email
+            ? await Approval.findOne({ email: { $regex: buildEmailRegex(user.email) }, role: "User" })
+            : null;
+
+        let approvalStatus = "pending";
+        if (user.isBlocked || user.status === "inactive" || user.accountStatus === "inactive") {
+            approvalStatus = approval?.status === "rejected" || user.status === "rejected" ? "rejected" : "deactivated";
+        } else if (approval && approval.status) {
+            approvalStatus = approval.status;
+        } else if (user.status === "active" || user.status === "approved") {
+            approvalStatus = "approved";
+        } else if (user.status === "rejected") {
+            approvalStatus = "rejected";
         }
 
         // Define required fields for profile completeness
@@ -321,17 +386,27 @@ const getUserProfile = async (req, res) => {
             user.phoneNumber,
         ];
 
-        // Check if all required fields are filled
-        const isProfileComplete = requiredFields.every((field) => field && field.trim() !== '');
+        // Check if Level 1 + full 3-level profile are complete
+        const isLevel1Complete = requiredFields.every((field) => field && String(field).trim() !== '');
+        const isFullProfileComplete = Boolean(
+            (user.user_level >= 3 && user.personality) ||
+            (isLevel1Complete && user.school && user.grade && user.curriculum && user.personality)
+        );
 
         return res.json({
             status: true,
             data: {
-                ...user._doc, // Spread other user fields
+                ...user._doc,
                 name: user.name || user.username || "",
-                user_level: user.user_level || 0, // Include user_level in response
+                user_level: user.user_level || 0,
+                approvalStatus,
+                rejectionReason: approval?.reason || "",
+                isProfileCompleted: isFullProfileComplete,
             },
-            profileComplete: isProfileComplete,
+            profileComplete: isLevel1Complete,
+            isProfileCompleted: isFullProfileComplete,
+            approvalStatus,
+            rejectionReason: approval?.reason || "",
         });
     } catch (error) {
         console.error('Error in getUserProfile:', error);
@@ -362,8 +437,7 @@ const addPersonality = async (req, res) => {
             user = await userModel.findById(userId);
         }
         if (!user && (email || req.body.email)) {
-            const rawEmail = (email || req.body.email).trim().replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&");
-            user = await userModel.findOne({ email: { $regex: new RegExp(`^${rawEmail}$`, "i") } });
+            user = await userModel.findOne({ email: { $regex: buildEmailRegex(email || req.body.email) } });
         }
 
         // Check if the user exists
@@ -371,26 +445,36 @@ const addPersonality = async (req, res) => {
             return res.status(404).json({ status: false, message: 'User not found' });
         }
 
-        // Update the user's personality field
-        user.personality = personality;
-        user.user_level = 3;
-        await user.save(); // Save the updated user data
-
-        // Respond with success
-        return res.status(200).json({ status: true, message: 'Personality data added successfully', data: user });
-
-        // Check if the user exists
-        if (!user) {
-            return res.status(404).json({ status: false, message: 'User not found' });
+        const existingApproval = user.email
+            ? await Approval.findOne({ email: { $regex: buildEmailRegex(user.email) }, role: "User" })
+            : null;
+        if (isUserBlockedOrRejected(user, existingApproval)) {
+            return res.status(403).json({
+                status: false,
+                approvalStatus: existingApproval?.status || (user.status === "rejected" ? "rejected" : "deactivated"),
+                message: 'Account is rejected or deactivated and cannot be modified',
+            });
         }
 
-        // Update the user's personality field
+        // Update the user's personality field & mark profile completed (keeping pending approval until Superadmin approves)
         user.personality = personality;
         user.user_level = 3;
-        await user.save(); // Save the updated user data
+        user.profileComplete = true;
+        if (user.status !== "active" && user.status !== "approved") {
+            user.status = "pending";
+            user.accountStatus = "pending";
+        }
+        await user.save();
+
+        const syncedApproval = await syncUserApprovalRecord(user).catch(() => existingApproval);
 
         // Respond with success
-        return res.status(200).json({ status: true, message: 'Personality data added successfully' });
+        return res.status(200).json({
+            status: true,
+            message: 'Personality data added successfully',
+            approvalStatus: syncedApproval?.status || (user.status === "active" ? "approved" : "pending"),
+            data: user,
+        });
     } catch (error) {
         console.error('Error in addPersonality:', error);
         return res.status(500).json({ status: false, message: 'Server error' });

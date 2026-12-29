@@ -2,12 +2,12 @@ var express = require("express");
 var router = express.Router();
 
 const PathController = require("../controllers/PathsController");
-const { verifyToken } = require("../middlewares/authJwt");
+const { verifyToken, requireApprovedPartner } = require("../middlewares/authJwt");
 
 // ADD NEW PATH
-router.post("/add", PathController.addPath);
-router.put("/submit", PathController.submitForApproval);
-router.patch("/edit", PathController.editPath);
+router.post("/add", requireApprovedPartner, PathController.addPath);
+router.put("/submit", requireApprovedPartner, PathController.submitForApproval);
+router.patch("/edit", requireApprovedPartner, PathController.editPath);
 
 // GET PATHS (general fetch)
 router.get("/get", PathController.getPath);

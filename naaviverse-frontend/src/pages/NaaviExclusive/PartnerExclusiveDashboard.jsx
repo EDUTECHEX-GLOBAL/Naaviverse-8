@@ -317,13 +317,37 @@ export default function PartnerExclusiveDashboard() {
   }, [partner, currentPartner?.partnerId, currentPartner?.email]);
 
   useEffect(() => {
-    fetchStats(false);
+    let mounted = true;
+    const verifyAndStart = async () => {
+      if (!partner || (!partner.email && !partner.partnerId)) {
+        navigate("/login", { replace: true });
+        return;
+      }
+      if (partner.creationSource !== "admin_created" && partner.email) {
+        let liveStatus = partner.approvalStatus || "pending";
+        try {
+          const res = await axios.get(`${BASE_URL}/api/approvals/status?email=${encodeURIComponent(partner.email)}&role=Partner`);
+          if (res.data?.data?.status) liveStatus = res.data.data.status;
+        } catch (_) {}
+        if (liveStatus !== "approved") {
+          navigate("/dashboard/accountants/home", { replace: true });
+          return;
+        }
+      }
+      if (mounted) fetchStats(false);
+    };
+    verifyAndStart();
     // Auto-refresh stats every 10 seconds so newly added fields/transactions reflect automatically
     const intervalId = setInterval(() => {
-      fetchStats(true);
+      if (partner?.approvalStatus === "approved" || partner?.creationSource === "admin_created") {
+        fetchStats(true);
+      }
     }, 10000);
-    return () => clearInterval(intervalId);
-  }, [fetchStats]);
+    return () => {
+      mounted = false;
+      clearInterval(intervalId);
+    };
+  }, [fetchStats, partner, navigate]);
 
 
   const handleLogout = () => {
@@ -331,6 +355,8 @@ export default function PartnerExclusiveDashboard() {
       triggerLogout(() => {
     localStorage.removeItem("partner");
     localStorage.removeItem("loginEmail");
+    localStorage.removeItem("authToken");
+    localStorage.removeItem("userType");
     navigate("/login");
 });
     });  };

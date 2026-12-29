@@ -7,13 +7,14 @@ const UserPath = require("../models/UserPathsModel");
 const User = require("../models/UsersModel");
 const MarketplaceItem = require("../models/MarketplaceModel");
 const { validatePersonName } = require("../utils/emailValidator");
+const { requireApprovedPartner } = require("../middlewares/authJwt");
 
 const router = express.Router();
 
 /* ---------------------------------------
    ADD CLIENT (Manual)
 ---------------------------------------- */
-router.post("/clients/add", async (req, res) => {
+router.post("/clients/add", requireApprovedPartner, async (req, res) => {
   try {
     if (req.body.name !== undefined) {
       const nameVal = validatePersonName(req.body.name, "Client name");
@@ -43,7 +44,7 @@ router.post("/clients/add", async (req, res) => {
    - Selected path titles & progress
    - Real marketplace purchases & spending
 ---------------------------------------- */
-router.get("/clients", async (req, res) => {
+router.get("/clients", requireApprovedPartner, async (req, res) => {
   try {
     const creatorEmail = req.query.creatoremail;
 
@@ -316,7 +317,7 @@ router.get("/clients", async (req, res) => {
 /* ---------------------------------------
    ADD PURCHASE
 ---------------------------------------- */
-router.post("/purchases/add", async (req, res) => {
+router.post("/purchases/add", requireApprovedPartner, async (req, res) => {
   try {
     const purchase = await Purchase.create(req.body);
 
@@ -347,7 +348,7 @@ router.post("/purchases/add", async (req, res) => {
    - Buyer details (name, email, phone, country)
    - Marketplace item title, category & layer
 ---------------------------------------- */
-router.get("/purchases", async (req, res) => {
+router.get("/purchases", requireApprovedPartner, async (req, res) => {
   try {
     const creatorEmail = req.query.creatoremail;
 

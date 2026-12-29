@@ -550,6 +550,7 @@ export default function Dashboard() {
   const [loadingPartnerDetail, setLoadingPartnerDetail] = useState(false);
   const [selectedActivityUser, setSelectedActivityUser] = useState(null);
   const [approvalConfirmModal, setApprovalConfirmModal] = useState(null); // { type: "approve" | "reject", id, roleName, businessName }
+  const [rejectionReasonInput, setRejectionReasonInput] = useState("");
 
   useEffect(() => {
     if (!approvalConfirmModal) return;
@@ -694,21 +695,22 @@ export default function Dashboard() {
   const externalCount = partnerData.filter((a) => a.partnerScope === "external").length;
 
   const approve = (id) => {
-    axios.put(`${BASE_URL}/api/approvals/update/${id}`, { status: "approved" }).then((res) => {
+    axios.put(`${BASE_URL}/api/approvals/update/${id}`, { status: "approved", reason: "" }).then((res) => {
       if (res.data.status) {
-        setPartnerData((prev) => prev.map((i) => (i._id === id ? { ...i, status: "approved" } : i)));
-        setUserData((prev) => prev.map((i) => (i._id === id ? { ...i, status: "approved" } : i)));
-        if (selected?._id === id) setSelected((p) => ({ ...p, status: "approved" }));
+        setPartnerData((prev) => prev.map((i) => (i._id === id ? { ...i, status: "approved", reason: "" } : i)));
+        setUserData((prev) => prev.map((i) => (i._id === id ? { ...i, status: "approved", reason: "" } : i)));
+        if (selected?._id === id) setSelected((p) => ({ ...p, status: "approved", reason: "" }));
       }
     });
   };
 
-  const reject = (id) => {
-    axios.put(`${BASE_URL}/api/approvals/update/${id}`, { status: "rejected" }).then((res) => {
+  const reject = (id, reason = "") => {
+    const trimmedReason = String(reason || "").trim();
+    axios.put(`${BASE_URL}/api/approvals/update/${id}`, { status: "rejected", reason: trimmedReason }).then((res) => {
       if (res.data.status) {
-        setPartnerData((prev) => prev.map((i) => (i._id === id ? { ...i, status: "rejected" } : i)));
-        setUserData((prev) => prev.map((i) => (i._id === id ? { ...i, status: "rejected" } : i)));
-        if (selected?._id === id) setSelected((p) => ({ ...p, status: "rejected" }));
+        setPartnerData((prev) => prev.map((i) => (i._id === id ? { ...i, status: "rejected", reason: trimmedReason } : i)));
+        setUserData((prev) => prev.map((i) => (i._id === id ? { ...i, status: "rejected", reason: trimmedReason } : i)));
+        if (selected?._id === id) setSelected((p) => ({ ...p, status: "rejected", reason: trimmedReason }));
       }
     });
   };
@@ -719,7 +721,7 @@ export default function Dashboard() {
     if (type === "approve") {
       approve(id);
     } else if (type === "reject") {
-      reject(id);
+      reject(id, rejectionReasonInput);
     } else if (type === "activate") {
       executeActivate(id);
     } else if (type === "deactivate") {
@@ -727,6 +729,7 @@ export default function Dashboard() {
     } else if (type === "delete") {
       executeDelete(id);
     }
+    setRejectionReasonInput("");
     setApprovalConfirmModal(null);
   };
 
@@ -811,7 +814,10 @@ export default function Dashboard() {
     return ReactDOM.createPortal(
       <div
         className="approval-confirm-overlay"
-        onClick={() => setApprovalConfirmModal(null)}
+        onClick={() => {
+          setRejectionReasonInput("");
+          setApprovalConfirmModal(null);
+        }}
         role="dialog"
         aria-modal="true"
         aria-labelledby="approval-confirm-title"
@@ -838,11 +844,42 @@ export default function Dashboard() {
             </div>
           )}
 
+          {isReject && (
+            <div style={{ width: "100%", marginBottom: "16px", textAlign: "left" }}>
+              <label
+                htmlFor="approval-rejection-reason"
+                style={{ display: "block", fontSize: "12px", fontWeight: 600, color: "#475569", marginBottom: "6px" }}
+              >
+                Rejection Reason (Optional)
+              </label>
+              <textarea
+                id="approval-rejection-reason"
+                rows={3}
+                value={rejectionReasonInput}
+                onChange={(e) => setRejectionReasonInput(e.target.value)}
+                placeholder="Provide a reason shown to the applicant..."
+                style={{
+                  width: "100%",
+                  boxSizing: "border-box",
+                  padding: "10px 12px",
+                  borderRadius: "8px",
+                  border: "1px solid #cbd5e1",
+                  fontSize: "13px",
+                  fontFamily: "inherit",
+                  resize: "vertical",
+                }}
+              />
+            </div>
+          )}
+
           <div className="approval-confirm-actions">
             <button
               type="button"
               className="btn-confirm-cancel"
-              onClick={() => setApprovalConfirmModal(null)}
+              onClick={() => {
+                setRejectionReasonInput("");
+                setApprovalConfirmModal(null);
+              }}
             >
               Cancel
             </button>

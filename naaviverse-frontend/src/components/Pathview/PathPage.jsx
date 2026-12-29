@@ -38,6 +38,46 @@ const PathPage = () => {
       setLoading(true);
       setError(null);
 
+      // Enforce live Superadmin approval before displaying protected path views
+      try {
+        if (isPartnerFlow) {
+          const pRaw = localStorage.getItem("partner");
+          const partner = pRaw ? JSON.parse(pRaw) : null;
+          const pEmail = partner?.email || localStorage.getItem("loginEmail");
+          if (!pEmail) { navigate("/login", { replace: true }); return; }
+          if (partner?.creationSource !== "admin_created") {
+            let pStatus = partner?.approvalStatus || "pending";
+            try {
+              const res = await axios.get(`${BASE_URL}/api/approvals/status?email=${encodeURIComponent(pEmail)}&role=Partner`);
+              if (res.data?.data?.status) pStatus = res.data.data.status;
+            } catch (_) {}
+            if (pStatus !== "approved") {
+              navigate("/dashboard/accountants/home", { replace: true });
+              return;
+            }
+          }
+        } else {
+          const uRaw = localStorage.getItem("user");
+          const user = uRaw ? JSON.parse(uRaw) : null;
+          const uEmail = user?.email || user?.user?.email || localStorage.getItem("loginEmail");
+          if (!localStorage.getItem("adminuser")) {
+            if (!uEmail) { navigate("/login", { replace: true }); return; }
+            let uStatus = user?.approvalStatus || user?.user?.approvalStatus || "pending";
+            try {
+              const res = await axios.get(`${BASE_URL}/api/approvals/status?email=${encodeURIComponent(uEmail)}&role=User`);
+              if (res.data?.data?.status) uStatus = res.data.data.status;
+            } catch (_) {}
+            if (uStatus !== "approved") {
+              navigate("/dashboard/users/home", { replace: true });
+              return;
+            }
+          }
+        }
+      } catch {
+        navigate("/login", { replace: true });
+        return;
+      }
+
       const pathId = id || localStorage.getItem("selectedPathId");
       if (!pathId) {
         setError("No path selected.");

@@ -41,6 +41,14 @@ const signUp = async (req, res) => {
       });
     }
 
+    if (String(partnerType).trim().toLowerCase() === "internal") {
+      return res.status(403).json({
+        success: false,
+        code: "INTERNAL_PARTNER_RESTRICTED",
+        message: "Internal partner accounts can only be created by Super Admin.",
+      });
+    }
+
     const cleanEmail = email.trim().toLowerCase();
     const emailVal = validateEmail(cleanEmail);
     if (!emailVal.isValid) {
@@ -156,7 +164,7 @@ const login = async (req, res) => {
       });
     }
 
-    const isInternal = partner.creationSource === "admin_created" || String(partner.partnerType).toLowerCase() === "internal";
+    const isInternal = partner.creationSource === "admin_created";
 
     // ── Check Approval status for this partner without auto-approving ────────
     const existingApproval = await Approval.findOne({
@@ -164,19 +172,19 @@ const login = async (req, res) => {
       role: "Partner",
     });
 
-    let effectiveBusinessName = partner.businessName || (existingApproval && existingApproval.businessName) || partner.username;
-    let effectiveFirstName = partner.firstName || (existingApproval && existingApproval.firstName) || partner.username;
-    let effectiveLastName = partner.lastName || (existingApproval && existingApproval.lastName) || "";
-    let effectivePartnerType = partner.partnerType || (existingApproval && existingApproval.type) || "Distributor";
-    let effectiveWebsite = partner.website || (existingApproval && existingApproval.website) || "";
-    let effectiveCountry = partner.country || (existingApproval && existingApproval.country) || "India";
-    let effectivePosition = partner.yourPosition || (existingApproval && existingApproval.position) || "";
+    const hasRealProfile = Boolean(
+      partner.businessName &&
+      partner.businessName.trim() !== "" &&
+      Boolean(partner.street || partner.city || partner.website || partner.firstName || partner.phone || partner.phoneNumber)
+    );
 
     let approvalStatus = "pending";
-    if (isInternal) {
+    if (partner.isBlocked || partner.accountStatus === "inactive") {
+      approvalStatus = existingApproval?.status === "rejected" ? "rejected" : "deactivated";
+    } else if (isInternal) {
       approvalStatus = "approved";
-    } else if (existingApproval) {
-      approvalStatus = existingApproval.status || "pending";
+    } else if (existingApproval && existingApproval.status) {
+      approvalStatus = existingApproval.status;
     } else if (partner.accountStatus === "active" && partner.status === true) {
       approvalStatus = "approved";
     } else {
@@ -185,13 +193,13 @@ const login = async (req, res) => {
       await Approval.create({
         role: "Partner",
         email: partner.email,
-        businessName: effectiveBusinessName,
-        type: effectivePartnerType,
-        firstName: effectiveFirstName,
-        lastName: effectiveLastName,
-        website: effectiveWebsite,
-        country: effectiveCountry,
-        position: effectivePosition,
+        businessName: partner.businessName || partner.username,
+        type: partner.partnerType || "Distributor",
+        firstName: partner.firstName || partner.username,
+        lastName: partner.lastName || "",
+        website: partner.website || "",
+        country: partner.country || "India",
+        position: partner.yourPosition || "",
         status: "pending",
         date: new Date().toLocaleDateString("en-US", {
           weekday: "short", month: "short", day: "numeric", year: "numeric",
@@ -199,27 +207,41 @@ const login = async (req, res) => {
       }).catch(() => {});
     }
 
-    // Sync partner document status with approvalStatus
+    const effectivePartnerType = partner.partnerType || (existingApproval && existingApproval.type) || "Distributor";
+    const effectiveBusinessName = approvalStatus === "approved"
+      ? (partner.businessName || (existingApproval && existingApproval.businessName) || partner.username)
+      : (partner.businessName || "");
+    const effectiveFirstName = approvalStatus === "approved"
+      ? (partner.firstName || (existingApproval && existingApproval.firstName) || partner.username)
+      : (partner.firstName || "");
+    const effectiveLastName = partner.lastName || (existingApproval && existingApproval.lastName) || "";
+    const effectiveWebsite = partner.website || (existingApproval && existingApproval.website) || "";
+    const effectiveCountry = partner.country || (existingApproval && existingApproval.country) || "";
+    const effectivePosition = partner.yourPosition || (existingApproval && existingApproval.position) || "";
+
+    // Sync partner document status strictly with approvalStatus (never auto-approve or reset rejected)
     let needPartnerSave = false;
-    if (approvalStatus === "approved") {
+    if (approvalStatus === "approved" && !partner.isBlocked) {
       if (partner.accountStatus !== "active") { partner.accountStatus = "active"; needPartnerSave = true; }
       if (!partner.status) { partner.status = true; needPartnerSave = true; }
+      if (!partner.businessName && effectiveBusinessName) { partner.businessName = effectiveBusinessName; needPartnerSave = true; }
+      if (!partner.firstName && effectiveFirstName) { partner.firstName = effectiveFirstName; needPartnerSave = true; }
+    } else if (approvalStatus === "rejected" || approvalStatus === "deactivated") {
+      if (partner.accountStatus !== "inactive") { partner.accountStatus = "inactive"; needPartnerSave = true; }
+      if (partner.status) { partner.status = false; needPartnerSave = true; }
     } else {
-      if (partner.accountStatus === "active") { partner.accountStatus = "pending"; needPartnerSave = true; }
+      if (partner.accountStatus !== "pending") { partner.accountStatus = "pending"; needPartnerSave = true; }
       if (partner.status) { partner.status = false; needPartnerSave = true; }
     }
-    if (!partner.businessName && effectiveBusinessName) { partner.businessName = effectiveBusinessName; needPartnerSave = true; }
-    if (!partner.firstName && effectiveFirstName) { partner.firstName = effectiveFirstName; needPartnerSave = true; }
-    if (!partner.lastName && effectiveLastName) { partner.lastName = effectiveLastName; needPartnerSave = true; }
-    if (!partner.partnerType && effectivePartnerType) { partner.partnerType = effectivePartnerType; needPartnerSave = true; }
-    if (!partner.website && effectiveWebsite) { partner.website = effectiveWebsite; needPartnerSave = true; }
-    if (!partner.country && effectiveCountry) { partner.country = effectiveCountry; needPartnerSave = true; }
-    if (!partner.yourPosition && effectivePosition) { partner.yourPosition = effectivePosition; needPartnerSave = true; }
     if (needPartnerSave) {
       await partner.save();
     }
 
-    const profileCreated = Boolean(effectiveBusinessName && effectiveWebsite && (partner.street || partner.city || effectiveFirstName));
+    const profileCreated = Boolean(
+      approvalStatus === "approved" ||
+      hasRealProfile ||
+      Boolean(effectiveBusinessName && effectiveBusinessName.trim() !== "" && (partner.street || partner.city || effectiveWebsite || effectiveFirstName || partner.phone || partner.phoneNumber))
+    );
 
     const token = jwt.sign({ id: partner._id }, process.env.JWT_SECRET_KEY, { expiresIn: "1d" });
 
@@ -227,11 +249,11 @@ const login = async (req, res) => {
     await logEvent({
       role:        "partner",
       email:       partner.email,
-      displayName: effectiveBusinessName || email,
+      displayName: effectiveBusinessName || partner.username || email,
       partnerType: effectivePartnerType,
       eventType:   "login",
       title:       "Partner Logged In",
-      desc:        `${effectiveBusinessName || email} signed in to the portal`,
+      desc:        `${effectiveBusinessName || partner.username || email} signed in to the portal`,
     }).catch(err => console.error("Partner login activity log error:", err));
 
     // Ensure partnerId exists on the partner document
@@ -271,9 +293,10 @@ const login = async (req, res) => {
         description:        partner.description || "",
         creationSource:     partner.creationSource || (isInternal ? "admin_created" : "self_registered"),
         mustChangePassword: partner.mustChangePassword === true || partner.mustChangePassword === "true",
-        accountStatus:      partner.isBlocked ? "inactive" : (approvalStatus === "approved" ? "active" : "pending"),
+        accountStatus:      partner.accountStatus || "pending",
         profileCreated,
         approvalStatus,
+        rejectionReason:    existingApproval?.reason || "",
         status:             approvalStatus === "approved",
       },
     });
@@ -522,7 +545,6 @@ const verifyOtp = async (req, res) => {
       return res.status(400).json({ success: false, message: "Invalid OTP. Please enter the correct OTP." });
     }
 
-    partner.status = true;
     partner.OTPverified = true;
 
     if (isForgotFlow) {
@@ -534,8 +556,46 @@ const verifyOtp = async (req, res) => {
       });
     }
 
+    const isInternalPartner = partner.creationSource === "admin_created";
+    const existingApproval = await Approval.findOne({ email: emailRegex, role: "Partner" });
+    let resolvedApprovalStatus = "pending";
+    if (partner.isBlocked || partner.accountStatus === "inactive") {
+      resolvedApprovalStatus = existingApproval?.status === "rejected" ? "rejected" : "deactivated";
+    } else if (isInternalPartner) {
+      resolvedApprovalStatus = "approved";
+    } else if (existingApproval?.status) {
+      resolvedApprovalStatus = existingApproval.status;
+    } else if (partner.accountStatus === "active" && partner.status === true) {
+      resolvedApprovalStatus = "approved";
+    }
+
+    partner.status = resolvedApprovalStatus === "approved";
+    if (!partner.accountStatus || partner.accountStatus === "pending") {
+      partner.accountStatus = resolvedApprovalStatus === "approved" ? "active" : (resolvedApprovalStatus === "rejected" || resolvedApprovalStatus === "deactivated" ? "inactive" : "pending");
+    }
     partner.OTP = null;
     await partner.save();
+
+    if (!isInternalPartner) {
+      await Approval.findOneAndUpdate(
+        { email: emailRegex, role: "Partner" },
+        {
+          $setOnInsert: {
+            role: "Partner",
+            email: partner.email,
+            firstName: partner.firstName || partner.username || cleanEmail.split("@")[0],
+            businessName: partner.businessName || partner.username || cleanEmail.split("@")[0],
+            type: partner.partnerType || "Distributor",
+            country: partner.country || "India",
+            status: resolvedApprovalStatus === "approved" ? "approved" : "pending",
+            date: new Date().toLocaleDateString("en-US", {
+              weekday: "short", month: "short", day: "numeric", year: "numeric",
+            }),
+          }
+        },
+        { upsert: true, new: true }
+      ).catch(() => {});
+    }
 
     const token = jwt.sign({ id: partner._id }, process.env.JWT_SECRET_KEY, { expiresIn: "1d" });
 
@@ -549,6 +609,9 @@ const verifyOtp = async (req, res) => {
         username: partner.username,
         email: partner.email,
         partnerType: partner.partnerType,
+        status: partner.status,
+        accountStatus: partner.accountStatus,
+        approvalStatus: resolvedApprovalStatus,
       },
     });
   } catch (error) {
@@ -626,6 +689,22 @@ const updatePartnerProfile = async (req, res) => {
     const partner = await Partner.findOne({ email: emailRegex });
     if (!partner) return res.status(404).json({ success: false, message: "Partner not found" });
 
+    const existingApprovalBefore = await Approval.findOne({ email: emailRegex, role: "Partner" });
+    if (
+      partner.isBlocked ||
+      partner.accountStatus === "inactive" ||
+      existingApprovalBefore?.status === "rejected" ||
+      existingApprovalBefore?.status === "deactivated"
+    ) {
+      return res.status(403).json({
+        success: false,
+        code: existingApprovalBefore?.status === "rejected" ? "PARTNER_APPROVAL_REJECTED" : "PARTNER_ACCOUNT_DEACTIVATED",
+        approvalStatus: existingApprovalBefore?.status || "deactivated",
+        reason: existingApprovalBefore?.reason || "",
+        message: "Your Partner account is rejected or deactivated and cannot be updated.",
+      });
+    }
+
     let logoData = req.body.logo;
     // Automatically sanitize oversized raw base64 strings (>200KB) to prevent DB bloat and Compass UI crashes
     if (logoData && typeof logoData === "string" && logoData.length > 200000) {
@@ -688,14 +767,33 @@ const updatePartnerProfile = async (req, res) => {
       yourPosition: req.body.yourPosition !== undefined ? req.body.yourPosition : req.body.position,
     };
 
+    const isInternal = partner.creationSource === "admin_created";
+    if (!isInternal && String(updatedFields.partnerType || "").trim().toLowerCase() === "internal") {
+      delete updatedFields.partnerType;
+    }
+    delete updatedFields.creationSource;
+    delete updatedFields.createdBy;
+    delete updatedFields.accountStatus;
+    delete updatedFields.status;
+    delete updatedFields.isBlocked;
+
     Object.keys(updatedFields).forEach(
       (key) => updatedFields[key] === undefined && delete updatedFields[key]
     );
 
-    await Partner.updateOne({ email: emailRegex }, { $set: updatedFields });
+    const existingApproval = existingApprovalBefore || await Approval.findOne({ email: emailRegex, role: "Partner" });
+    const targetStatus = isInternal
+      ? "approved"
+      : existingApproval?.status === "approved"
+      ? "approved"
+      : "pending";
 
-    const isInternal = partner.creationSource === "admin_created";
-    const targetStatus = isInternal ? "approved" : "pending";
+    if (!isInternal && targetStatus !== "approved") {
+      updatedFields.status = false;
+      updatedFields.accountStatus = "pending";
+    }
+
+    await Partner.updateOne({ email: emailRegex }, { $set: updatedFields });
 
     const approvalUpdates = {
       businessName: updatedFields.businessName || partner.businessName || partner.username,
@@ -718,7 +816,6 @@ const updatePartnerProfile = async (req, res) => {
       (key) => approvalUpdates[key] === undefined && delete approvalUpdates[key]
     );
 
-    const existingApproval = await Approval.findOne({ email: emailRegex, role: "Partner" });
     if (!existingApproval) {
       await Approval.create({
         role:         "Partner",
@@ -746,7 +843,13 @@ const updatePartnerProfile = async (req, res) => {
     }
 
     const freshPartner = await Partner.findOne({ email: emailRegex });
-    res.status(200).json({ success: true, message: "Profile updated successfully!", data: freshPartner });
+    res.status(200).json({
+      success: true,
+      message: "Profile updated successfully!",
+      approvalStatus: targetStatus,
+      profileCreated: true,
+      data: freshPartner,
+    });
   } catch (error) {
     console.error("Error updating partner profile:", error);
     res.status(500).json({ success: false, message: "Internal server error" });
@@ -774,20 +877,30 @@ const getPartnerByEmail = async (req, res) => {
       role: "Partner",
     });
 
-    const isInternal = partner.creationSource === "admin_created" || String(partner.partnerType).toLowerCase() === "internal";
+    const isInternal = partner.creationSource === "admin_created";
     let approvalStatus = "pending";
-    if (isInternal) {
+    if (partner.isBlocked || partner.accountStatus === "inactive") {
+      approvalStatus = approval?.status === "rejected" ? "rejected" : "deactivated";
+    } else if (isInternal) {
       approvalStatus = "approved";
-    } else if (approval) {
-      approvalStatus = approval.status || "pending";
+    } else if (approval && approval.status) {
+      approvalStatus = approval.status;
     } else if (partner.accountStatus === "active" && partner.status === true) {
       approvalStatus = "approved";
     } else {
       approvalStatus = "pending";
     }
 
-    // Sync fields from Approval if partner fields are empty
-    if (approval) {
+    const isApproved = approvalStatus === "approved";
+
+    const hasRealProfile = Boolean(
+      partner.businessName &&
+      partner.businessName.trim() !== "" &&
+      Boolean(partner.firstName || partner.city || partner.street || partner.website || partner.phone || partner.phoneNumber)
+    );
+
+    // Sync fields from Approval only when profile was actually submitted or already approved
+    if (approval && (isApproved || hasRealProfile)) {
       if (!partnerObj.businessName && approval.businessName) partnerObj.businessName = approval.businessName;
       if (!partnerObj.firstName && approval.firstName) partnerObj.firstName = approval.firstName;
       if (!partnerObj.lastName && approval.lastName) partnerObj.lastName = approval.lastName;
@@ -805,11 +918,13 @@ const getPartnerByEmail = async (req, res) => {
       if (!partnerObj.description && approval.description) partnerObj.description = approval.description;
     }
 
-    if (!partnerObj.businessName) {
-      partnerObj.businessName = partnerObj.username || cleanEmail.split("@")[0];
-    }
-    if (!partnerObj.firstName) {
-      partnerObj.firstName = partnerObj.username || cleanEmail.split("@")[0];
+    if (isApproved) {
+      if (!partnerObj.businessName) {
+        partnerObj.businessName = partnerObj.username || cleanEmail.split("@")[0];
+      }
+      if (!partnerObj.firstName) {
+        partnerObj.firstName = partnerObj.username || cleanEmail.split("@")[0];
+      }
     }
     partnerObj.type = partnerObj.type || partnerObj.partnerType || "Distributor";
     partnerObj.partnerType = partnerObj.partnerType || partnerObj.type || "Distributor";
@@ -817,18 +932,17 @@ const getPartnerByEmail = async (req, res) => {
     partnerObj.position = partnerObj.yourPosition;
     partnerObj.phone = partnerObj.phone || partnerObj.phoneNumber || "";
     partnerObj.phoneNumber = partnerObj.phone;
-    partnerObj.country = partnerObj.country || "India";
+    partnerObj.country = partnerObj.country || (isApproved ? "India" : "");
     partnerObj.street = partnerObj.street || "";
     partnerObj.city = partnerObj.city || "";
     partnerObj.state = partnerObj.state || "";
     partnerObj.pincode = partnerObj.pincode || "";
     partnerObj.description = partnerObj.description || "";
     partnerObj.approvalStatus = approvalStatus;
-
-    const isApproved = approvalStatus === "approved";
+    partnerObj.rejectionReason = approval?.reason || "";
 
     // Auto-sync back to MongoDB Partner document if approved so fields are permanently populated
-    if (isApproved) {
+    if (isApproved && !partner.isBlocked) {
       Partner.updateOne(
         { _id: partner._id },
         {
@@ -855,12 +969,7 @@ const getPartnerByEmail = async (req, res) => {
       ).catch(() => {});
     }
 
-    const hasProfile = Boolean(
-      isApproved ||
-      (partnerObj.businessName && partnerObj.businessName.trim() !== "") ||
-      (partnerObj.firstName && partnerObj.firstName.trim() !== "") ||
-      partnerObj.logo
-    );
+    const hasProfile = Boolean(isApproved || hasRealProfile);
 
     return res.status(200).json({
       success: true,

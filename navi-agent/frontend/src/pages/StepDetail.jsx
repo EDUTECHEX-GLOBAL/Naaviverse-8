@@ -1,19 +1,16 @@
 import { useState } from "react";
 import {
   IconArrowRight,
-  IconFileText,
   IconHandshake,
+  IconNano,
   IconMap,
-  IconMessageSquare,
   IconMicroscope,
-  IconUsers,
-  IconUser,
 } from "./Icons";
 
 const VIEWS = [
   { key: "macro", label: "Macro", Icon: IconMap, tag: "pill-teal", desc: "Big picture overview for this phase" },
   { key: "micro", label: "Micro", Icon: IconMicroscope, tag: "pill-blue", desc: "Detailed execution guidance for this step" },
-  { key: "nano", label: "Nano", Icon: IconHandshake, tag: "pill-coral", desc: "Personalized guidance and review focus" },
+  { key: "nano", label: "Nano", Icon: IconNano || IconHandshake, tag: "pill-coral", desc: "Personalized guidance and review focus" },
 ];
 
 function richText(value, fallback) {
@@ -52,12 +49,6 @@ export default function StepDetail({ step, initialView = "macro", onViewClick })
   if (!step) return null;
 
   const view = VIEWS.find(v => v.key === active);
-  const nanoOptions = [
-    { Icon: IconUser, label: "1:1 Mentor session", desc: `Review your ${step.title} plan with a domain expert, pressure-test the next deliverable, and leave with a prioritized action list for this exact phase.`, tag: "pill-coral" },
-    { Icon: IconUsers, label: "Small cohort", desc: `Work with peers at the same stage so you can compare progress, share blockers, and build accountability around the outcome of ${step.title}.`, tag: "pill-lavender" },
-    { Icon: IconMessageSquare, label: "Community critique", desc: "Post your milestone output and ask for targeted feedback on gaps, missing evidence, and whether your work matches the goal requirements.", tag: "pill-blue" },
-    { Icon: IconFileText, label: "Expert review", desc: "Submit your portfolio, project, resume, plan, or assessment for detailed feedback tied to this milestone and your final destination.", tag: "pill-amber" },
-  ];
 
   return (
     <div className="page">
@@ -128,20 +119,6 @@ export default function StepDetail({ step, initialView = "macro", onViewClick })
                 step.nano_view?.description || step.nano_view,
                 `1-on-1 Mentor Focus for ${step.title}: Schedule diagnostic review sessions with subject advisors or counselors to audit weak topics, verify concept mastery, and receive personalized feedback.`
               )}
-            </div>
-            <div className="nano-options">
-              {nanoOptions.map((opt, i) => (
-                <div key={i} className="nano-opt card card-clickable" onClick={() => onViewClick("nano")}>
-                  <div className="nano-opt-icon"><opt.Icon size={28} /></div>
-                  <div className="nano-opt-body">
-                    <div className="nano-opt-label">{opt.label}</div>
-                    <div className="nano-opt-desc">{opt.desc}</div>
-                  </div>
-                  <span className={`pill ${opt.tag} browse-pill`} style={{ flexShrink: 0 }}>
-                    Browse <IconArrowRight size={13} />
-                  </span>
-                </div>
-              ))}
             </div>
           </div>
         )}

@@ -141,17 +141,26 @@
 // ── Dropdown Mode Styles ──
 .segment-selector-container.dropdown-mode {
   margin-bottom: 14px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 
   .segment-dropdown-row {
     display: flex;
     flex-direction: column;
     gap: 10px;
+    width: 100%;
+    min-width: 0;
   }
 
   .segment-dropdown-group {
     display: flex;
     flex-direction: column;
     gap: 5px;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
   }
 
   .segment-dropdown-label {
@@ -162,41 +171,160 @@
     letter-spacing: 0.04em;
   }
 
-  .segment-dropdown-select {
+  .segment-custom-dropdown {
+    position: relative;
     width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .segment-dropdown-trigger {
+    width: 100%;
+    max-width: 100%;
     box-sizing: border-box;
-    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 9px 14px;
     font-size: 13.5px;
     font-weight: 600;
-    color: #0f172a;
+    color: #3c4043;
     background: #fff;
-    border: 1.5px solid #e2e8f0;
+    border: 1.5px solid #dadce0;
     border-radius: 10px;
     cursor: pointer;
+    text-align: left;
     transition: all 0.2s ease;
-    appearance: none;
-    background-image: url("data:image/svg+xml,%3Csvg width='12' height='8' viewBox='0 0 12 8' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1.5L6 6.5L11 1.5' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: right 14px center;
-    padding-right: 38px;
 
-    &:hover {
-      border-color: #94a3b8;
+    &:hover:not(:disabled) {
+      border-color: #1a73e8;
+      box-shadow: 0 1px 6px rgba(26, 115, 232, 0.12);
     }
 
-    &:focus {
+    &:focus-visible {
       outline: none;
-      border-color: #3b82f6;
-      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+      border-color: #1a73e8;
+      box-shadow: 0 0 0 3px rgba(26, 115, 232, 0.14);
     }
 
     &:disabled {
-      opacity: 0.5;
+      opacity: 0.55;
       cursor: not-allowed;
+      background: #f8fafc;
     }
+  }
 
-    option {
+  .segment-custom-dropdown.open .segment-dropdown-trigger {
+    border-color: #1a73e8;
+    box-shadow: 0 2px 8px rgba(26, 115, 232, 0.15);
+  }
+
+  .segment-dropdown-value {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    &.is-placeholder {
+      color: #80868b;
       font-weight: 500;
     }
+  }
+
+  .segment-dropdown-chevron {
+    flex-shrink: 0;
+    color: #80868b;
+    transition: transform 0.2s ease;
+  }
+
+  .segment-custom-dropdown.open .segment-dropdown-chevron {
+    transform: rotate(180deg);
+  }
+
+  .segment-dropdown-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    right: 0;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    background: #fff;
+    border: 1px solid #dadce0;
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(32, 33, 36, 0.14);
+    z-index: 220;
+    padding: 6px;
+    max-height: min(260px, 45vh);
+    overflow-y: auto;
+    overflow-x: hidden;
+    animation: segmentDropIn 0.18s ease;
+  }
+
+  .segment-dropdown-option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 9px 12px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    font-size: 13px;
+    font-weight: 500;
+    color: #3c4043;
+    cursor: pointer;
+    text-align: left;
+    line-height: 1.35;
+    transition: background 0.15s ease;
+
+    &:hover {
+      background: #f1f3f4;
+    }
+
+    &.active {
+      background: #e8f0fe;
+      color: #1a73e8;
+      font-weight: 600;
+    }
+  }
+
+  .segment-dropdown-opt-label {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: break-word;
+    word-break: normal;
+  }
+
+  @media (max-width: 640px) {
+    .segment-dropdown-trigger {
+      font-size: 13px;
+      padding: 9px 12px;
+    }
+
+    .segment-dropdown-menu {
+      width: 100%;
+      max-width: 100%;
+      left: 0;
+      right: 0;
+    }
+
+    .segment-dropdown-option {
+      font-size: 12.5px;
+      padding: 9px 10px;
+    }
+  }
+}
+@keyframes segmentDropIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }

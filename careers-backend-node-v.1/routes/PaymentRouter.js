@@ -8,6 +8,7 @@ const Subscription     = require("../models/SubscriptionModel");
 const VaultTransaction = require("../models/VaultTransactionModel");          // [OK] ADDED
 const { sendInvoiceEmail } = require("../utils/sendInvoiceEmail");
 const { trackMarketplaceEvent } = require("../services/MarketplaceRankingService");
+const { requireApprovedUser } = require("../middlewares/authJwt");
 
 console.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
 console.log("[KEY] KEY_ID :", process.env.RAZORPAY_KEY_ID);
@@ -50,7 +51,7 @@ function derivePlanFields(productName = "", planTierOverride = null, tierOverrid
 // ═════════════════════════════════════════
 //   CREATE ORDER
 // ═════════════════════════════════════════
-router.post("/create-order", async (req, res) => {
+router.post("/create-order", requireApprovedUser, async (req, res) => {
   try {
     console.log("[PKG] Body received:", req.body);
 
@@ -549,7 +550,7 @@ router.get("/invoice/:paymentId", async (req, res) => {
 //   MARKETPLACE — CREATE RAZORPAY ORDER
 //   POST /api/payment/marketplace-order
 // ═════════════════════════════════════════
-router.post("/marketplace-order", async (req, res) => {
+router.post("/marketplace-order", requireApprovedUser, async (req, res) => {
   try {
     const { userEmail, items = [], total, currency = "INR" } = req.body;
 
@@ -740,7 +741,7 @@ router.post("/marketplace-verify", async (req, res) => {
 //   MOCK PURCHASE (Marketplace Test Payment)
 //   POST /api/payment/mock-purchase
 // ═════════════════════════════════════════
-router.post("/mock-purchase", async (req, res) => {
+router.post("/mock-purchase", requireApprovedUser, async (req, res) => {
   try {
     const {
       userEmail,

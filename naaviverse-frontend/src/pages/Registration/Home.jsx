@@ -478,12 +478,61 @@ const NewHomePage = () => {
     })
       .then(({ data }) => {
         if (data.success) {
+          if (data.token) {
+            localStorage.setItem("authToken", data.token);
+          }
+          localStorage.setItem("loginEmail", cleanEmail);
+
           if (isUser) {
+            const userPayload = data.user || {
+              email: cleanEmail,
+              username: cleanUser,
+              status: "pending",
+              approvalStatus: "pending",
+            };
+            const fullUser = {
+              ...userPayload,
+              user: userPayload,
+              approvalStatus: userPayload.approvalStatus || "pending",
+              isProfileCompleted: false,
+              profileComplete: false,
+            };
+            localStorage.setItem("userType", "user");
+            localStorage.setItem("user", JSON.stringify(fullUser));
+            localStorage.removeItem("partner");
+            localStorage.removeItem("userProfile");
+            [
+              "selectedPathId", "selectedPathName", "selectedPathSteps",
+              "selectedPathCountry", "selectedPathUniversity", "selectedPathPathway",
+              "selectedPathCountryForId", "selectedPathOwner"
+            ].forEach((k) => localStorage.removeItem(k));
+
             ApplyWelcomeBonus(cleanEmail)
               .then(() => console.log("Welcome bonus applied"))
               .catch((err) => console.error("Welcome bonus failed:", err.message));
+
+            navigate("/dashboard/users/profile", { replace: true });
+          } else {
+            const partnerPayload = data.partner || {
+              email: cleanEmail,
+              username: cleanUser,
+              partnerType: currentForm.partnerType,
+              status: false,
+              accountStatus: "pending",
+              approvalStatus: "pending",
+            };
+            localStorage.setItem("userType", "partner");
+            localStorage.setItem("partner", JSON.stringify({
+              ...partnerPayload,
+              approvalStatus: partnerPayload.approvalStatus || "pending",
+              profileCreated: false,
+              mustChangePassword: false,
+            }));
+            localStorage.removeItem("user");
+            localStorage.removeItem("userProfile");
+
+            navigate("/dashboard/accountants/profile", { replace: true });
           }
-          navigate(`/login?role=${signupRole}`);
         } else {
           setLoading(false);
           updateCurrentForm({ wrongOtp: true });

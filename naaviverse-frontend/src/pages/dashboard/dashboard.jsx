@@ -57,6 +57,8 @@ const URL_TO_SIDENAV = {
 
 export const PendingApprovalScreen = ({ email, role = "User", status = "pending", reason = "", onLogout }) => {
   const isRejected = status === "rejected";
+  const isDeactivated = status === "deactivated";
+  const isBlocked = isRejected || isDeactivated;
 
   return (
     <div style={{
@@ -134,15 +136,15 @@ export const PendingApprovalScreen = ({ email, role = "User", status = "pending"
             width: "68px",
             height: "68px",
             borderRadius: "50%",
-            background: isRejected ? "#fef2f2" : "#fffbeb",
-            border: isRejected ? "2px solid #fecaca" : "2px solid #fde68a",
+            background: isBlocked ? "#fef2f2" : "#fffbeb",
+            border: isBlocked ? "2px solid #fecaca" : "2px solid #fde68a",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
             margin: "0 auto 20px auto",
-            color: isRejected ? "#dc2626" : "#d97706",
+            color: isBlocked ? "#dc2626" : "#d97706",
           }}>
-            {isRejected ? (
+            {isBlocked ? (
               <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="12" cy="12" r="10" />
                 <line x1="15" y1="9" x2="9" y2="15" />
@@ -160,10 +162,14 @@ export const PendingApprovalScreen = ({ email, role = "User", status = "pending"
           <h1 style={{
             fontSize: "22px",
             fontWeight: "700",
-            color: isRejected ? "#991b1b" : "#0f172a",
+            color: isBlocked ? "#991b1b" : "#0f172a",
             margin: "0 0 8px 0",
           }}>
-            {isRejected ? "Application Not Approved" : "Waiting for Super Admin Approval"}
+            {isDeactivated
+              ? "Account Deactivated"
+              : isRejected
+              ? "Application Not Approved"
+              : "Waiting for Super Admin Approval"}
           </h1>
 
           {/* Status Badge */}
@@ -173,8 +179,8 @@ export const PendingApprovalScreen = ({ email, role = "User", status = "pending"
             gap: "6px",
             padding: "4px 12px",
             borderRadius: "20px",
-            background: isRejected ? "#fee2e2" : "#fef3c7",
-            color: isRejected ? "#b91c1c" : "#92400e",
+            background: isBlocked ? "#fee2e2" : "#fef3c7",
+            color: isBlocked ? "#b91c1c" : "#92400e",
             fontSize: "12px",
             fontWeight: "600",
             marginBottom: "18px",
@@ -183,10 +189,14 @@ export const PendingApprovalScreen = ({ email, role = "User", status = "pending"
               width: "7px",
               height: "7px",
               borderRadius: "50%",
-              background: isRejected ? "#dc2626" : "#f59e0b",
+              background: isBlocked ? "#dc2626" : "#f59e0b",
               display: "inline-block",
             }} />
-            {isRejected ? "Status: Rejected" : "Status: Pending Super Admin Approval"}
+            {isDeactivated
+              ? "Status: Deactivated"
+              : isRejected
+              ? "Status: Rejected"
+              : "Status: Pending Super Admin Approval"}
           </div>
 
           {/* Description */}
@@ -196,9 +206,11 @@ export const PendingApprovalScreen = ({ email, role = "User", status = "pending"
             lineHeight: "1.6",
             margin: "0 0 22px 0",
           }}>
-            {isRejected
+            {isDeactivated
+              ? (reason ? `Your account has been deactivated. Reason: ${reason}` : "Your account has been deactivated by the administrator. Please contact support for further assistance.")
+              : isRejected
               ? (reason ? `Your account application was not approved. Reason: ${reason}` : "Your account application could not be approved at this time. Please contact support for further assistance.")
-              : "Thank you for registering. Your account is currently under review by the Super Admin. Dashboards, features, and paths will become accessible once your account is verified and approved."}
+              : "Thank you for completing your profile. Your account is currently under review by the Super Admin. Dashboards, features, and paths will become accessible once your account is verified and approved."}
           </p>
 
           {/* Detail card */}
@@ -356,14 +368,24 @@ const Dashboard = () => {
         return;
       }
 
-      // Check profile completion (informative only, doesn't lock approved user flow out)
+      // Check profile completion
       let isComplete = false;
       try {
-        const profileRes = await axios.get(`${BASE_URL}/api/users/get/${email}`);
+        const profileRes = await axios.get(`${BASE_URL}/api/users/get/${encodeURIComponent(email)}`);
         const data = profileRes.data?.data;
-        isComplete =
+        isComplete = Boolean(
+          profileRes.data?.isProfileCompleted === true ||
           data?.isProfileCompleted === true ||
-          Boolean(data?.name && data?.username);
+          (Number(data?.user_level) >= 3 && Boolean(data?.personality)) ||
+          Boolean(
+            data?.name &&
+            data?.country &&
+            data?.city &&
+            data?.school &&
+            data?.grade &&
+            data?.personality
+          )
+        );
       } catch (_) {}
 
       setIsProfileIncomplete(!isComplete);
@@ -385,8 +407,20 @@ const Dashboard = () => {
 
       setApprovalStatus(liveStatus);
       setRejectionReason(reason);
-      const updated = { ...parsed, approvalStatus: liveStatus };
+      const updated = {
+        ...parsed,
+        approvalStatus: liveStatus,
+        rejectionReason: reason,
+        isProfileCompleted: isComplete,
+      };
       localStorage.setItem("user", JSON.stringify(updated));
+
+      // Force incomplete non-rejected/non-deactivated users back to profile completion
+      if (!isComplete && liveStatus !== "approved" && liveStatus !== "rejected" && liveStatus !== "deactivated") {
+        navigate("/dashboard/users/profile", { replace: true });
+        return;
+      }
+
       setCheckingAccess(false);
 
     } catch (err) {
@@ -566,7 +600,10 @@ const Dashboard = () => {
           import('../../components/LogoutModal/LogoutManager').then(({ triggerLogout }) => {
             triggerLogout(() => {
               localStorage.removeItem("user");
+              localStorage.removeItem("userProfile");
+              localStorage.removeItem("userType");
               localStorage.removeItem("loginEmail");
+              localStorage.removeItem("authToken");
               localStorage.removeItem("token");
               navigate("/login");
             });

@@ -100,7 +100,7 @@ exports.getApprovals = async (req, res) => {
       if (obj.role === "Partner") {
         const p = obj.email ? pMap.get(obj.email.toLowerCase().trim()) : null;
         const isInternal = Boolean(
-          (p && (p.creationSource === "admin_created" || (p.partnerType && String(p.partnerType).toLowerCase() === "internal"))) ||
+          (p && p.creationSource === "admin_created") ||
           (obj.businessName && /naaviverse\s+internal/i.test(obj.businessName))
         );
         obj.partnerScope = isInternal ? "internal" : "external";
@@ -134,6 +134,9 @@ exports.getApprovals = async (req, res) => {
           obj.city               = u.city || obj.city || "";
           obj.state              = u.state || obj.state || "";
           obj.postalCode         = u.postalCode || obj.pincode || "";
+          obj.pincode            = u.postalCode || obj.pincode || "";
+          obj.user_level         = u.user_level || 0;
+          obj.profileComplete    = Boolean(u.profileComplete);
           obj.school             = u.school || "";
           obj.grade              = u.grade || "";
           obj.stream             = u.stream || "";
@@ -175,13 +178,20 @@ exports.getApprovalByEmail = async (req, res) => {
     if (!approval) {
       if (normalisedRole === "User") {
         const user = await User.findOne({ email: emailRegex });
-        if (user && user.OTPverified && !user.isBlocked) {
-          const isUserApproved = user.status === "active";
+        if (user && user.OTPverified) {
+          let fallbackStatus = "pending";
+          if (user.isBlocked || user.status === "inactive" || user.accountStatus === "inactive") {
+            fallbackStatus = user.status === "rejected" ? "rejected" : "deactivated";
+          } else if (user.status === "rejected") {
+            fallbackStatus = "rejected";
+          } else if (user.status === "active" || user.status === "approved") {
+            fallbackStatus = "approved";
+          }
           approval = await Approval.findOneAndUpdate(
             { email: emailRegex, role: "User" },
             {
               $setOnInsert: {
-                status: isUserApproved ? "approved" : "pending",
+                status: fallbackStatus,
                 role: "User",
                 email: user.email,
                 firstName: user.name || user.username || cleanEmail.split("@")[0],
@@ -198,13 +208,18 @@ exports.getApprovalByEmail = async (req, res) => {
         }
       } else if (normalisedRole === "Partner") {
         const partner = await Partner.findOne({ email: emailRegex });
-        if (partner && partner.OTPverified && !partner.isBlocked) {
-          const isPartnerApproved = partner.creationSource === "admin_created" || (partner.accountStatus === "active" && partner.status === true);
+        if (partner && partner.OTPverified) {
+          let fallbackStatus = "pending";
+          if (partner.isBlocked || partner.accountStatus === "inactive") {
+            fallbackStatus = "deactivated";
+          } else if (partner.creationSource === "admin_created" || (partner.accountStatus === "active" && partner.status === true)) {
+            fallbackStatus = "approved";
+          }
           approval = await Approval.findOneAndUpdate(
             { email: emailRegex, role: "Partner" },
             {
               $setOnInsert: {
-                status: isPartnerApproved ? "approved" : "pending",
+                status: fallbackStatus,
                 role: "Partner",
                 email: partner.email,
                 firstName: partner.firstName || partner.username || cleanEmail.split("@")[0],
@@ -240,7 +255,11 @@ exports.updateApproval = async (req, res) => {
     const { status, reason } = req.body;
 
     const updateFields = { status };
-    if (reason) updateFields.reason = reason;
+    if (reason !== undefined) {
+      updateFields.reason = reason || "";
+    } else if (status === "approved") {
+      updateFields.reason = "";
+    }
 
     const approval = await Approval.findByIdAndUpdate(id, updateFields, { new: true });
 
@@ -249,8 +268,8 @@ exports.updateApproval = async (req, res) => {
     }
 
     const isUser    = approval.role?.toLowerCase() === "user";
-    const roleLabel = isUser ? "User" : "Partner";
-    const greeting  = isUser ? "Dear User" : "Dear Partner";
+    const escapedEmail = (approval.email || "").trim().replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&");
+    const emailQuery = { email: { $regex: new RegExp("^" + escapedEmail + "$", "i") } };
 
     if (status === "approved") {
       const { subject: appSubject, html: appHtml } = getApprovalEmailContent({
@@ -261,9 +280,8 @@ exports.updateApproval = async (req, res) => {
 
       sendNotificationMail(approval.email, appSubject, appHtml);
 
-      const emailQuery = { email: { $regex: new RegExp("^" + (approval.email || "").trim() + "$", "i") } };
       if (isUser) {
-        await User.findOneAndUpdate(emailQuery, { status: "active", isBlocked: false, OTPverified: true });
+        await User.findOneAndUpdate(emailQuery, { status: "active", accountStatus: "active", isBlocked: false, OTPverified: true });
       } else {
         const partnerUpdates = {
           status: true,
@@ -318,20 +336,18 @@ exports.updateApproval = async (req, res) => {
 
       sendNotificationMail(approval.email, rejSubject, rejHtml);
 
-      const emailQuery = { email: { $regex: new RegExp("^" + (approval.email || "").trim() + "$", "i") } };
       if (isUser) {
-        await User.findOneAndUpdate(emailQuery, { status: "inactive" });
+        await User.findOneAndUpdate(emailQuery, { status: "rejected", accountStatus: "inactive" });
       } else {
         await Partner.findOneAndUpdate(emailQuery, { status: false, accountStatus: "inactive" });
-        await User.findOneAndUpdate(emailQuery, { status: "inactive" });
+        await User.findOneAndUpdate(emailQuery, { status: "rejected", accountStatus: "inactive" });
       }
     } else if (status === "deactivated") {
-      const emailQuery = { email: { $regex: new RegExp("^" + (approval.email || "").trim() + "$", "i") } };
       if (isUser) {
-        await User.findOneAndUpdate(emailQuery, { status: "inactive", isBlocked: true });
+        await User.findOneAndUpdate(emailQuery, { status: "inactive", accountStatus: "inactive", isBlocked: true });
       } else {
         await Partner.findOneAndUpdate(emailQuery, { status: false, isBlocked: true, accountStatus: "inactive" });
-        await User.findOneAndUpdate(emailQuery, { status: "inactive", isBlocked: true });
+        await User.findOneAndUpdate(emailQuery, { status: "inactive", accountStatus: "inactive", isBlocked: true });
       }
     }
 
@@ -358,16 +374,21 @@ exports.deactivateApproval = async (req, res) => {
     }
 
     const isUser = approval.role?.toLowerCase() === "user";
-    const emailQuery = { email: { $regex: new RegExp("^" + (approval.email || "").trim() + "$", "i") } };
+    const escapedEmail = (approval.email || "").trim().replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&");
+    const emailQuery = { email: { $regex: new RegExp("^" + escapedEmail + "$", "i") } };
     if (isUser) {
       await User.findOneAndUpdate(
         emailQuery,
-        { status: "inactive", isBlocked: true }
+        { status: "inactive", accountStatus: "inactive", isBlocked: true }
       );
     } else {
       await Partner.findOneAndUpdate(
         emailQuery,
         { status: false, isBlocked: true, accountStatus: "inactive" }
+      );
+      await User.findOneAndUpdate(
+        emailQuery,
+        { status: "inactive", accountStatus: "inactive", isBlocked: true }
       );
     }
 
@@ -385,7 +406,7 @@ exports.activateApproval = async (req, res) => {
 
     const approval = await Approval.findByIdAndUpdate(
       id,
-      { status: "approved" },
+      { status: "approved", reason: "" },
       { new: true }
     );
 
@@ -394,11 +415,12 @@ exports.activateApproval = async (req, res) => {
     }
 
     const isUser = approval.role?.toLowerCase() === "user";
-    const emailQuery = { email: { $regex: new RegExp("^" + (approval.email || "").trim() + "$", "i") } };
+    const escapedEmail = (approval.email || "").trim().replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&");
+    const emailQuery = { email: { $regex: new RegExp("^" + escapedEmail + "$", "i") } };
     if (isUser) {
       await User.findOneAndUpdate(
         emailQuery,
-        { status: "active", isBlocked: false, OTPverified: true }
+        { status: "active", accountStatus: "active", isBlocked: false, OTPverified: true }
       );
     } else {
       const partnerUpdates = {
@@ -464,10 +486,13 @@ exports.deleteApproval = async (req, res) => {
     }
 
     const isUser = approval.role?.toLowerCase() === "user";
+    const escapedEmail = (approval.email || "").trim().replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&");
+    const emailQuery = { email: { $regex: new RegExp("^" + escapedEmail + "$", "i") } };
     if (isUser) {
-      await User.findOneAndDelete({ email: approval.email });
+      await User.findOneAndDelete(emailQuery);
     } else {
-      await Partner.findOneAndDelete({ email: approval.email });
+      await Partner.findOneAndDelete(emailQuery);
+      await User.findOneAndDelete(emailQuery);
     }
 
     res.json({ status: true, message: "Record deleted from database successfully", id });

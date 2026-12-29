@@ -406,27 +406,37 @@ const Loginpage = ({ initialType }) => {
                         );
                         const profileData = profileRes.data?.data;
                         if (profileData) {
-                            isComplete =
+                            isComplete = Boolean(
+                                profileRes.data?.isProfileCompleted === true ||
                                 profileData.isProfileCompleted === true ||
-                                Boolean(
+                                (profileData.user_level >= 3 && profileData.personality) ||
+                                (
                                     profileData.name &&
-                                    profileData.username &&
-                                    profileData.phoneNumber &&
+                                    profileData.country &&
+                                    profileData.city &&
                                     profileData.school &&
+                                    profileData.grade &&
                                     profileData.personality
-                                );
+                                )
+                            );
                         }
                     } catch (e) {
                         console.warn("Could not check user profile completion:", e?.message);
                     }
 
                     // Check live approval status before routing
-                    let approvalStatus = result?.approvalStatus || "pending";
+                    let approvalStatus = result?.user?.approvalStatus || result?.approvalStatus || "pending";
+                    let rejectionReason = result?.user?.rejectionReason || "";
                     try {
                         const approvalRes = await axios.get(
                             `${BASE_URL}/api/approvals/status?email=${result.user.email}&role=User`
                         );
-                        approvalStatus = approvalRes.data?.data?.status || approvalStatus;
+                        if (approvalRes.data?.data?.status) {
+                            approvalStatus = approvalRes.data.data.status;
+                        }
+                        if (approvalRes.data?.data?.reason !== undefined) {
+                            rejectionReason = approvalRes.data.data.reason || "";
+                        }
                     } catch (e) {
                         console.warn("Could not check approval status:", e?.message);
                     }
@@ -435,46 +445,80 @@ const Loginpage = ({ initialType }) => {
                     localStorage.setItem("user", JSON.stringify({
                         ...currentUser,
                         approvalStatus,
+                        rejectionReason,
+                        isProfileCompleted: isComplete,
                     }));
 
-                    if (approvalStatus === "approved") {
-                        if (!isComplete) {
-                            navigate("/dashboard/users/profile", { replace: true });
-                        } else {
-                            navigate("/dashboard/users/home", { replace: true });
-                        }
+                    if (approvalStatus === "rejected" || approvalStatus === "deactivated") {
+                        navigate("/dashboard/users/home", { replace: true });
+                    } else if (!isComplete) {
+                        navigate("/dashboard/users/profile", { replace: true });
+                    } else if (approvalStatus === "approved") {
+                        navigate("/dashboard/users/home", { replace: true });
                     } else {
                         navigate("/dashboard/users/home", { replace: true });
                     }
                 } else {
                     const partnerData = result.partner || {};
-                    let isProfileComplete = false;
+                    const isInternalPartner = partnerData.creationSource === "admin_created";
+                    let isProfileComplete = Boolean(partnerData.profileCreated);
+                    let currentApprovalStatus = isInternalPartner
+                        ? "approved"
+                        : (partnerData.approvalStatus || "pending");
+                    let rejectionReason = partnerData.rejectionReason || "";
+
+                    if (!isInternalPartner) {
+                        try {
+                            const approvalRes = await axios.get(
+                                `${BASE_URL}/api/approvals/status?email=${emailToStore}&role=Partner`
+                            );
+                            if (approvalRes.data?.data?.status) {
+                                currentApprovalStatus = approvalRes.data.data.status;
+                            }
+                            if (approvalRes.data?.data?.reason !== undefined) {
+                                rejectionReason = approvalRes.data.data.reason || "";
+                            }
+                        } catch (approvalErr) {
+                            console.warn("Could not fetch partner approval status at Google login:", approvalErr?.message);
+                        }
+                    }
+
                     try {
                         const profileRes = await axios.get(
                             `${BASE_URL}/api/partner/get?email=${emailToStore}`
                         );
                         const raw = profileRes.data?.data || {};
-                        const hasProfile = Boolean(
-                            (raw.businessName && String(raw.businessName).trim() !== "") ||
-                            (raw.firstName && String(raw.firstName).trim() !== "") ||
-                            raw.logo
-                        );
-                        isProfileComplete = hasProfile;
+                        const hasRealPartnerProfile =
+                            profileRes.data?.profileIncomplete === false ||
+                            Boolean(
+                                raw.businessName &&
+                                String(raw.businessName).trim() !== "" &&
+                                Boolean(raw.firstName || raw.city || raw.street || raw.website || raw.phone || raw.phoneNumber)
+                            );
+                        isProfileComplete = Boolean(currentApprovalStatus === "approved" || hasRealPartnerProfile);
+                        if (raw.approvalStatus && !isInternalPartner) {
+                            currentApprovalStatus = raw.approvalStatus;
+                        }
                     } catch (profileErr) {
                         console.warn("Could not fetch partner profile at login:", profileErr?.message);
                     }
 
-                    const currentApprovalStatus = partnerData.approvalStatus || (isProfileComplete ? "pending" : "not_submitted");
                     const enrichedPartner = {
                         ...partnerData,
-                        creationSource: partnerData.creationSource || "self_registered",
+                        creationSource: partnerData.creationSource || (isInternalPartner ? "admin_created" : "self_registered"),
                         approvalStatus: currentApprovalStatus,
+                        rejectionReason,
+                        profileCreated: isProfileComplete,
                         mustChangePassword: false,
                     };
                     localStorage.setItem("partner", JSON.stringify(enrichedPartner));
 
-                    if (currentApprovalStatus === "approved") {
+                    if (isInternalPartner || currentApprovalStatus === "approved") {
                         navigate("/dashboard/accountants/home", { replace: true });
+                    } else if (currentApprovalStatus === "rejected" || currentApprovalStatus === "deactivated") {
+                        navigate("/dashboard/accountants/home", { replace: true });
+                    } else if (!isProfileComplete) {
+                        navigate("/dashboard/accountants/profile", { replace: true });
                     } else {
                         navigate("/dashboard/accountants/home", { replace: true });
                     }
@@ -584,7 +628,7 @@ const Loginpage = ({ initialType }) => {
                 const fullUser = {
                     ...result.user,
                     user: result.user,
-                    approvalStatus: result.user.approvalStatus || "approved",
+                    approvalStatus: result.user.approvalStatus || "pending",
                 };
                 localStorage.setItem("user", JSON.stringify(fullUser));
             }
@@ -606,7 +650,7 @@ const Loginpage = ({ initialType }) => {
                     let userObj = {
                         ...result.user,
                         user: result.user,
-                        approvalStatus: result.user.approvalStatus || "approved",
+                        approvalStatus: result.user.approvalStatus || "pending",
                     };
                     localStorage.setItem("user", JSON.stringify(userObj));
 
@@ -614,6 +658,7 @@ const Loginpage = ({ initialType }) => {
                         localStorage.setItem("userProfilePic", result.user.profilePicture);
                     }
 
+                    let isComplete = Boolean(result.user.isProfileCompleted || (result.user.user_level >= 3 && result.user.personality));
                     try {
                         const profileRes = await axios.get(
                             `${BASE_URL}/api/users/get/${result.user.email}`
@@ -621,6 +666,19 @@ const Loginpage = ({ initialType }) => {
                         const profileData = profileRes.data?.data;
                         if (profileData) {
                             localStorage.setItem("userProfile", JSON.stringify(profileData));
+                            isComplete = Boolean(
+                                profileRes.data?.isProfileCompleted === true ||
+                                profileData.isProfileCompleted === true ||
+                                (profileData.user_level >= 3 && profileData.personality) ||
+                                (
+                                    profileData.name &&
+                                    profileData.country &&
+                                    profileData.city &&
+                                    profileData.school &&
+                                    profileData.grade &&
+                                    profileData.personality
+                                )
+                            );
                             if (profileData.name) {
                                 localStorage.setItem("userName", profileData.name);
                                 userObj.name = profileData.name;
@@ -634,7 +692,8 @@ const Loginpage = ({ initialType }) => {
                     }
 
                     // Check live approval status
-                    let approvalStatus = result.user.approvalStatus || "approved";
+                    let approvalStatus = result.user.approvalStatus || "pending";
+                    let rejectionReason = result.user.rejectionReason || "";
                     try {
                         const approvalRes = await axios.get(
                             `${BASE_URL}/api/approvals/status?email=${result.user.email}&role=User`
@@ -642,11 +701,16 @@ const Loginpage = ({ initialType }) => {
                         if (approvalRes.data?.data?.status) {
                             approvalStatus = approvalRes.data.data.status;
                         }
+                        if (approvalRes.data?.data?.reason !== undefined) {
+                            rejectionReason = approvalRes.data.data.reason || "";
+                        }
                     } catch (e) {
                         console.warn("Could not fetch approval status at login:", e?.message);
                     }
 
                     userObj.approvalStatus = approvalStatus;
+                    userObj.rejectionReason = rejectionReason;
+                    userObj.isProfileCompleted = isComplete;
                     localStorage.setItem("user", JSON.stringify(userObj));
 
                     // Clear path data ONLY if switching to a different user account
@@ -659,24 +723,31 @@ const Loginpage = ({ initialType }) => {
                         ].forEach((k) => localStorage.removeItem(k));
                     }
 
-                    // Restore user's selected path from database if present
-                    if (result.user.selectedPath) {
-                        localStorage.setItem("selectedPathId", String(result.user.selectedPath));
-                        localStorage.setItem("selectedPathOwner", result.user.email.toLowerCase());
-                    } else if (!localStorage.getItem("selectedPathId")) {
-                        try {
-                            const selRes = await axios.get(`${BASE_URL}/api/userpaths/selected?email=${result.user.email}`);
-                            if (selRes.data?.pathId) {
-                                localStorage.setItem("selectedPathId", String(selRes.data.pathId));
-                                localStorage.setItem("selectedPathOwner", result.user.email.toLowerCase());
-                            }
-                        } catch (_) {}
+                    // Restore user's selected path from database ONLY when approved
+                    if (approvalStatus === "approved") {
+                        if (result.user.selectedPath) {
+                            localStorage.setItem("selectedPathId", String(result.user.selectedPath));
+                            localStorage.setItem("selectedPathOwner", result.user.email.toLowerCase());
+                        } else if (!localStorage.getItem("selectedPathId")) {
+                            try {
+                                const selRes = await axios.get(`${BASE_URL}/api/userpaths/selected?email=${result.user.email}`);
+                                if (selRes.data?.pathId) {
+                                    localStorage.setItem("selectedPathId", String(selRes.data.pathId));
+                                    localStorage.setItem("selectedPathOwner", result.user.email.toLowerCase());
+                                }
+                            } catch (_) {}
+                        }
                     }
 
                     try {
                         window.dispatchEvent(new Event("naavi:login"));
                     } catch (_) {}
-                    if (approvalStatus === "approved") {
+
+                    if (approvalStatus === "rejected" || approvalStatus === "deactivated") {
+                        navigate("/dashboard/users/home");
+                    } else if (!isComplete) {
+                        navigate("/dashboard/users/profile");
+                    } else if (approvalStatus === "approved") {
                         navigate("/dashboard/users/home");
                     } else {
                         navigate("/dashboard/users/home");
@@ -686,32 +757,32 @@ const Loginpage = ({ initialType }) => {
             } else {
                 const partnerData = result.partner || {};
 
-                const isInternal = partnerData.creationSource === "admin_created" || String(partnerData.partnerType).toLowerCase() === "internal";
+                const isInternal = partnerData.creationSource === "admin_created";
 
-                let approvalStatus = partnerData.approvalStatus || (isInternal ? "approved" : "");
+                let approvalStatus = isInternal ? "approved" : (partnerData.approvalStatus || "pending");
+                let rejectionReason = partnerData.rejectionReason || "";
 
-                if (isInternal) {
-                    approvalStatus = "approved";
-                } else {
+                if (!isInternal) {
                     try {
                         const approvalRes = await axios.get(
-                            `${BASE_URL}/api/approvals/status?email=${emailToStore}`
+                            `${BASE_URL}/api/approvals/status?email=${emailToStore}&role=Partner`
                         );
                         const liveStatus = approvalRes.data?.data?.status;
                         if (liveStatus) {
                             approvalStatus = liveStatus;
                             console.log("[check] Approval status fetched at login:", liveStatus);
-                        } else if (!approvalStatus) {
-                            approvalStatus = "not_submitted";
+                        }
+                        if (approvalRes.data?.data?.reason !== undefined) {
+                            rejectionReason = approvalRes.data.data.reason || "";
                         }
                     } catch (approvalErr) {
                         console.warn("Could not fetch approval status at login:", approvalErr?.message);
-                        if (!approvalStatus) approvalStatus = "not_submitted";
                     }
                 }
 
                 let profileData = {};
                 let rawMustChange = false;
+                let hasRealPartnerProfile = Boolean(partnerData.profileCreated);
                 try {
                     const profileRes = await axios.get(
                         `${BASE_URL}/api/partner/get?email=${emailToStore}`
@@ -726,6 +797,13 @@ const Loginpage = ({ initialType }) => {
                             website: raw.website,
                             mustChangePassword: rawMustChange,
                         };
+                        hasRealPartnerProfile =
+                            profileRes.data?.profileIncomplete === false ||
+                            Boolean(
+                                raw.businessName &&
+                                String(raw.businessName).trim() !== "" &&
+                                Boolean(raw.firstName || raw.city || raw.street || raw.website || raw.phone || raw.phoneNumber)
+                            );
                         console.log("[check] Partner profile fetched at login:", profileData.businessName);
                     }
                 } catch (profileErr) {
@@ -741,11 +819,15 @@ const Loginpage = ({ initialType }) => {
                     result?.mustChangePassword === "true" ||
                     rawMustChange;
 
+                const isProfileComplete = Boolean(isInternal || approvalStatus === "approved" || hasRealPartnerProfile);
+
                 const enrichedPartner = {
                     ...partnerData,
                     creationSource: partnerData.creationSource || (isInternal ? "admin_created" : "self_registered"),
                     approvalStatus,
+                    rejectionReason,
                     ...profileData,
+                    profileCreated: isProfileComplete,
                     mustChangePassword: mustChange,
                 };
                 localStorage.setItem("partner", JSON.stringify(enrichedPartner));
@@ -765,16 +847,13 @@ const Loginpage = ({ initialType }) => {
                     return;
                 }
 
-                const isProfileComplete = Boolean(
-                    (profileData?.businessName && String(profileData.businessName).trim() !== "") ||
-                    (profileData?.firstName && String(profileData.firstName).trim() !== "")
-                );
-
                 if (isInternal || approvalStatus === "approved") {
-                    // Approved partner -> direct home access
                     navigate("/dashboard/accountants/home");
+                } else if (approvalStatus === "rejected" || approvalStatus === "deactivated") {
+                    navigate("/dashboard/accountants/home");
+                } else if (!isProfileComplete) {
+                    navigate("/dashboard/accountants/profile");
                 } else {
-                    // Pending approval or rejected partner -> home shows PendingApprovalScreen
                     navigate("/dashboard/accountants/home");
                 }
             }

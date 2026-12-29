@@ -1308,15 +1308,23 @@
 /* ── Responsive ───────────────────────────────────────────── */
 @media (max-width: 860px) {
   .db-root {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     height: auto;
+    width: 100%;
+    max-width: 100%;
     overflow: visible;
+    overflow-x: hidden;
   }
 
   .db-left,
   .db-right {
     height: auto;
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
     overflow: visible;
+    overflow-x: hidden;
+    box-sizing: border-box;
   }
 
   .db-right {
@@ -1336,6 +1344,10 @@
   /* Path view padding reduced */
   .db-path-view {
     padding: 16px 14px 48px;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
   }
 
   /* Alternative tabs — allow horizontal scroll on tablet */
@@ -1658,6 +1670,77 @@
   .db-step-title,
   .db-path-title {
     white-space: normal;
+  }
+
+  .db-selected-category-strip,
+  .db-track-badge,
+  .db-subtrack-badge,
+  .db-duration-breakdown-bar,
+  .db-route-header,
+  .db-route-header-left,
+  .db-route-from-to,
+  .db-rt-row,
+  .db-rt-row > div,
+  .db-path-intro-card,
+  .db-path-intro-header,
+  .db-path-intro-header > div {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .db-duration-breakdown-bar {
+    padding: 8px 12px !important;
+  }
+
+  .db-duration-breakdown-bar span {
+    max-width: 100%;
+    white-space: normal !important;
+    word-break: break-word;
+  }
+
+  .db-rt-val {
+    overflow-wrap: break-word;
+    word-break: normal;
+    white-space: normal;
+  }
+
+  .db-selected-category-strip {
+    flex-wrap: nowrap;
+    gap: 6px;
+    width: 100%;
+    overflow: hidden;
+  }
+
+  .db-track-badge,
+  .db-subtrack-badge {
+    padding: 4px 8px;
+    gap: 4px;
+    font-size: 10.5px;
+    white-space: nowrap;
+  }
+
+  .db-track-badge {
+    flex: 0 0 auto;
+  }
+
+  .db-subtrack-badge {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .db-track-badge .db-track-label,
+  .db-subtrack-badge .db-subtrack-label {
+    font-size: 9.5px;
+    flex-shrink: 0;
+  }
+
+  .db-subtrack-badge .db-subtrack-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
   }
 }
 

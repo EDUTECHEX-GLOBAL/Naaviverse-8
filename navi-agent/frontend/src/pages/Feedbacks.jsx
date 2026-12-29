@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   IconMessageSquare,
   IconUser,
@@ -32,6 +32,25 @@ function PlusIcon({ size = 14 }) {
   );
 }
 
+const CATEGORY_CONTEXT_OPTIONS = [
+  {
+    value: "resources",
+    label: "Marketplace & Resources (Recommended)",
+  },
+  {
+    value: "academics",
+    label: "Academics & Subject Choices",
+  },
+  {
+    value: "timeline",
+    label: "Milestone Timelines",
+  },
+  {
+    value: "general",
+    label: "General Guideline",
+  },
+];
+
 export default function Feedbacks() {
   const [activeTab, setActiveTab] = useState("student"); // "student" | "admin"
   const [studentFeedbacks, setStudentFeedbacks] = useState([]);
@@ -53,17 +72,49 @@ export default function Feedbacks() {
 
   // UI State: whether Curation Caster is expanded/visible
   const [isCurationOpen, setIsCurationOpen] = useState(false);
+  const [categoryDropdownOpen, setCategoryDropdownOpen] = useState(false);
+  const categoryDropdownRef = useRef(null);
 
-  // Close panel on Escape key
+  // Close dropdown when drawer closes
+  useEffect(() => {
+    if (!isCurationOpen && categoryDropdownOpen) {
+      setCategoryDropdownOpen(false);
+    }
+  }, [isCurationOpen, categoryDropdownOpen]);
+
+  // Close category dropdown on outside click/touch
+  useEffect(() => {
+    if (!categoryDropdownOpen) return;
+
+    const handleOutsideClick = (e) => {
+      if (categoryDropdownRef.current && !categoryDropdownRef.current.contains(e.target)) {
+        setCategoryDropdownOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("touchstart", handleOutsideClick);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("touchstart", handleOutsideClick);
+    };
+  }, [categoryDropdownOpen]);
+
+  // Close dropdown first, then panel on Escape key
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.key === "Escape" && isCurationOpen) {
+      if (e.key !== "Escape") return;
+      if (categoryDropdownOpen) {
+        setCategoryDropdownOpen(false);
+        return;
+      }
+      if (isCurationOpen) {
         setIsCurationOpen(false);
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isCurationOpen]);
+  }, [isCurationOpen, categoryDropdownOpen]);
 
   const flash = (msg) => {
     setSuccessMsg(msg);
@@ -492,12 +543,57 @@ export default function Feedbacks() {
                 <form onSubmit={handleSubmitDirective}>
                   <div className="form-group">
                     <label>Category Context</label>
-                    <select value={category} onChange={e => setCategory(e.target.value)}>
-                      <option value="resources">Marketplace &amp; Resources (Recommended)</option>
-                      <option value="academics">Academics &amp; Subject Choices</option>
-                      <option value="timeline">Milestone Timelines</option>
-                      <option value="general">General Guideline</option>
-                    </select>
+                    <div
+                      ref={categoryDropdownRef}
+                      className={`fb-custom-dropdown ${categoryDropdownOpen ? "open" : ""}`}
+                    >
+                      <button
+                        type="button"
+                        className="fb-dropdown-trigger"
+                        aria-haspopup="listbox"
+                        aria-expanded={categoryDropdownOpen}
+                        onClick={() => setCategoryDropdownOpen((prev) => !prev)}
+                      >
+                        <span className="fb-dropdown-value">
+                          {CATEGORY_CONTEXT_OPTIONS.find((opt) => opt.value === category)?.label || category}
+                        </span>
+                        <svg
+                          className="fb-dropdown-chevron"
+                          width="14"
+                          height="14"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2.5"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <polyline points="6 9 12 15 18 9" />
+                        </svg>
+                      </button>
+                      {categoryDropdownOpen && (
+                        <div className="fb-dropdown-menu" role="listbox" aria-label="Category Context">
+                          {CATEGORY_CONTEXT_OPTIONS.map((opt) => {
+                            const isSelected = category === opt.value;
+                            return (
+                              <button
+                                key={opt.value}
+                                type="button"
+                                role="option"
+                                aria-selected={isSelected}
+                                className={`fb-dropdown-option ${isSelected ? "active" : ""}`}
+                                onClick={() => {
+                                  setCategory(opt.value);
+                                  setCategoryDropdownOpen(false);
+                                }}
+                              >
+                                <span className="fb-dropdown-opt-label">{opt.label}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
                   </div>
 
                   <div className="form-group">
@@ -565,7 +661,7 @@ export default function Feedbacks() {
                       Cancel
                     </button>
                     <button type="submit" className="btn-primary fb-submit-btn">
-                      <PlusIcon size={14} /> Save Learning Memory
+                      Save Learning Memory
                     </button>
                   </div>
                 </form>

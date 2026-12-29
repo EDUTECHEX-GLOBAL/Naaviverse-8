@@ -24,8 +24,36 @@ const StepsListPage = () => {
   const [removingService, setRemovingService] = useState(null);
 
   useEffect(() => {
-    fetchSteps();
-  }, [pathId]);
+    let mounted = true;
+    const verifyAndFetch = async () => {
+      try {
+        const raw = localStorage.getItem("partner");
+        const partner = raw ? JSON.parse(raw) : null;
+        const email = partner?.email || localStorage.getItem("loginEmail");
+        if (!email) {
+          navigate("/login", { replace: true });
+          return;
+        }
+        if (partner?.creationSource !== "admin_created") {
+          let liveStatus = partner?.approvalStatus || "pending";
+          try {
+            const res = await axios.get(`${BASE_URL}/api/approvals/status?email=${encodeURIComponent(email)}&role=Partner`);
+            if (res.data?.data?.status) liveStatus = res.data.data.status;
+          } catch (_) {}
+          if (liveStatus !== "approved") {
+            navigate("/dashboard/accountants/home", { replace: true });
+            return;
+          }
+        }
+      } catch {
+        navigate("/login", { replace: true });
+        return;
+      }
+      if (mounted) fetchSteps();
+    };
+    verifyAndFetch();
+    return () => { mounted = false; };
+  }, [pathId, navigate]);
 
   const fetchSteps = async () => {
     try {

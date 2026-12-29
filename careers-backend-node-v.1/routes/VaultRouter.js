@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const VaultTransaction = require("../models/VaultTransactionModel");
+const { requireApprovedUser } = require("../middlewares/authJwt");
 
 const WELCOME_BONUS = 50;
 
@@ -62,7 +63,7 @@ const computeBalance = (txns) => {
 // ─────────────────────────────────────────────────────────────────
 // GET /api/wallet/balance
 // ─────────────────────────────────────────────────────────────────
-router.get("/balance", async (req, res) => {
+router.get("/balance", requireApprovedUser, async (req, res) => {
   try {
     const { email } = req.query;
     if (!email)
@@ -80,7 +81,7 @@ router.get("/balance", async (req, res) => {
 // ─────────────────────────────────────────────────────────────────
 // GET /api/wallet/txns
 // ─────────────────────────────────────────────────────────────────
-router.get("/txns", async (req, res) => {
+router.get("/txns", requireApprovedUser, async (req, res) => {
   try {
     const { email } = req.query;
     if (!email)
@@ -114,7 +115,7 @@ router.get("/txns", async (req, res) => {
 // ─────────────────────────────────────────────────────────────────
 // POST /api/wallet/credit
 // ─────────────────────────────────────────────────────────────────
-router.post("/credit", async (req, res) => {
+router.post("/credit", requireApprovedUser, async (req, res) => {
   try {
     const { email, amount, description, source } = req.body;
     if (!email || !amount)
@@ -135,7 +136,7 @@ router.post("/credit", async (req, res) => {
 // ─────────────────────────────────────────────────────────────────
 // POST /api/wallet/deduct
 // ─────────────────────────────────────────────────────────────────
-router.post("/deduct", async (req, res) => {
+router.post("/deduct", requireApprovedUser, async (req, res) => {
   try {
     const { email, amount, description, source } = req.body;
     if (!email || !amount)

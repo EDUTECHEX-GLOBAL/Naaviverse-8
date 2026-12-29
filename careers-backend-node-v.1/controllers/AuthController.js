@@ -7,6 +7,7 @@ const jwt = require("jsonwebtoken");
 const bcrypt = require("bcrypt");
 const crypto = require("crypto");
 const UserPath = require("../models/UserPathsModel"); // <- ADD THIS
+const VaultTransaction = require("../models/VaultTransactionModel");
 const BASE_URL = process.env.REACT_APP_API_BASE_URL;
 const {
   generateOTP,
@@ -272,19 +273,32 @@ const login = async (req, res) => {
       const partner = await Partner.findOne({ email: emailRegex });
       if (partner) {
         const partnerApproval = await Approval.findOne({ email: emailRegex, role: "Partner" });
+        const isInternalPartner = partner.creationSource === "admin_created";
         const isPartnerApproved = Boolean(
-          partnerApproval?.status === "approved" ||
-          partner.creationSource === "admin_created" ||
-          String(partner.partnerType).toLowerCase() === "internal" ||
-          (partner.accountStatus === "active" && partner.status === true)
+          !partner.isBlocked &&
+          partner.accountStatus !== "inactive" &&
+          partnerApproval?.status !== "rejected" &&
+          partnerApproval?.status !== "deactivated" &&
+          (
+            partnerApproval?.status === "approved" ||
+            isInternalPartner ||
+            (!partnerApproval && partner.accountStatus === "active" && partner.status === true)
+          )
         );
 
         if (!isPartnerApproved) {
+          const pStatus = partnerApproval?.status || (partner.accountStatus === "inactive" ? "deactivated" : "pending");
           return res.status(403).json({
             success: false,
-            code: "PARTNER_APPROVAL_PENDING",
-            approvalStatus: "pending",
-            message: "Your Partner account is pending Super Admin approval. Access to both Partner Flow and User Flow is blocked until approved.",
+            code: pStatus === "rejected" ? "PARTNER_APPROVAL_REJECTED" : pStatus === "deactivated" ? "PARTNER_ACCOUNT_DEACTIVATED" : "PARTNER_APPROVAL_PENDING",
+            approvalStatus: pStatus,
+            reason: partnerApproval?.reason || "",
+            message:
+              pStatus === "rejected"
+                ? `Your Partner account was rejected by Super Admin.${partnerApproval?.reason ? " Reason: " + partnerApproval.reason : ""}`
+                : pStatus === "deactivated"
+                ? "Your Partner account has been deactivated."
+                : "Your Partner account is pending Super Admin approval. Access to both Partner Flow and User Flow is blocked until approved.",
           });
         }
 
@@ -322,10 +336,14 @@ const login = async (req, res) => {
     // ── Check approval status without auto-approving ─────────────────
     const approval = await Approval.findOne({ email: emailRegex, role: "User" });
     let approvalStatus = "pending";
-    if (approval) {
-      approvalStatus = approval.status || "pending";
-    } else if (user.status === "active") {
+    if (user.isBlocked || user.status === "inactive" || user.accountStatus === "inactive") {
+      approvalStatus = approval?.status === "rejected" || user.status === "rejected" ? "rejected" : "deactivated";
+    } else if (approval && approval.status) {
+      approvalStatus = approval.status;
+    } else if (user.status === "active" || user.status === "approved") {
       approvalStatus = "approved";
+    } else if (user.status === "rejected") {
+      approvalStatus = "rejected";
     } else {
       approvalStatus = "pending";
       await Approval.create({
@@ -342,11 +360,21 @@ const login = async (req, res) => {
       }).catch(() => {});
     }
 
-    if (approvalStatus === "approved" && user.status !== "active") {
-      user.status = "active";
-      await user.save();
-    } else if (approvalStatus !== "approved" && user.status === "active") {
-      user.status = "pending";
+    let needUserSave = false;
+    if (approvalStatus === "approved" && !user.isBlocked) {
+      if (user.status !== "active") { user.status = "active"; needUserSave = true; }
+      if (user.accountStatus !== "active") { user.accountStatus = "active"; needUserSave = true; }
+    } else if (approvalStatus === "rejected") {
+      if (user.status !== "rejected") { user.status = "rejected"; needUserSave = true; }
+      if (user.accountStatus !== "inactive") { user.accountStatus = "inactive"; needUserSave = true; }
+    } else if (approvalStatus === "deactivated") {
+      if (user.status !== "inactive") { user.status = "inactive"; needUserSave = true; }
+      if (user.accountStatus !== "inactive") { user.accountStatus = "inactive"; needUserSave = true; }
+    } else {
+      if (user.status !== "pending") { user.status = "pending"; needUserSave = true; }
+      if (user.accountStatus !== "pending") { user.accountStatus = "pending"; needUserSave = true; }
+    }
+    if (needUserSave) {
       await user.save();
     }
 
@@ -402,8 +430,20 @@ const login = async (req, res) => {
         linkedin:           user.linkedin || "",
         personality:        user.personality || "",
         user_level:         user.user_level || 0,
+        profileComplete:    Boolean(
+          user.profileComplete ||
+          (user.user_level >= 3 && Boolean(user.personality)) ||
+          Boolean(user.name && user.country && user.city && user.school && user.grade && user.curriculum && user.personality)
+        ),
+        isProfileCompleted: Boolean(
+          user.profileComplete ||
+          (user.user_level >= 3 && Boolean(user.personality)) ||
+          Boolean(user.name && user.country && user.city && user.school && user.grade && user.curriculum && user.personality)
+        ),
         status:             user.status || "pending",
+        accountStatus:      user.accountStatus || "pending",
         approvalStatus:     approvalStatus || "pending",
+        rejectionReason:    approval?.reason || "",
         selectedPath:       user.selectedPath || null,
       },
     });
@@ -579,8 +619,19 @@ const verifyOTP = async (req, res) => {
     }
 
     userFound.OTPverified = true;
+    const existingUserApproval = await Approval.findOne({ email: emailRegex, role: "User" });
+    let resolvedUserApprovalStatus = "pending";
+    if (userFound.isBlocked || userFound.status === "inactive" || userFound.accountStatus === "inactive") {
+      resolvedUserApprovalStatus = existingUserApproval?.status === "rejected" || userFound.status === "rejected" ? "rejected" : "deactivated";
+    } else if (existingUserApproval?.status) {
+      resolvedUserApprovalStatus = existingUserApproval.status;
+    } else if (userFound.status === "active" || userFound.status === "approved") {
+      resolvedUserApprovalStatus = "approved";
+    } else if (userFound.status === "rejected") {
+      resolvedUserApprovalStatus = "rejected";
+    }
     if (!userFound.status || userFound.status === "false") {
-      userFound.status = "pending";
+      userFound.status = resolvedUserApprovalStatus === "approved" ? "active" : "pending";
     }
 
     if (isForgotFlow) {
@@ -607,7 +658,7 @@ const verifyOTP = async (req, res) => {
           businessName: userFound.username || cleanEmail.split("@")[0],
           type: userFound.userType || "student",
           country: userFound.country || "India",
-          status: "pending",
+          status: resolvedUserApprovalStatus === "approved" ? "approved" : "pending",
           date: new Date().toLocaleDateString("en-US", {
             weekday: "short", month: "short", day: "numeric", year: "numeric",
           }),
@@ -627,7 +678,7 @@ const verifyOTP = async (req, res) => {
         username: userFound.username,
         email: userFound.email,
         status: userFound.status || "pending",
-        approvalStatus: "pending",
+        approvalStatus: resolvedUserApprovalStatus,
       },
     });
   } catch (err) {
@@ -737,24 +788,35 @@ const googleLogin = async (req, res) => {
     const partnerApproval = existingPartner
       ? await Approval.findOne({ email: emailRegex, role: "Partner" })
       : null;
+    const isInternalExistingPartner = Boolean(existingPartner && existingPartner.creationSource === "admin_created");
     const isPartnerApproved = Boolean(
       existingPartner &&
+      !existingPartner.isBlocked &&
+      existingPartner.accountStatus !== "inactive" &&
+      partnerApproval?.status !== "rejected" &&
+      partnerApproval?.status !== "deactivated" &&
       (
         partnerApproval?.status === "approved" ||
-        existingPartner.creationSource === "admin_created" ||
-        String(existingPartner.partnerType).toLowerCase() === "internal" ||
-        (existingPartner.accountStatus === "active" && existingPartner.status === true)
+        isInternalExistingPartner ||
+        (!partnerApproval && existingPartner.accountStatus === "active" && existingPartner.status === true)
       )
     );
 
     // Cross-role handling
     if (requestedRole === "user" && existingPartner) {
       if (!isPartnerApproved) {
+        const pStatus = partnerApproval?.status || (existingPartner.accountStatus === "inactive" ? "deactivated" : "pending");
         return res.status(403).json({
           success: false,
-          code: "PARTNER_APPROVAL_PENDING",
-          approvalStatus: "pending",
-          message: "Your Google Partner account is pending Super Admin approval. Access to both Partner Flow and User Flow is blocked until approved.",
+          code: pStatus === "rejected" ? "PARTNER_APPROVAL_REJECTED" : pStatus === "deactivated" ? "PARTNER_ACCOUNT_DEACTIVATED" : "PARTNER_APPROVAL_PENDING",
+          approvalStatus: pStatus,
+          reason: partnerApproval?.reason || "",
+          message:
+            pStatus === "rejected"
+              ? `Your Google Partner account was rejected by Super Admin.${partnerApproval?.reason ? " Reason: " + partnerApproval.reason : ""}`
+              : pStatus === "deactivated"
+              ? "Your Google Partner account has been deactivated."
+              : "Your Google Partner account is pending Super Admin approval. Access to both Partner Flow and User Flow is blocked until approved.",
         });
       }
       // If partner IS approved, allow access and work in User Flow
@@ -857,6 +919,29 @@ const googleLogin = async (req, res) => {
         }
       }
 
+      // Award 50 welcome bonus credits for Google Users who haven't received any wallet transactions yet
+      try {
+        const hasAnyTxn = await VaultTransaction.findOne({ email: emailRegex });
+        if (!hasAnyTxn) {
+          const expiresAt = new Date();
+          expiresAt.setDate(expiresAt.getDate() + 14);
+          await VaultTransaction.create({
+            email: cleanEmail,
+            type: "credit",
+            amount: 50,
+            expiresAt,
+            metadata: {
+              type: "welcome_bonus",
+              description: "Welcome Bonus (expires in 14 days)",
+              source: "signup",
+            },
+          });
+          console.log("[OK] Welcome bonus applied for Google User:", cleanEmail);
+        }
+      } catch (bonusErr) {
+        console.error("Google User welcome bonus failed:", bonusErr.message);
+      }
+
       // Restore selectedPath if missing
       if (!user.selectedPath) {
         const latestUserPath = await UserPath.findOne(
@@ -874,7 +959,22 @@ const googleLogin = async (req, res) => {
       const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET_KEY, { expiresIn: "1d" });
 
       const userApproval = await Approval.findOne({ email: emailRegex, role: "User" });
-      const approvalStatus = userApproval ? userApproval.status : (user.status === "active" ? "approved" : "pending");
+      let approvalStatus = "pending";
+      if (user.isBlocked || user.status === "inactive" || user.accountStatus === "inactive") {
+        approvalStatus = userApproval?.status === "rejected" || user.status === "rejected" ? "rejected" : "deactivated";
+      } else if (userApproval && userApproval.status) {
+        approvalStatus = userApproval.status;
+      } else if (user.status === "active" || user.status === "approved") {
+        approvalStatus = "approved";
+      } else if (user.status === "rejected") {
+        approvalStatus = "rejected";
+      }
+
+      const isUserProfileCompleted = Boolean(
+        user.profileComplete ||
+        (user.user_level >= 3 && Boolean(user.personality)) ||
+        Boolean(user.name && user.country && user.city && user.school && user.grade && user.curriculum && user.personality)
+      );
 
       logActivityInternal({
         userId: user._id.toString(),
@@ -911,8 +1011,12 @@ const googleLogin = async (req, res) => {
           linkedin: user.linkedin || "",
           personality: user.personality || "",
           user_level: user.user_level || 0,
+          profileComplete: isUserProfileCompleted,
+          isProfileCompleted: isUserProfileCompleted,
           status: user.status || "pending",
+          accountStatus: user.accountStatus || "pending",
           approvalStatus,
+          rejectionReason: userApproval?.reason || "",
         },
       });
     }
@@ -931,9 +1035,9 @@ const googleLogin = async (req, res) => {
       partner = new Partner({
         email: cleanEmail,
         username: baseUsername,
-        firstName: googleFirstName,
-        lastName: googleLastName,
-        businessName: effectiveBusinessName,
+        firstName: "",
+        lastName: "",
+        businessName: "",
         password: randomPassword,
         logo: picture || "",
         partnerType: "Distributor",
@@ -956,12 +1060,10 @@ const googleLogin = async (req, res) => {
       await partner.save();
 
       // CREATE APPROVAL RECORD IN SUPER ADMIN APPROVALS
-      // Newly created Google Partner accounts must have Pending Approval status by default, not automatically approved or activated.
-      // Display these accounts in the Super Admin flow.
       await Approval.findOneAndUpdate(
         { email: emailRegex, role: "Partner" },
         {
-          $set: {
+          $setOnInsert: {
             role: "Partner",
             email: cleanEmail,
             firstName: googleFirstName,
@@ -1003,7 +1105,7 @@ const googleLogin = async (req, res) => {
 
     const token = jwt.sign({ id: partner._id }, process.env.JWT_SECRET_KEY, { expiresIn: "1d" });
 
-    const isInternal = partner.creationSource === "admin_created" || String(partner.partnerType).toLowerCase() === "internal";
+    const isInternal = partner.creationSource === "admin_created";
     let approval = await Approval.findOne({ email: emailRegex, role: "Partner" });
 
     // If no approval record exists in Super Admin approvals yet, create it with pending status so it displays in Super Admin flow
@@ -1016,7 +1118,7 @@ const googleLogin = async (req, res) => {
         businessName: partner.businessName || partner.username || cleanEmail.split("@")[0],
         type: partner.partnerType || "Distributor",
         country: partner.country || "India",
-        status: "pending",
+        status: partner.accountStatus === "active" && partner.status === true ? "approved" : "pending",
         date: new Date().toLocaleDateString("en-US", {
           weekday: "short", month: "short", day: "numeric", year: "numeric",
         }),
@@ -1024,19 +1126,24 @@ const googleLogin = async (req, res) => {
     }
 
     let approvalStatus = "pending";
-    if (isInternal) {
+    if (partner.isBlocked || partner.accountStatus === "inactive") {
+      approvalStatus = approval?.status === "rejected" ? "rejected" : "deactivated";
+    } else if (isInternal) {
       approvalStatus = "approved";
-    } else if (approval) {
-      approvalStatus = approval.status || "pending";
-    } else {
-      approvalStatus = "pending";
+    } else if (approval && approval.status) {
+      approvalStatus = approval.status;
+    } else if (partner.accountStatus === "active" && partner.status === true) {
+      approvalStatus = "approved";
     }
 
     // Sync partner document status strictly with Super Admin approvalStatus
     let needPartnerSave = false;
-    if (approvalStatus === "approved") {
+    if (approvalStatus === "approved" && !partner.isBlocked) {
       if (partner.accountStatus !== "active") { partner.accountStatus = "active"; needPartnerSave = true; }
       if (!partner.status) { partner.status = true; needPartnerSave = true; }
+    } else if (approvalStatus === "rejected" || approvalStatus === "deactivated") {
+      if (partner.accountStatus !== "inactive") { partner.accountStatus = "inactive"; needPartnerSave = true; }
+      if (partner.status !== false) { partner.status = false; needPartnerSave = true; }
     } else {
       if (partner.accountStatus !== "pending") { partner.accountStatus = "pending"; needPartnerSave = true; }
       if (partner.status !== false) { partner.status = false; needPartnerSave = true; }
@@ -1044,6 +1151,12 @@ const googleLogin = async (req, res) => {
     if (needPartnerSave) {
       await partner.save();
     }
+
+    const profileCreated = Boolean(
+      approvalStatus === "approved" ||
+      (partner.businessName && partner.businessName.trim() !== "" &&
+        Boolean(partner.firstName || partner.city || partner.street || partner.website || partner.phone || partner.phoneNumber))
+    );
 
     return res.status(200).json({
       success: true,
@@ -1075,9 +1188,10 @@ const googleLogin = async (req, res) => {
         website: partner.website || "",
         creationSource: partner.creationSource || "self_registered",
         mustChangePassword: false,
-        accountStatus: partner.isBlocked ? "inactive" : (approvalStatus === "approved" ? "active" : "pending"),
+        accountStatus: partner.accountStatus || "pending",
         profileCreated,
         approvalStatus,
+        rejectionReason: approval?.reason || "",
         status: approvalStatus === "approved",
       },
     });

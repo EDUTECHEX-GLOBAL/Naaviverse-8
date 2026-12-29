@@ -691,17 +691,22 @@ const AccProfile = () => {
     if (!raw) return false;
     const isApproved =
       profileRes?.data?.approvalStatus === "approved" ||
-      profileRes?.data?.profileIncomplete === false ||
       raw?.approvalStatus === "approved" ||
-      raw?.accountStatus === "active" ||
-      raw?.status === true;
+      (raw?.accountStatus === "active" && raw?.status === true);
     if (isApproved) return true;
+    if (profileRes?.data?.profileIncomplete === false) return true;
 
     return Boolean(
-      (raw.businessName && String(raw.businessName).trim() !== "") ||
-      (raw.firstName && String(raw.firstName).trim() !== "") ||
-      (raw.username && String(raw.username).trim() !== "") ||
-      raw.logo
+      raw.businessName &&
+      String(raw.businessName).trim() !== "" &&
+      Boolean(
+        (raw.firstName && String(raw.firstName).trim() !== "") ||
+        (raw.city && String(raw.city).trim() !== "") ||
+        (raw.street && String(raw.street).trim() !== "") ||
+        (raw.website && String(raw.website).trim() !== "") ||
+        (raw.phone && String(raw.phone).trim() !== "") ||
+        (raw.phoneNumber && String(raw.phoneNumber).trim() !== "")
+      )
     );
   };
 
@@ -812,12 +817,12 @@ const AccProfile = () => {
         if (liveStatus === "approved") {
           updateLocalStorage("approved");
           fetchAndShowProfile(mailId, "approved");
-        } else if (liveStatus === "rejected") {
+        } else if (liveStatus === "rejected" || liveStatus === "deactivated") {
           setRejectionReason(reason);
-          updateLocalStorage("rejected");
+          updateLocalStorage(liveStatus);
           setCreateBrandProfile(false);
-          // Still load the profile so the partner can see what they submitted
-          fetchAndShowProfile(mailId, "rejected");
+          // Still load the profile so state populates; gate renders PendingApprovalScreen
+          fetchAndShowProfile(mailId, liveStatus);
         } else if (liveStatus === "pending") {
           // Verify they actually submitted a profile before locking into pending view
           axios
@@ -894,13 +899,12 @@ const AccProfile = () => {
             const existingLS = JSON.parse(localStorage.getItem("partner") || "{}");
             const isApproved =
               profileRes.data?.approvalStatus === "approved" ||
-              raw.accountStatus === "active" ||
-              raw.status === true ||
-              existingLS.approvalStatus === "approved" ||
-              existingLS.status === "approved";
+              (raw.accountStatus === "active" && raw.status === true);
 
             if (isApproved) {
               fetchAndShowProfile(mailId, "approved");
+            } else if (raw.approvalStatus === "rejected" || raw.approvalStatus === "deactivated") {
+              fetchAndShowProfile(mailId, raw.approvalStatus);
             } else if (checkIsProfileComplete(raw, profileRes)) {
               const fallbackStatus = existingLS.approvalStatus || "pending";
               fetchAndShowProfile(mailId, fallbackStatus);
@@ -933,15 +937,11 @@ const AccProfile = () => {
     if (!mailId) return;
 
     const isInternal = userDetails?.creationSource === "admin_created";
-    const isAlreadyApproved =
-      userDetails?.approvalStatus === "approved" ||
-      userDetails?.status === "approved" ||
-      userDetails?.accountStatus === "active";
 
-    if (isInternal || isAlreadyApproved) {
+    if (isInternal) {
       fetchAndShowProfile(mailId, "approved");
     } else {
-      // External self-registered partner — check live approval pipeline
+      // External self-registered partner — always verify live approval status
       loadApprovalThenProfile(mailId);
     }
   };
@@ -1434,15 +1434,17 @@ const AccProfile = () => {
             type: businessType,
             yourPosition: position,
           };
+          const nextStatus = data.approvalStatus || "pending";
           setProfileData(freshProfile);
           setIsProfileData(true);
-          setAccStatus("pending");
+          setAccStatus(nextStatus);
           // Write pending + businessName so sidebar shows correct name
           // immediately and survives logout/re-login
           const existingLS = JSON.parse(localStorage.getItem("partner") || "{}");
           localStorage.setItem("partner", JSON.stringify({
             ...existingLS,
-            approvalStatus: "pending",
+            approvalStatus: nextStatus,
+            profileCreated: true,
             firstName: firstName || existingLS.firstName,
             lastName: lastName || existingLS.lastName,
             businessName: businessName || existingLS.businessName,
@@ -1567,7 +1569,12 @@ const AccProfile = () => {
 
   // ─── JSX ────────────────────────────────────────────────────────────────────
 
-  if (!isLoadingProfile && accStatus !== "approved") {
+  if (
+    !isLoadingProfile &&
+    (accStatus === "rejected" ||
+      accStatus === "deactivated" ||
+      (isProfileData && accStatus !== "approved"))
+  ) {
     const partnerEmail = userDetails?.email || localStorage.getItem("loginEmail") || "";
     return (
       <PendingApprovalScreen
@@ -1579,7 +1586,9 @@ const AccProfile = () => {
           import('../../components/LogoutModal/LogoutManager').then(({ triggerLogout }) => {
             triggerLogout(() => {
               localStorage.removeItem("partner");
+              localStorage.removeItem("userType");
               localStorage.removeItem("loginEmail");
+              localStorage.removeItem("authToken");
               localStorage.removeItem("token");
               navigate("/login");
             });

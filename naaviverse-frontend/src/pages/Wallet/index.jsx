@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import axios from "axios";
 import { useStore } from "../../components/store/store.ts";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
@@ -95,20 +96,35 @@ const Wallet = () => {
     setSubscriptionCredits(remainingSub);
   };
 
-  // REPLACE your useEffect and both fetch functions
   useEffect(() => {
-    if (!email) { navigate("/login"); return; }
-    // Check approval status: unapproved users can only view profile
-    const raw = localStorage.getItem("user");
-    const parsed = raw ? JSON.parse(raw) : null;
-    const approvalStatus = parsed?.approvalStatus || parsed?.user?.approvalStatus;
-    if (approvalStatus !== "approved") {
-      navigate("/dashboard/users/home", { replace: true });
-      return;
-    }
-    fetchBalanceThenTxns(); // <SvgCheckCircle size={14} /> chain the calls
-    const createdAt = userDetails?.createdAt;
-    setIsNewUser(!createdAt || moment().diff(moment(createdAt), "hours") < 24);
+    let mounted = true;
+    const verifyAndFetch = async () => {
+      if (!email) { navigate("/login"); return; }
+      const raw = localStorage.getItem("user");
+      const parsed = raw ? JSON.parse(raw) : null;
+      let approvalStatus = parsed?.approvalStatus || parsed?.user?.approvalStatus || "pending";
+      try {
+        const apiBase = process.env.REACT_APP_API_BASE_URL || "";
+        const res = await axios.get(`${apiBase}/api/approvals/status?email=${encodeURIComponent(email)}&role=User`);
+        if (res.data?.data?.status) {
+          approvalStatus = res.data.data.status;
+          if (parsed) {
+            localStorage.setItem("user", JSON.stringify({ ...parsed, approvalStatus }));
+          }
+        }
+      } catch (_) {}
+      if (approvalStatus !== "approved") {
+        navigate("/dashboard/users/home", { replace: true });
+        return;
+      }
+      if (mounted) {
+        fetchBalanceThenTxns();
+        const createdAt = userDetails?.createdAt;
+        setIsNewUser(!createdAt || moment().diff(moment(createdAt), "hours") < 24);
+      }
+    };
+    verifyAndFetch();
+    return () => { mounted = false; };
   }, [email]);
 
   const fetchBalanceThenTxns = () => {

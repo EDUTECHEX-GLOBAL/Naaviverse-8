@@ -21,13 +21,43 @@ const location = useLocation();
   const [deletingService, setDeletingService] = useState(null);
 
  useEffect(() => {
-  if (location.state?.attachedServices) {
-    setServices(location.state.attachedServices);
-    setLoading(false);
-  } else {
-    fetchServices();
-  }
-}, []);
+  let mounted = true;
+  const verifyAndLoad = async () => {
+    try {
+      const raw = localStorage.getItem("partner");
+      const partner = raw ? JSON.parse(raw) : null;
+      const email = partner?.email || localStorage.getItem("loginEmail");
+      if (!email) {
+        navigate("/login", { replace: true });
+        return;
+      }
+      if (partner?.creationSource !== "admin_created") {
+        let liveStatus = partner?.approvalStatus || "pending";
+        try {
+          const base = process.env.REACT_APP_API_BASE_URL || "";
+          const res = await axios.get(`${base}/api/approvals/status?email=${encodeURIComponent(email)}&role=Partner`);
+          if (res.data?.data?.status) liveStatus = res.data.data.status;
+        } catch (_) {}
+        if (liveStatus !== "approved") {
+          navigate("/dashboard/accountants/home", { replace: true });
+          return;
+        }
+      }
+    } catch {
+      navigate("/login", { replace: true });
+      return;
+    }
+    if (!mounted) return;
+    if (location.state?.attachedServices) {
+      setServices(location.state.attachedServices);
+      setLoading(false);
+    } else {
+      fetchServices();
+    }
+  };
+  verifyAndLoad();
+  return () => { mounted = false; };
+}, [navigate]);
 
   /* ================= FETCH SERVICES ================= */
 

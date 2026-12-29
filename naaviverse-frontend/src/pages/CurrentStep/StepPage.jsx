@@ -65,28 +65,58 @@ const getFallbackServices = () => [
 ];
 
 const StepPage = ({ productDataArray, selectedPathId, showSelectedPath, selectedPath }) => {
+  const navigate = useNavigate();
+  const loc = useLocation();
+  const userDetails = JSON.parse(localStorage.getItem("adminuser"));
   const [userType, setUserType] = useState(null);
 
   useEffect(() => {
     const type = localStorage.getItem("userType");
     setUserType(type);
-    if (type === "user") {
+    const adminUser = localStorage.getItem("adminuser");
+    const apiBase = process.env.REACT_APP_API_BASE_URL || "";
+
+    const verifyAccess = async () => {
+      if (adminUser && type !== "user" && type !== "partner") return;
+
+      if (type === "partner") {
+        try {
+          const parsed = JSON.parse(localStorage.getItem("partner") || "{}");
+          const email = parsed?.email || localStorage.getItem("loginEmail");
+          if (!email) { navigate("/login", { replace: true }); return; }
+          if (parsed?.creationSource === "admin_created") return;
+          let status = parsed?.approvalStatus || "pending";
+          try {
+            const res = await axios.get(`${apiBase}/api/approvals/status?email=${encodeURIComponent(email)}&role=Partner`);
+            if (res.data?.data?.status) status = res.data.data.status;
+          } catch (_) {}
+          if (status !== "approved") {
+            navigate("/dashboard/accountants/home", { replace: true });
+          }
+        } catch {
+          navigate("/login", { replace: true });
+        }
+        return;
+      }
+
       try {
-        const raw = localStorage.getItem("user");
-        const parsed = raw ? JSON.parse(raw) : null;
-        const status = parsed?.approvalStatus || parsed?.user?.approvalStatus;
+        const parsed = JSON.parse(localStorage.getItem("user") || "{}");
+        const email = parsed?.email || parsed?.user?.email || localStorage.getItem("loginEmail");
+        if (!email) { navigate("/login", { replace: true }); return; }
+        let status = parsed?.approvalStatus || parsed?.user?.approvalStatus || "pending";
+        try {
+          const res = await axios.get(`${apiBase}/api/approvals/status?email=${encodeURIComponent(email)}&role=User`);
+          if (res.data?.data?.status) status = res.data.data.status;
+        } catch (_) {}
         if (status !== "approved") {
-          navigate("/dashboard/users/profile", { replace: true });
+          navigate("/dashboard/users/home", { replace: true });
         }
       } catch {
-        navigate("/dashboard/users/profile", { replace: true });
+        navigate("/login", { replace: true });
       }
-    }
+    };
+    verifyAccess();
   }, [navigate]);
-
-  const navigate  = useNavigate();
-  const loc       = useLocation();
-  const userDetails = JSON.parse(localStorage.getItem("adminuser"));
 
   const {
     currentStepData,

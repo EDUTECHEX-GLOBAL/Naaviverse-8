@@ -16,6 +16,7 @@ const UserPath = require("../models/UserPathsModel");   // ← THE SOURCE OF TRU
 const Purchase = require("../models/PurchaseModel");    // ← For CRM clients
 const { getUserActivity } = require("../controllers/UserActivityController");
 const { getUserPath, completeStep, failedStep } = require("../controllers/UserPathsController");
+const { requireApprovedUser, requireApprovedPartner } = require("../middlewares/authJwt");
 
 // ─────────────────────────────────────────────────────────────────────────────
 // SELECT A PATH FOR THE USER
@@ -23,7 +24,7 @@ const { getUserPath, completeStep, failedStep } = require("../controllers/UserPa
 // Users can select MULTIPLE paths. Each path creates a separate active doc.
 // Only blocks if this exact path is already active for this user (no duplicates).
 // ─────────────────────────────────────────────────────────────────────────────
-router.post("/selectpath", async (req, res) => {
+router.post("/selectpath", requireApprovedUser, async (req, res) => {
   try {
     const { email, pathId } = req.body;
 
@@ -103,8 +104,8 @@ router.post("/selectpath", async (req, res) => {
 // GET /api/userpaths/steps?pathId=xxx
 // ─────────────────────────────────────────────────────────────────────────────
 
-router.get("/", getUserPath);
-router.get("/activity", getUserActivity);
+router.get("/", requireApprovedUser, getUserPath);
+router.get("/activity", requireApprovedUser, getUserActivity);
 router.get("/steps", async (req, res) => {
   try {
     const { pathId } = req.query;
@@ -173,7 +174,7 @@ router.get("/steps", async (req, res) => {
 // GET /api/userpaths/selected?email=xxx
 // ─────────────────────────────────────────────────────────────────────────────
 // REPLACE the existing /selected route with this:
-router.get("/selected", async (req, res) => {
+router.get("/selected", requireApprovedUser, async (req, res) => {
   try {
     const { email } = req.query;
     if (!email) return res.status(400).json({ status: false, message: "Email is required" });
@@ -239,13 +240,13 @@ router.get("/selected", async (req, res) => {
 // MARK STEP AS COMPLETED
 // PUT /api/userpaths/completeStep
 // ─────────────────────────────────────────────────────────────────────────────
-router.put("/completeStep", completeStep);
+router.put("/completeStep", requireApprovedUser, completeStep);
 
 // ─────────────────────────────────────────────────────────────────────────────
 // MARK STEP AS FAILED
 // PUT /api/userpaths/failedStep
 // ─────────────────────────────────────────────────────────────────────────────
-router.put("/failedStep", failedStep);
+router.put("/failedStep", requireApprovedUser, failedStep);
 
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -254,7 +255,7 @@ router.put("/failedStep", failedStep);
 // Returns all users who selected any path belonging to this partner,
 // along with their purchase count and basic info.
 // ─────────────────────────────────────────────────────────────────────────────
-router.get("/crm-clients", async (req, res) => {
+router.get("/crm-clients", requireApprovedPartner, async (req, res) => {
   try {
     const { partnerEmail } = req.query;
 

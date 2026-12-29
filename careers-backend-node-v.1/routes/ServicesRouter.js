@@ -2,10 +2,11 @@ const express = require("express");
 const router = express.Router();
 
 const ServicesController = require("../controllers/ServicesController");
+const { requireApprovedPartner } = require("../middlewares/authJwt");
 /* ==========================
    CREATE SERVICE
 ========================== */
-router.post("/add", ServicesController.addService);
+router.post("/add", requireApprovedPartner, ServicesController.addService);
 
 router.get("/getservices", ServicesController.getServices);
 
@@ -35,7 +36,7 @@ router.put("/icon/:serviceId", ServicesController.updateServiceIcon);
 /* ==========================
    BULK UPLOAD SERVICES
 ========================== */
-router.post("/bulk", ServicesController.bulkUploadServices);
+router.post("/bulk", requireApprovedPartner, ServicesController.bulkUploadServices);
 
 /* ==========================
    GET SERVICES BY STEP
