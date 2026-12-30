@@ -262,8 +262,8 @@ const completeStep = async (req, res) => {
 
     // Compute real elapsed duration from login/step-start to completion
     const completedAtIso = req.body.completedAt || new Date().toISOString();
-    const filter = { email: req.body.email, pathId: req.body.pathId, status: "active" };
-    const existingDoc = await userPathModel.findOne(filter).lean();
+    const lookupFilter = { email: req.body.email, pathId: req.body.pathId, status: "active" };
+    const existingDoc = await userPathModel.findOne(lookupFilter).lean();
     if (!existingDoc) {
         return res.json({ status: false, message: "User path not found" });
     }

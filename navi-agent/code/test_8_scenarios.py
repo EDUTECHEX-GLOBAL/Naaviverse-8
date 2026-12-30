@@ -27,6 +27,28 @@ from academic_generator import (
     generate_comprehensive_academic_marketplace
 )
 
+def _safe_marketplace_items(pathway: dict) -> list:
+    mkt = pathway.get("marketplace")
+    if isinstance(mkt, list):
+        return mkt
+    if isinstance(mkt, dict):
+        items = []
+        for v in mkt.values():
+            if isinstance(v, list):
+                items.extend(v)
+        return items
+    items = []
+    for s in pathway.get("steps") or []:
+        sm = s.get("marketplace")
+        if isinstance(sm, list):
+            items.extend(sm)
+        elif isinstance(sm, dict):
+            for v in sm.values():
+                if isinstance(v, list):
+                    items.extend(v)
+    return items
+
+
 async def run_all_8_tests():
     results = {}
     print("=" * 80)
@@ -297,25 +319,16 @@ async def run_all_8_tests():
     # SCENARIO 8: Marketplace Coverage (3-5 items per milestone, 30-50+ total)
     # ─────────────────────────────────────────────────────────────────────────
     print("\n[TEST 8] Comprehensive Marketplace Coverage (3-5 items per milestone, 30-50+ total)")
-<<<<<<< HEAD
-    primary_mkt = p7["marketplace"]
-    mkt_count_8 = len(primary_mkt)
-
-    # Check distribution across layers
-    micro_items = [m for m in primary_mkt if m.get("section") == "micro_structured" or m.get("category") in ["institution", "vendor"]]
-    nano_items = [m for m in primary_mkt if m.get("section") == "nano_expert" or m.get("category") == "mentor"]
-=======
     primary_mkt = _safe_marketplace_items(p7)
     mkt_count_8 = len(primary_mkt)
 
     # Check distribution across layers
+    macro_items = [m for m in primary_mkt if m.get("section") == "macro_free" or m.get("category") in ["free", "official", "mooc"]]
+    micro_items = [m for m in primary_mkt if m.get("section") == "micro_structured" or m.get("category") in ["institution", "vendor"]]
+    nano_items = [m for m in primary_mkt if m.get("section") == "nano_expert" or m.get("category") == "mentor"]
 
     # Verify per-milestone marketplace recommendations
-<<<<<<< HEAD
-    milestones_with_mkt = sum(1 for s in p7["steps"] if s.get("hierarchy_level") == "milestone" and len(s.get("marketplace", {}).get("all_recommendations", [])) >= 3)
-=======
     milestones_with_mkt = sum(1 for s in p7["steps"] if len(s.get("marketplace", {}).get("all_recommendations", [])) >= 3 or (isinstance(s.get("marketplace"), dict) and len(s["marketplace"].get("macro_free", [])) + len(s["marketplace"].get("micro_structured", [])) + len(s["marketplace"].get("nano_expert", [])) >= 3))
->>>>>>> origin/feature/chatbots
     total_milestones = hierarchy_7["milestones_count"]
 
     print(f"  * Milestones with >= 3 recommendations: {milestones_with_mkt} of {total_milestones}")

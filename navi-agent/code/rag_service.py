@@ -34,6 +34,7 @@ def get_embedder():
             st_mod = importlib.import_module("sentence_transformers")
             _EMBED_MODEL = getattr(st_mod, "SentenceTransformer")("sentence-transformers/all-MiniLM-L6-v2")
         except Exception:
+            pass
     return _EMBED_MODEL
 def tokenize(text: str) -> List[str]:
     """Extract lowercased alphanumeric tokens with length > 1."""
@@ -44,10 +45,10 @@ def tokenize(text: str) -> List[str]:
 
 def compute_sparse_vector(text: str) -> Dict[str, float]:
     """Compute normalized term-frequency sparse vector for pure Python similarity."""
-<<<<<<< HEAD
     # Convert text into normalized word frequencies (term count / total words) for lightweight cosine matching.
-=======
     tokens = tokenize(text)
+    if not tokens:
+        return {}
     tf = Counter(tokens)
     total = len(tokens)
     return {k: v / total for k, v in tf.items()}
@@ -55,10 +56,7 @@ def compute_sparse_vector(text: str) -> Dict[str, float]:
 
 def sparse_cosine_sim(vec1: Dict[str, float], vec2: Dict[str, float]) -> float:
     """Compute cosine similarity between two term-frequency sparse dictionaries."""
-<<<<<<< HEAD
     # Only shared words contribute to the dot product; return 0.0 if there is no overlap.
-=======
->>>>>>> origin/feature/chatbots
     if not vec1 or not vec2:
         return 0.0
     common = set(vec1.keys()) & set(vec2.keys())
@@ -314,10 +312,7 @@ class AdmissionRAGService:
 
     def __init__(self):
         self.knowledge_base = DOCUMENT_PATHWAYS_KB
-<<<<<<< HEAD
         self._dense_cached = False
-=======
->>>>>>> origin/feature/chatbots
         self._cache_embeddings()
 
     def _cache_embeddings(self):
@@ -328,7 +323,6 @@ class AdmissionRAGService:
                 f"Route: {entry['route_and_length']}. Eligibility: {entry['eligibility']}. Timeline: {entry['preparation_timeline']}. "
                 f"Application: {entry['application_package']}. Funding: {entry['funding']}. Visa: {entry['visa_and_arrival']}."
             )
-<<<<<<< HEAD
             entry["_combined_text"] = combined_text
             entry["sparse_vector"] = compute_sparse_vector(combined_text)
 
@@ -342,12 +336,6 @@ class AdmissionRAGService:
         for entry in self.knowledge_base:
             if "vector" not in entry:
                 entry["vector"] = compute_vector(entry.get("_combined_text", ""))
-=======
-            entry["sparse_vector"] = compute_sparse_vector(combined_text)
-            # Only compute dense vector if sentence-transformers is installed
-            if get_embedder() is not None:
-                entry["vector"] = compute_vector(combined_text)
->>>>>>> origin/feature/chatbots
 
     def retrieve_pathway_context(self, query: str, top_k: int = 1) -> Optional[Dict[str, Any]]:
         """
@@ -410,10 +398,7 @@ class AdmissionRAGService:
         candidate_score = max(best_fuzz_score, best_sparse_score)
 
         # ─── Stage 4: Dense semantic embedding if available ───
-<<<<<<< HEAD
         self._ensure_dense_embeddings()
-=======
->>>>>>> origin/feature/chatbots
         q_vec = compute_vector(query)
         if q_vec:
             for entry in self.knowledge_base:

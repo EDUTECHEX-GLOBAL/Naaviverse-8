@@ -82,7 +82,7 @@ def _compute_event_id(path_id: str, activity_id: Optional[str], event_type: str,
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
-=======
+class StudentProgressService:
     """
     - Role: State machine manager tracking where the student stands in their journey.
     - Key Mechanisms:
@@ -157,18 +157,15 @@ def _compute_event_id(path_id: str, activity_id: Optional[str], event_type: str,
         activities_progress: Dict[str, ActivityProgressRecord] = {}
         for s in steps:
             s_id = str(s.get("step_id") or s.get("id"))
-            is_mand = (
-                True
-            )
-<<<<<<< HEAD
+            is_mand = True
             step_weight, weight_source = _compute_step_weight(s)
-=======
             activities_progress[s_id] = ActivityProgressRecord(
+                activity_id=s_id,
+                route_id=route_type,
                 activity_title=s.get("title", f"Activity {s_id}"),
                 academic_stage=s.get("academic_stage", "Phase 1: Student Profile and Academic Assessment"),
                 is_mandatory=is_mand,
                 status=ActivityStatus.NOT_STARTED,
-<<<<<<< HEAD
                 is_prerequisite_satisfied=True,
                 canonical_step_id=s.get("canonical_step_id") or f"step_{s_id}",
                 step_weight=step_weight,
@@ -176,11 +173,6 @@ def _compute_event_id(path_id: str, activity_id: Optional[str], event_type: str,
             )
 
         self._evaluate_dag_dependencies(activities_progress, rm)
-=======
-                is_prerequisite_satisfied=True
-            )
-
->>>>>>> origin/feature/chatbots
         nav_state = self._calculate_navigation_state(
             path_id=path_id,
             roadmap_data=rm,
@@ -210,7 +202,6 @@ def _compute_event_id(path_id: str, activity_id: Optional[str], event_type: str,
 
         return fresh_doc
 
-<<<<<<< HEAD
     async def record_journey_event(
         self,
         path_id: str,
@@ -344,8 +335,6 @@ def _compute_event_id(path_id: str, activity_id: Optional[str], event_type: str,
                 reconciled += 1
         return reconciled
 
-=======
->>>>>>> origin/feature/chatbots
     async def update_activity_progress(
         self,
         path_id: str,
@@ -356,7 +345,6 @@ def _compute_event_id(path_id: str, activity_id: Optional[str], event_type: str,
         uploaded_evidence: Optional[List[Dict[str, Any]]] = None,
         assessment_scores: Optional[Dict[str, Any]] = None,
         student_reported_outcome: Optional[str] = None,
-<<<<<<< HEAD
         roadmap_data: Optional[Dict[str, Any]] = None,
         idempotency_key: Optional[str] = None,
         waiver_approved: bool = False,
@@ -415,18 +403,6 @@ def _compute_event_id(path_id: str, activity_id: Optional[str], event_type: str,
                     return existing_act, doc.navigation_state
 
         # Locate existing activity progress record or instantiate a new one
-=======
-        roadmap_data: Optional[Dict[str, Any]] = None
-    ) -> Tuple[ActivityProgressRecord, StudentNavigationState]:
-        """
-        Updates an individual activity status, evaluates DAG dependencies,
-        recalculates navigation state, and persists updates.
-        """
-        doc = await self.get_or_initialize_progress(path_id, roadmap_data)
-        act_id_str = str(activity_id).strip()
-
-        # Locate existing or create entry
->>>>>>> origin/feature/chatbots
         act_record = doc.activities_progress.get(act_id_str)
         if not act_record:
             # Fallback search if id format differs (e.g., step_1 vs 1)
@@ -440,19 +416,13 @@ def _compute_event_id(path_id: str, activity_id: Optional[str], event_type: str,
                 )
                 doc.activities_progress[act_id_str] = act_record
 
-<<<<<<< HEAD
         # State Machine Transitions & Timestamp Auditing:
         act_record.status = status
-        now_iso = datetime.now(timezone.utc).isoformat()
+        now_dt = datetime.now(timezone.utc)
+        now_iso = now_dt.isoformat()
         act_record.last_updated_at = now_iso
         if ev_rec:
             act_record.last_event_id = ev_rec.event_id
-=======
-        # Apply state transitions
-        act_record.status = status
-        now_iso = datetime.now(timezone.utc).isoformat()
-        act_record.last_updated_at = now_iso
->>>>>>> origin/feature/chatbots
 
         if status == ActivityStatus.IN_PROGRESS and not act_record.start_date:
             act_record.start_date = now_iso
@@ -460,7 +430,6 @@ def _compute_event_id(path_id: str, activity_id: Optional[str], event_type: str,
             act_record.completion_date = now_iso
             if not act_record.start_date:
                 act_record.start_date = now_iso
-<<<<<<< HEAD
         elif status == ActivityStatus.SKIPPED_WITH_APPROVAL:
             act_record.waiver_approved = bool(waiver_approved or act_record.waiver_approved)
             if act_record.waiver_approved and not act_record.completion_date:
@@ -471,15 +440,10 @@ def _compute_event_id(path_id: str, activity_id: Optional[str], event_type: str,
         elif status == ActivityStatus.COMPLETED and act_record.actual_time_spent_hours == 0 and act_record.start_date:
             try:
                 st_dt = datetime.fromisoformat(str(act_record.start_date).replace("Z", "+00:00"))
-                elapsed_hrs = max(0.05, round((now - st_dt).total_seconds() / 3600.0, 2))
+                elapsed_hrs = max(0.05, round((now_dt - st_dt).total_seconds() / 3600.0, 2))
                 act_record.actual_time_spent_hours = elapsed_hrs
             except Exception:
                 pass
-=======
-
-        if time_spent_hours > 0:
-            act_record.actual_time_spent_hours += float(time_spent_hours)
->>>>>>> origin/feature/chatbots
         if student_notes:
             act_record.student_notes = student_notes
         if assessment_scores:
@@ -488,7 +452,6 @@ def _compute_event_id(path_id: str, activity_id: Optional[str], event_type: str,
             act_record.student_reported_outcome = student_reported_outcome
         if uploaded_evidence:
             for ev in uploaded_evidence:
-<<<<<<< HEAD
                 if isinstance(ev, dict):
                     act_record.uploaded_evidence.append(ActivityEvidenceReference(**ev))
                 else:
@@ -498,19 +461,10 @@ def _compute_event_id(path_id: str, activity_id: Optional[str], event_type: str,
         self._evaluate_dag_dependencies(doc.activities_progress, roadmap_data)
 
         # Real-time Navigation Envelope Recalculation
-=======
-                act_record.uploaded_evidence.append(ev)
-
-        # Update DAG dependency satisfaction across all remaining activities
-        self._evaluate_dag_dependencies(doc.activities_progress, roadmap_data)
-
-        # Recalculate Navigation State
->>>>>>> origin/feature/chatbots
         doc.navigation_state = self._calculate_navigation_state(
             path_id=path_id,
             roadmap_data=roadmap_data,
             progress_map=doc.activities_progress,
-<<<<<<< HEAD
             route_type=doc.active_route_type,
             created_at=doc.created_at,
             pending_reconciliation_count=len(doc.pending_reconciliation),
@@ -518,13 +472,6 @@ def _compute_event_id(path_id: str, activity_id: Optional[str], event_type: str,
         doc.updated_at = now_iso
 
         # Persist to Memory and MongoDB (Phase 2A)
-=======
-            route_type=doc.active_route_type
-        )
-        doc.updated_at = now_iso
-
-        # Persist to Memory and MongoDB
->>>>>>> origin/feature/chatbots
         self._memory_store[path_id] = doc
         if self.db is not None:
             try:
@@ -536,7 +483,6 @@ def _compute_event_id(path_id: str, activity_id: Optional[str], event_type: str,
             except Exception as e:
                 print(f"[StudentProgressService DB Error] {e}")
 
-<<<<<<< HEAD
         # Mark event applied (Phase 2B)
         if ev_rec:
             await self.mark_event_applied(path_id, ev_rec.event_id)
@@ -1770,10 +1716,6 @@ def _compute_event_id(path_id: str, activity_id: Optional[str], event_type: str,
 
         return doc
 
-=======
-        return act_record, doc.navigation_state
-
->>>>>>> origin/feature/chatbots
     async def update_academic_profile_tracking(
         self,
         path_id: str,
@@ -1802,16 +1744,12 @@ def _compute_event_id(path_id: str, activity_id: Optional[str], event_type: str,
                 )
                 if existing:
                     existing.marks_obtained = float(m.get("marks_obtained", existing.marks_obtained))
-<<<<<<< HEAD
-                    existing.percentage = round((existing.marks_obtained / existing.max_marks) * 100, 1)
-=======
                     max_m = float(m.get("max_marks", existing.max_marks or 100.0))
                     existing.max_marks = max_m
                     existing.percentage = round((existing.marks_obtained / max_m) * 100, 1) if max_m > 0 else 0.0
                     # Move updated record to end so latest submitted score is always at index -1
                     prof.cbse_subject_scores.remove(existing)
                     prof.cbse_subject_scores.append(existing)
->>>>>>> origin/feature/chatbots
                 else:
                     marks = float(m.get("marks_obtained", 0.0))
                     max_m = float(m.get("max_marks", 100.0))
@@ -1909,13 +1847,8 @@ def _compute_event_id(path_id: str, activity_id: Optional[str], event_type: str,
                 pid_str = str(p).replace("step_", "")
                 p_rec = progress_map.get(pid_str) or progress_map.get(f"step_{pid_str}")
                 if p_rec:
-<<<<<<< HEAD
                     # Prerequisite is satisfied only if COMPLETED or waiver-approved SKIPPED_WITH_APPROVAL
                     if not _is_effectively_completed(p_rec):
-=======
-                    # Prerequisite is satisfied only if COMPLETED or SKIPPED_WITH_APPROVAL
-                    if p_rec.status not in [ActivityStatus.COMPLETED, ActivityStatus.SKIPPED_WITH_APPROVAL]:
->>>>>>> origin/feature/chatbots
                         blocked_by.append(pid_str)
 
             rec.blocked_by_activity_ids = blocked_by
@@ -1930,7 +1863,6 @@ def _compute_event_id(path_id: str, activity_id: Optional[str], event_type: str,
         path_id: str,
         roadmap_data: Optional[Dict[str, Any]],
         progress_map: Dict[str, ActivityProgressRecord],
-<<<<<<< HEAD
         route_type: str = "standard_balanced",
         created_at: Optional[str] = None,
         pending_reconciliation_count: int = 0,
@@ -1938,12 +1870,6 @@ def _compute_event_id(path_id: str, activity_id: Optional[str], event_type: str,
         """
         Derives SJTE Current Position and Future Position using weighted progress,
         separated Reported vs. Verified counts, and separated Planned vs. Actual-Pace ETAs.
-=======
-        route_type: str = "standard_balanced"
-    ) -> StudentNavigationState:
-        """
-        Derives Google Maps-style Current Position and Future Position.
->>>>>>> origin/feature/chatbots
         """
         steps = (roadmap_data or {}).get("steps") or []
         total_activities = len(progress_map)
@@ -1954,15 +1880,11 @@ def _compute_event_id(path_id: str, activity_id: Optional[str], event_type: str,
         mandatory_count = 0
         completed_mandatory_count = 0
 
-<<<<<<< HEAD
         total_weight = 0.0
         completed_weight = 0.0
         verified_weight = 0.0
         student_reported_completed_count = 0
         verified_completed_count = 0
-
-=======
->>>>>>> origin/feature/chatbots
         # Sort keys topologically
         sorted_keys = sorted(
             progress_map.keys(),
@@ -1971,7 +1893,6 @@ def _compute_event_id(path_id: str, activity_id: Optional[str], event_type: str,
 
         for k in sorted_keys:
             rec = progress_map[k]
-<<<<<<< HEAD
             w = float(getattr(rec, "step_weight", 1.0) or 1.0)
             total_weight += w
             if rec.is_mandatory:
@@ -1985,13 +1906,6 @@ def _compute_event_id(path_id: str, activity_id: Optional[str], event_type: str,
                     verified_weight += w
                 else:
                     student_reported_completed_count += 1
-=======
-            if rec.is_mandatory:
-                mandatory_count += 1
-
-            if rec.status in [ActivityStatus.COMPLETED, ActivityStatus.SKIPPED_WITH_APPROVAL]:
-                completed_list.append(rec)
->>>>>>> origin/feature/chatbots
                 if rec.is_mandatory:
                     completed_mandatory_count += 1
             elif rec.status == ActivityStatus.IN_PROGRESS:
@@ -2014,15 +1928,10 @@ def _compute_event_id(path_id: str, activity_id: Optional[str], event_type: str,
                     "academic_stage": rec.academic_stage
                 })
 
-<<<<<<< HEAD
         # Weighted completion percentages
         progress_pct = round((completed_weight / total_weight) * 100, 1) if total_weight > 0 else 0.0
         verified_pct = round((verified_weight / total_weight) * 100, 1) if total_weight > 0 else 0.0
         pending_count = max(0, total_activities - len(completed_list))
-=======
-        # Overall completion percentage
-        progress_pct = round((len(completed_list) / max(total_activities, 1)) * 100, 1)
->>>>>>> origin/feature/chatbots
 
         # Last completed activity
         last_comp = completed_list[-1] if completed_list else None
@@ -2055,7 +1964,6 @@ def _compute_event_id(path_id: str, activity_id: Optional[str], event_type: str,
 
         curr_grade = int((roadmap_data or {}).get("starting_grade") or (roadmap_data or {}).get("grade") or 11)
 
-<<<<<<< HEAD
         # Velocity & Actual-Pace ETA (requires >= 2 timed completions)
         timed_starts: List[datetime] = []
         timed_ends: List[datetime] = []
@@ -2128,8 +2036,6 @@ def _compute_event_id(path_id: str, activity_id: Optional[str], event_type: str,
             except Exception:
                 pass
 
-=======
->>>>>>> origin/feature/chatbots
         curr_pos = CurrentStudentPosition(
             current_grade=curr_grade,
             current_stage=curr_phase,
@@ -2149,7 +2055,6 @@ def _compute_event_id(path_id: str, activity_id: Optional[str], event_type: str,
             mandatory_activities_count=mandatory_count,
             completed_mandatory_count=completed_mandatory_count,
             overall_progress_percentage=progress_pct,
-<<<<<<< HEAD
             verified_progress_percentage=verified_pct,
             pending_count=pending_count,
             student_reported_completed_count=student_reported_completed_count,
@@ -2183,25 +2088,6 @@ def _compute_event_id(path_id: str, activity_id: Optional[str], event_type: str,
                     explicit_admission_date = str(dt_val)
                     explicit_admission_milestone = s.get("title") or ""
                     break
-=======
-            schedule_health_status="BEHIND_SCHEDULE" if len(blocked_list) > 3 else "ON_TRACK"
-        )
-
-        # Future position
-        next_act = ready_to_start_list[0] if ready_to_start_list else (in_progress_list[0] if in_progress_list else None)
-        next_act_id = next_act.get("activity_id") if next_act else None
-        next_act_title = next_act.get("title") if next_act else "Review Application Portfolio"
-
-        total_dur = float(
-            (roadmap_data or {}).get("authoritative_duration_months") or
-            (roadmap_data or {}).get("total_duration_months") or
-            24.0
-        )
-        remaining_months = max(1.0, round(total_dur * (1.0 - (progress_pct / 100.0)), 1))
-
-        target_inst = (roadmap_data or {}).get("target_institution") or "University of California, Irvine"
-        target_dest = f"B.S. in Computer Science at {target_inst} (Pre-Departure Readiness Terminus)"
->>>>>>> origin/feature/chatbots
 
         # Collect distinct remaining milestones
         seen_stages = set()
@@ -2209,17 +2095,12 @@ def _compute_event_id(path_id: str, activity_id: Optional[str], event_type: str,
         for s in steps:
             s_id = str(s.get("step_id") or s.get("id"))
             rec = progress_map.get(s_id)
-<<<<<<< HEAD
             if not rec or not _is_effectively_completed(rec):
-=======
-            if not rec or rec.status not in [ActivityStatus.COMPLETED, ActivityStatus.SKIPPED_WITH_APPROVAL]:
->>>>>>> origin/feature/chatbots
                 stage_name = s.get("academic_stage") or s.get("title", "")
                 if stage_name and stage_name not in seen_stages:
                     seen_stages.add(stage_name)
                     rem_milestones.append(stage_name)
 
-<<<<<<< HEAD
         est_arrival = (
             f"{actual_pace_rem} months (actual pace)" if actual_pace_rem is not None
             else (f"{planned_remaining} months (planned)" if total_activities > 0 else "")
@@ -2245,18 +2126,6 @@ def _compute_event_id(path_id: str, activity_id: Optional[str], event_type: str,
             remaining_mandatory_activities_count=max(0, mandatory_count - completed_mandatory_count),
             expected_admission_readiness_milestone=explicit_admission_milestone,
             expected_admission_date=explicit_admission_date,
-=======
-        fut_pos = FutureStudentPosition(
-            target_destination=target_dest,
-            estimated_arrival_time=f"{int(remaining_months)} Months to US Pre-Departure Clearance",
-            remaining_milestones=rem_milestones[:6],
-            next_recommended_activity_id=next_act_id,
-            next_recommended_activity_title=next_act_title,
-            next_recommended_activity_description=f"Actionable next step on your {route_type.replace('_', ' ').title()} pathway.",
-            next_milestone_title=curr_phase,
-            remaining_duration_months=remaining_months,
-            remaining_mandatory_activities_count=max(0, mandatory_count - completed_mandatory_count)
->>>>>>> origin/feature/chatbots
         )
 
         return StudentNavigationState(
@@ -2269,18 +2138,11 @@ def _compute_event_id(path_id: str, activity_id: Optional[str], event_type: str,
     async def get_progress_summary(
         self,
         path_id: str,
-<<<<<<< HEAD
         roadmap_data: Optional[Dict[str, Any]] = None,
         progress_doc: Optional[FullStudentProgressDocument] = None,
     ) -> Dict[str, Any]:
         """Returns student-facing progress dashboard summary."""
         doc = progress_doc or await self.get_or_initialize_progress(path_id, roadmap_data)
-=======
-        roadmap_data: Optional[Dict[str, Any]] = None
-    ) -> Dict[str, Any]:
-        """Returns student-facing progress dashboard summary."""
-        doc = await self.get_or_initialize_progress(path_id, roadmap_data)
->>>>>>> origin/feature/chatbots
         nav = doc.navigation_state
 
         return {
@@ -2288,7 +2150,6 @@ def _compute_event_id(path_id: str, activity_id: Optional[str], event_type: str,
             "active_route_type": doc.active_route_type,
             "version_number": doc.current_version_number,
             "progress_percentage": nav.current_position.overall_progress_percentage,
-<<<<<<< HEAD
             "verified_progress_percentage": nav.current_position.verified_progress_percentage,
             "total_activities": nav.current_position.total_activities_count,
             "completed_activities": nav.current_position.completed_activities_count,
@@ -2321,24 +2182,11 @@ def _compute_event_id(path_id: str, activity_id: Optional[str], event_type: str,
             "activities_ready_to_start": nav.current_position.activities_ready_to_start,
             "activities_blocked": nav.current_position.activities_blocked,
             "completed_activities_list": nav.current_position.completed_activities,
-=======
-            "total_activities": nav.current_position.total_activities_count,
-            "completed_activities": nav.current_position.completed_activities_count,
-            "in_progress_count": len(nav.current_position.activities_in_progress),
-            "blocked_count": len(nav.current_position.activities_blocked),
-            "current_phase": nav.current_position.current_academic_phase,
-            "last_completed_title": nav.current_position.last_completed_activity_title,
-            "next_recommended_action": nav.future_position.next_recommended_activity_title,
-            "remaining_months": nav.future_position.remaining_duration_months,
->>>>>>> origin/feature/chatbots
             "has_pending_replan": doc.pending_replan_proposal is not None,
             "replan_proposal": doc.pending_replan_proposal.model_dump() if doc.pending_replan_proposal else None,
             "recent_academic_scores": [s.model_dump() for s in doc.profile_tracking.cbse_subject_scores[-4:]],
             "standardized_tests": [t.model_dump() for t in doc.profile_tracking.standardized_tests],
-<<<<<<< HEAD
-=======
             "weekly_study_availability_hours": doc.profile_tracking.weekly_study_availability_hours,
->>>>>>> origin/feature/chatbots
             "updated_at": doc.updated_at
         }
 
