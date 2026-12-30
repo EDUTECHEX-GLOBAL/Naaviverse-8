@@ -1,10 +1,10 @@
 const express = require("express");
-const router  = express.Router();
-const crypto  = require("crypto");
+const router = express.Router();
+const crypto = require("crypto");
 const Razorpay = require("razorpay");
 
-const Payment          = require("../models/PaymentModel");
-const Subscription     = require("../models/SubscriptionModel");
+const Payment = require("../models/PaymentModel");
+const Subscription = require("../models/SubscriptionModel");
 const VaultTransaction = require("../models/VaultTransactionModel");          // [OK] ADDED
 const { sendInvoiceEmail } = require("../utils/sendInvoiceEmail");
 const {
@@ -18,30 +18,30 @@ console.log("[KEY] SECRET :", process.env.RAZORPAY_SECRET_KEY ? "[OK] EXISTS" : 
 console.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
 
 const razorpay = new Razorpay({
-  key_id:     process.env.RAZORPAY_KEY_ID,
+  key_id: process.env.RAZORPAY_KEY_ID,
   key_secret: process.env.RAZORPAY_SECRET_KEY,
 });
 
 // ── Plan credits map ──────────────────────────────────────────────
 const PLAN_CREDITS = {
   standard: 100,
-  pro:      500,
-  proplus:  1000,
+  pro: 500,
+  proplus: 1000,
 };
 
 // ── Helper: derive planTier and tier ─────────────────────────────
 function derivePlanFields(productName = "", planTierOverride = null, tierOverride = null) {
   const validPlanTiers = ["standard", "pro", "proplus"];
-  const validTiers     = ["micro", "nano"];
+  const validTiers = ["micro", "nano"];
 
   const planTier = validPlanTiers.includes(planTierOverride)
     ? planTierOverride
     : (() => {
-        const name = (productName || "").toLowerCase();
-        return name.includes("proplus") || name.includes("pro plus") ? "proplus"
-          : name.includes("pro") ? "pro"
+      const name = (productName || "").toLowerCase();
+      return name.includes("proplus") || name.includes("pro plus") ? "proplus"
+        : name.includes("pro") ? "pro"
           : "standard";
-      })();
+    })();
 
   const tier = validTiers.includes(tierOverride)
     ? tierOverride
@@ -53,7 +53,7 @@ function derivePlanFields(productName = "", planTierOverride = null, tierOverrid
 // ═════════════════════════════════════════
 //   CREATE ORDER
 // ═════════════════════════════════════════
-router.post("/create-order", async (req, res) => {
+router.post("/create-order", requireApprovedUser, async (req, res) => {
   try {
     console.log("[PKG] Body received:", req.body);
 
@@ -66,13 +66,13 @@ router.post("/create-order", async (req, res) => {
       amount,
       currency = "INR",
       planTier: planTierFromBody,
-      tier:     tierFromBody,
+      tier: tierFromBody,
     } = req.body;
 
     console.log("[PKG] productName:", productName, "| planTierFromBody:", planTierFromBody, "| tierFromBody:", tierFromBody);
 
     const isMarketplace = productId?.startsWith("micro-") || productId?.startsWith("nano-") || productId?.startsWith("macro-") || billingMethod === "lifetime";
-    
+
     let planTier = "standard";
     let tier = tierFromBody || ((productName || "").toLowerCase().includes("nano") ? "nano" : "micro");
 
@@ -111,7 +111,7 @@ router.post("/create-order", async (req, res) => {
       productId,
       productName,
       billingMethod,
-      profileId:  profileId || null,
+      profileId: profileId || null,
       amount,
       currency,
       tier,
@@ -123,9 +123,9 @@ router.post("/create-order", async (req, res) => {
     console.log("[OK] Payment record created:", payment._id, "| tier:", tier, "| planTier:", planTier, "| partnerEmail:", payment.partnerEmail);
 
     const order = await razorpay.orders.create({
-      amount:   amount * 100,
+      amount: amount * 100,
       currency,
-      receipt:  "receipt_" + payment._id,
+      receipt: "receipt_" + payment._id,
       notes: {
         userEmail,
         productId,
@@ -170,7 +170,7 @@ router.post("/verify", async (req, res) => {
     if (expectedSignature !== razorpay_signature) {
       await Payment.findOneAndUpdate(
         { razorpayOrderId: razorpay_order_id, status: { $ne: "paid" } },
-        { 
+        {
           status: "failed",
           razorpayPaymentId: razorpay_payment_id,
           failureReason: "Payment signature verification failed",
@@ -185,7 +185,7 @@ router.post("/verify", async (req, res) => {
     const payment = await Payment.findOneAndUpdate(
       { razorpayOrderId: razorpay_order_id },
       {
-        status:            "paid",
+        status: "paid",
         razorpayPaymentId: razorpay_payment_id,
         razorpaySignature: razorpay_signature,
       },
@@ -199,14 +199,14 @@ router.post("/verify", async (req, res) => {
     // ── 3. Calculate subscription end date ────────────────────────
     let endDate = null;
     if (payment.billingMethod === "monthly") {
-      endDate = new Date(Date.now() + 30  * 24 * 60 * 60 * 1000);
+      endDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
     } else if (payment.billingMethod === "annual") {
       endDate = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
     }
 
     // ── 4. Resolve tier/planTier from saved payment record ────────
     const resolvedPlanTier = payment.planTier || null;
-    const resolvedTier     = payment.tier     || "micro";
+    const resolvedTier = payment.tier || "micro";
 
     console.log(`[OK] Resolved: planTier=${resolvedPlanTier}, tier=${resolvedTier}`);
 
@@ -215,16 +215,16 @@ router.post("/verify", async (req, res) => {
       { userEmail: payment.userEmail, productId: payment.productId },
       {
         $set: {
-          userEmail:     payment.userEmail,
-          productId:     payment.productId,
-          productName:   payment.productName || "Naavi Platform",
+          userEmail: payment.userEmail,
+          productId: payment.productId,
+          productName: payment.productName || "Naavi Platform",
           billingMethod: payment.billingMethod || "monthly",
-          profileId:     payment.profileId || null,
-          tier:          resolvedTier,
-          planTier:      resolvedPlanTier,
-          startDate:     new Date(),
+          profileId: payment.profileId || null,
+          tier: resolvedTier,
+          planTier: resolvedPlanTier,
+          startDate: new Date(),
           endDate,
-          status:        "active",
+          status: "active",
         },
       },
       { upsert: true, new: true }
@@ -236,15 +236,15 @@ router.post("/verify", async (req, res) => {
       const credits = PLAN_CREDITS[resolvedPlanTier] || 100;
       try {
         await VaultTransaction.create({
-          email:  payment.userEmail,
-          type:   "credit",
+          email: payment.userEmail,
+          type: "credit",
           amount: credits,
           metadata: {
             description: `${resolvedPlanTier} Plan subscription credits`,
-            source:      "subscription",
-            planTier:    resolvedPlanTier,
-            tier:        resolvedTier,
-            paymentId:   razorpay_payment_id,
+            source: "subscription",
+            planTier: resolvedPlanTier,
+            tier: resolvedTier,
+            paymentId: razorpay_payment_id,
           },
         });
         console.log(`[OK] Wallet credited: ${credits} credits → ${payment.userEmail}`);
@@ -255,14 +255,14 @@ router.post("/verify", async (req, res) => {
 
     // ── 7. Send invoice email (non-blocking) ──────────────────────
     sendInvoiceEmail({
-      userEmail:         payment.userEmail,
-      productName:       payment.productName,
-      planTier:          resolvedPlanTier,
-      billingMethod:     payment.billingMethod,
-      amount:            payment.amount,
+      userEmail: payment.userEmail,
+      productName: payment.productName,
+      planTier: resolvedPlanTier,
+      billingMethod: payment.billingMethod,
+      amount: payment.amount,
       razorpayPaymentId: razorpay_payment_id,
-      razorpayOrderId:   razorpay_order_id,
-      createdAt:         payment.createdAt || new Date(),
+      razorpayOrderId: razorpay_order_id,
+      createdAt: payment.createdAt || new Date(),
     }).catch(err => console.error("[ERROR] Invoice email failed (non-blocking):", err.message));
 
     return res.json({
@@ -534,9 +534,9 @@ router.get("/invoice/:paymentId", async (req, res) => {
       + payment.razorpayPaymentId.slice(-4).toUpperCase();
 
     res.set({
-      "Content-Type":        "application/pdf",
+      "Content-Type": "application/pdf",
       "Content-Disposition": `attachment; filename="Naavi_Invoice_${invoiceNo}.pdf"`,
-      "Content-Length":      pdfBuffer.length,
+      "Content-Length": pdfBuffer.length,
     });
     return res.send(pdfBuffer);
 
@@ -552,7 +552,7 @@ router.get("/invoice/:paymentId", async (req, res) => {
 //   MARKETPLACE — CREATE RAZORPAY ORDER
 //   POST /api/payment/marketplace-order
 // ═════════════════════════════════════════
-router.post("/marketplace-order", async (req, res) => {
+router.post("/marketplace-order", requireApprovedUser, async (req, res) => {
   try {
     const { userEmail, items = [], total, currency = "INR" } = req.body;
 
@@ -575,14 +575,14 @@ router.post("/marketplace-order", async (req, res) => {
       const itemIds = items.map((i) => String(i._id || i.service_id || "")).filter(Boolean);
       const payment = await Payment.create({
         userEmail,
-        productId:     "naavi-marketplace",
-        productName:   `Marketplace (Free) — ${items.map(i => i.name).join(", ")}`,
+        productId: "naavi-marketplace",
+        productName: `Marketplace (Free) — ${items.map(i => i.name).join(", ")}`,
         billingMethod: "lifetime",
-        amount:        0,
+        amount: 0,
         currency,
         tier,
-        planTier:      "standard",
-        status:        "paid",
+        planTier: "standard",
+        status: "paid",
         ...(itemIds.length === 1 ? { resourceId: itemIds[0] } : {}),
         ...(itemIds.length > 0 ? { resourceIds: itemIds } : {}),
       });
@@ -601,23 +601,23 @@ router.post("/marketplace-order", async (req, res) => {
     const itemIds = items.map((i) => String(i._id || i.service_id || "")).filter(Boolean);
     const payment = await Payment.create({
       userEmail,
-      productId:     "naavi-marketplace",
-      productName:   `Marketplace — ${items.map(i => i.name).join(", ")}`,
+      productId: "naavi-marketplace",
+      productName: `Marketplace — ${items.map(i => i.name).join(", ")}`,
       billingMethod: "monthly",
-      amount:        numTotal,
+      amount: numTotal,
       currency,
       tier,
-      planTier:      "standard",
-      status:        "pending",
+      planTier: "standard",
+      status: "pending",
       ...(itemIds.length === 1 ? { resourceId: itemIds[0] } : {}),
       ...(itemIds.length > 0 ? { resourceIds: itemIds } : {}),
     });
 
     const order = await razorpay.orders.create({
-      amount:   Math.round(numTotal * 100),
+      amount: Math.round(numTotal * 100),
       currency,
-      receipt:  "mkt_" + payment._id,
-      notes:    { userEmail, tier, productId: "naavi-marketplace" },
+      receipt: "mkt_" + payment._id,
+      notes: { userEmail, tier, productId: "naavi-marketplace" },
     });
 
     payment.razorpayOrderId = order.id;
@@ -656,7 +656,7 @@ router.post("/marketplace-verify", async (req, res) => {
     if (expectedSig !== razorpay_signature) {
       await Payment.findOneAndUpdate(
         { razorpayOrderId: razorpay_order_id, status: { $ne: "paid" } },
-        { 
+        {
           status: "failed",
           razorpayPaymentId: razorpay_payment_id,
           failureReason: "Marketplace payment signature verification failed",
@@ -676,16 +676,16 @@ router.post("/marketplace-verify", async (req, res) => {
     const payment = await Payment.findOneAndUpdate(
       { razorpayOrderId: razorpay_order_id },
       {
-        status:            "paid",
+        status: "paid",
         razorpayPaymentId: razorpay_payment_id,
         razorpaySignature: razorpay_signature,
         ...(initialEventId
           ? {
-              analyticsEventId: initialEventId,
-              analyticsEnqueueStatus: "pending",
-              ...(firstItemId ? { resourceId: String(firstItemId) } : {}),
-              ...(itemIds.length > 0 ? { resourceIds: itemIds } : {}),
-            }
+            analyticsEventId: initialEventId,
+            analyticsEnqueueStatus: "pending",
+            ...(firstItemId ? { resourceId: String(firstItemId) } : {}),
+            ...(itemIds.length > 0 ? { resourceIds: itemIds } : {}),
+          }
           : {}),
       },
       { new: true }
@@ -706,15 +706,15 @@ router.post("/marketplace-verify", async (req, res) => {
         { userEmail: payment.userEmail, productId: "naavi-marketplace" },
         {
           $set: {
-            userEmail:     payment.userEmail,
-            productId:     "naavi-marketplace",
-            productName:   "Naaviverse Marketplace",
+            userEmail: payment.userEmail,
+            productId: "naavi-marketplace",
+            productName: "Naaviverse Marketplace",
             billingMethod: "monthly",
             tier,
-            planTier:      "standard",
-            startDate:     new Date(),
+            planTier: "standard",
+            startDate: new Date(),
             endDate,
-            status:        "active",
+            status: "active",
           },
         },
         { upsert: true, new: true }
@@ -726,12 +726,12 @@ router.post("/marketplace-verify", async (req, res) => {
     try {
       const credits = tier === "nano" ? 10 : tier === "micro" ? 5 : 2;
       await VaultTransaction.create({
-        email:       payment.userEmail,
-        type:        "credit",
-        amount:      credits,
+        email: payment.userEmail,
+        type: "credit",
+        amount: credits,
         description: `Marketplace purchase reward`,
-        paymentId:   razorpay_payment_id,
-        expiresAt:   new Date(Date.now() + 90 * 24 * 60 * 60 * 1000),
+        paymentId: razorpay_payment_id,
+        expiresAt: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000),
       });
     } catch (e) {
       console.warn("Wallet credit failed:", e.message);
@@ -763,7 +763,7 @@ router.post("/marketplace-verify", async (req, res) => {
               analyticsEnqueueError: null,
             },
           }
-        ).catch(() => {});
+        ).catch(() => { });
       } catch (err) {
         console.error("[ERROR] PaymentRouter analytics enqueue failed:", err.message);
         await Payment.updateOne(
@@ -775,7 +775,7 @@ router.post("/marketplace-verify", async (req, res) => {
               analyticsEnqueueError: err.message,
             },
           }
-        ).catch(() => {});
+        ).catch(() => { });
       }
     }
 
@@ -796,7 +796,7 @@ router.post("/marketplace-verify", async (req, res) => {
 //   MOCK PURCHASE (Marketplace Test Payment)
 //   POST /api/payment/mock-purchase
 // ═════════════════════════════════════════
-router.post("/mock-purchase", async (req, res) => {
+router.post("/mock-purchase", requireApprovedUser, async (req, res) => {
   try {
     const {
       userEmail,
@@ -852,13 +852,13 @@ router.post("/mock-purchase", async (req, res) => {
           rec.analyticsEventId = mockEventId;
           rec.analyticsEnqueueStatus = "enqueued";
           rec.analyticsEnqueueError = null;
-          await rec.save().catch(() => {});
+          await rec.save().catch(() => { });
         } catch (err) {
           console.error("[ERROR] Mock purchase analytics enqueue failed:", err.message);
           rec.analyticsEventId = mockEventId;
           rec.analyticsEnqueueStatus = "enqueue_failed";
           rec.analyticsEnqueueError = err.message;
-          await rec.save().catch(() => {});
+          await rec.save().catch(() => { });
         }
       }
     }

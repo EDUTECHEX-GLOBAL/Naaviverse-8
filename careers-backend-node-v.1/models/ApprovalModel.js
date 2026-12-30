@@ -19,6 +19,14 @@ lastName:String,
 position:String,
 country:String,
 
+phone:String,
+phoneNumber:String,
+city:String,
+state:String,
+pincode:String,
+street:String,
+description:String,
+
 status:{
 type:String,
 enum:["pending","approved","rejected","deactivated"],

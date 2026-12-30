@@ -2,9 +2,10 @@ import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import * as XLSX from 'xlsx';
 import { saveAs } from 'file-saver';
-import { DatePicker, Button, Pagination, Input, Select } from 'antd';
+import { Button, Pagination, Input, Select } from 'antd';
 import 'antd/dist/reset.css';
 import dayjs from 'dayjs';
+import ResponsiveDatePicker from '../../components/ResponsiveDatePicker/ResponsiveDatePicker';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import {
   FiDownload,
@@ -23,8 +24,23 @@ const { Option } = Select;
 const BASE_URL = process.env.REACT_APP_API_BASE_URL;
 
 // Fallback used whenever a value isn't present on the visitor/contact record
-const EMPTY = '—';
-const val = (v) => (v === undefined || v === null || v === '' ? EMPTY : v);
+const EMPTY = 'Unknown';
+const val = (v) => {
+  if (v === undefined || v === null) return EMPTY;
+  const str = String(v).trim();
+  if (
+    str === '' ||
+    str === '―' ||
+    str === '-' ||
+    str.toLowerCase() === 'local' ||
+    str.toLowerCase() === 'localhost' ||
+    str.toLowerCase() === 'null' ||
+    str.toLowerCase() === 'undefined'
+  ) {
+    return EMPTY;
+  }
+  return str;
+};
 
 const VisitorsList = () => {
   const [visitors, setVisitors] = useState([]);
@@ -35,6 +51,7 @@ const VisitorsList = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [countryFilter, setCountryFilter] = useState('');
   const [isLoading, setIsLoading] = useState(true);
+  const [isExporting, setIsExporting] = useState(false);
   const [stats, setStats] = useState({ total: 0, countries: 0, today: 0 });
 
   const visitorsPerPage = 10;
@@ -71,6 +88,16 @@ const VisitorsList = () => {
         return created.isAfter(dayjs(startDate).subtract(1, 'day')) &&
                created.isBefore(dayjs(endDate).add(1, 'day'));
       });
+    } else if (startDate) {
+      filtered = filtered.filter(v => {
+        const created = dayjs(v.createdAt);
+        return created.isAfter(dayjs(startDate).subtract(1, 'day'));
+      });
+    } else if (endDate) {
+      filtered = filtered.filter(v => {
+        const created = dayjs(v.createdAt);
+        return created.isBefore(dayjs(endDate).add(1, 'day'));
+      });
     }
 
     if (countryFilter) {
@@ -101,41 +128,45 @@ const VisitorsList = () => {
   const indexOfFirst = indexOfLast - visitorsPerPage;
   const currentVisitors = filteredVisitors.slice(indexOfFirst, indexOfLast);
 
-  // Detect localhost/local visitors so we never show two separate
-  // "location" style names (e.g. "localhost" + "Local") in one row.
-  const isLocalVisitor = (v) =>
-    v.ip === '127.0.0.1' || v.ip === '::1' ||
-    v.city?.toLowerCase() === 'localhost' ||
-    v.country?.toLowerCase() === 'local';
+  const getCity = (v) => val(v.city);
+  const getRegion = (v) => val(v.region);
+  const getPostal = (v) => val(v.postalCode);
+  const getCountry = (v) => val(v.country);
 
-  const getCity = (v) => (isLocalVisitor(v) ? 'Local' : val(v.city));
-  const getRegion = (v) => (isLocalVisitor(v) ? EMPTY : val(v.region));
-  const getPostal = (v) => (isLocalVisitor(v) ? EMPTY : val(v.postalCode));
-  const getCountry = (v) => (isLocalVisitor(v) ? EMPTY : val(v.country));
-
-  const exportData = () => {
-    const data = filteredVisitors.map((v, i) => ({
-      SNo: i + 1,
-      IPAddress: v.ip,
-      City: getCity(v),
-      Region: getRegion(v),
-      PostalCode: getPostal(v),
-      Country: getCountry(v),
-      FullName: v.fullName || v.name,
-      Email: v.email,
-      Organization: v.organization,
-      AreaOfInterest: v.areaOfInterest,
-      ProjectStage: v.projectStage,
-      Phone: v.phone,
-      Message: v.message,
-      VisitedOn: dayjs(v.createdAt).format('MMM DD, YYYY hh:mm A'),
-    }));
-    const worksheet = XLSX.utils.json_to_sheet(data);
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, "Visitors");
-    const excelBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
-    const fileData = new Blob([excelBuffer], { type: 'application/octet-stream' });
-    saveAs(fileData, `Visitors_${dayjs().format('YYYY-MM-DD')}.xlsx`);
+  const exportData = async () => {
+    if (isExporting) return;
+    try {
+      setIsExporting(true);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      const data = filteredVisitors.map((v, i) => ({
+        SNo: i + 1,
+        IPAddress: v.ip,
+        City: getCity(v),
+        Region: getRegion(v),
+        PostalCode: getPostal(v),
+        Country: getCountry(v),
+        FullName: v.fullName || v.name,
+        Email: v.email,
+        Organization: v.organization,
+        AreaOfInterest: v.areaOfInterest,
+        ProjectStage: v.projectStage,
+        Phone: v.phone,
+        Message: v.message,
+        VisitedOn: dayjs(v.createdAt).format('MMM DD, YYYY hh:mm A'),
+      }));
+      const worksheet = XLSX.utils.json_to_sheet(data);
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, "Visitors");
+      const excelBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
+      const fileData = new Blob([excelBuffer], { type: 'application/octet-stream' });
+      saveAs(fileData, `Visitors_${dayjs().format('YYYY-MM-DD')}.xlsx`);
+    } catch (err) {
+      console.error("Export error:", err);
+    } finally {
+      setTimeout(() => {
+        setIsExporting(false);
+      }, 500);
+    }
   };
 
   const clearFilters = () => {
@@ -163,13 +194,16 @@ const VisitorsList = () => {
           <p className="visitors-list__subtitle">Track and analyze website traffic</p>
         </div>
         <div className="visitors-list__actions">
-          {hasFilters && (
-            <Button size="small" onClick={clearFilters} icon={<FiFilter size={12} />} className="btn-outline">
-              Clear
-            </Button>
-          )}
-          <Button size="small" onClick={exportData} icon={<FiDownload size={12} />} type="primary" className="btn-primary">
-            Export
+          <Button
+            size="small"
+            onClick={exportData}
+            icon={!isExporting ? <FiDownload size={11} /> : null}
+            loading={isExporting}
+            disabled={isExporting}
+            type="primary"
+            className={`btn-primary ${isExporting ? 'btn-exporting' : ''}`}
+          >
+            {isExporting ? 'Exporting...' : 'Export'}
           </Button>
         </div>
       </div>
@@ -197,34 +231,34 @@ const VisitorsList = () => {
       <div className="visitors-list__filters">
         <div className="filter-item">
           <div className="filter-label"><FiCalendar /> Start</div>
-          <DatePicker
-            size="small"
+          <ResponsiveDatePicker
             value={startDate}
-            onChange={setStartDate}
+            onChange={(e) => setStartDate(e?.target ? e.target.value : (e || null))}
             format="MMM DD, YYYY"
             placeholder="Start date"
             className="filter-date"
             allowClear
+            showToday
           />
         </div>
         <div className="filter-item">
           <div className="filter-label"><FiCalendar /> End</div>
-          <DatePicker
-            size="small"
+          <ResponsiveDatePicker
             value={endDate}
-            onChange={setEndDate}
+            onChange={(e) => setEndDate(e?.target ? e.target.value : (e || null))}
             format="MMM DD, YYYY"
             placeholder="End date"
             className="filter-date"
             allowClear
+            showToday
           />
         </div>
         <div className="filter-item">
           <div className="filter-label"><FiGlobe /> Country</div>
           <Select
             size="small"
-            value={countryFilter}
-            onChange={setCountryFilter}
+            value={countryFilter || undefined}
+            onChange={(val) => setCountryFilter(val || '')}
             placeholder="All"
             className="filter-select"
             allowClear
@@ -247,6 +281,19 @@ const VisitorsList = () => {
             allowClear
           />
         </div>
+        {hasFilters && (
+          <div className="filter-item filter-item--clear">
+            <div className="filter-label filter-label--empty">&nbsp;</div>
+            <Button
+              size="small"
+              onClick={clearFilters}
+              icon={<FiFilter size={11} />}
+              className="btn-outline filter-clear-btn"
+            >
+              Clear
+            </Button>
+          </div>
+        )}
       </div>
 
       {/* Summary */}

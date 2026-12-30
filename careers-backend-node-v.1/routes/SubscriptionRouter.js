@@ -12,9 +12,10 @@ const {
   checkStepUnlock,
   unlockStep,
 } = require("../controllers/SubscriptionController");
+const { requireApprovedUser } = require("../middlewares/authJwt");
 
 // ── Existing routes (unchanged) ───────────────────────────────────
-router.post("/create",  createSubscription);
+router.post("/create", requireApprovedUser, createSubscription);
 router.get("/status",   checkStatus);
 router.get("/user",     getUserSubscriptions);
 router.put("/cancel",   cancelSubscription);
@@ -40,6 +41,6 @@ router.get("/step-unlock/check",   checkStepUnlock);
 
 // POST /api/subscriptions/step-unlock/unlock
 // Body: { email, step_id, layer }
-router.post("/step-unlock/unlock", unlockStep);
+router.post("/step-unlock/unlock", requireApprovedUser, unlockStep);
 
 module.exports = router;

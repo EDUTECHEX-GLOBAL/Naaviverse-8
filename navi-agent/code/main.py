@@ -67,13 +67,13 @@ from duration_service import (
     resolve_category,
     schedule_academic_steps_timeline,
     validate_academic_step_timeline
+<<<<<<< HEAD
+=======
 )
 try:
     from rag_service import rag_engine
 except Exception as _rag_err:
     print(f"[RAG Import Warning] {_rag_err}")
-    rag_engine = None
-from academic_generator import (
     DynamicAcademicRequest,
     AcademicMetricsCollector,
     compute_expected_step_capacity,
@@ -85,10 +85,16 @@ from academic_generator import (
 # SentenceTransformer is loaded lazily inside get_dense_embedding_model() to keep server startup fast.
 SentenceTransformer = None
 
+<<<<<<< HEAD
 # Ensure .env is loaded from code dir, parent navi-agent dir, and current working directory
 _code_dir = Path(__file__).parent.resolve()
 load_dotenv(_code_dir / ".env")
 load_dotenv(_code_dir.parent / ".env")
+=======
+# Ensure .env is loaded from the script directory as well as current working directory
+_code_dir = Path(__file__).parent.resolve()
+load_dotenv(_code_dir / ".env")
+>>>>>>> origin/feature/chatbots
 load_dotenv()
 
 app = FastAPI()
@@ -159,9 +165,16 @@ GROQ_SYNC_CLIENTS = [Groq(api_key=k) for k in GROQ_KEYS]
 client = GROQ_SYNC_CLIENTS[0]
 async_client = GROQ_ASYNC_CLIENTS[0]
 GROQ_ASYNC_CLIENT_1 = GROQ_ASYNC_CLIENTS[0]
+<<<<<<< HEAD
 GROQ_ASYNC_CLIENT_2 = GROQ_ASYNC_CLIENTS[1 % len(GROQ_ASYNC_CLIENTS)]
 
 logger = logging.getLogger(__name__)
+=======
+GROQ_ASYNC_CLIENT_2 = GROQ_ASYNC_CLIENTS[1] if len(GROQ_ASYNC_CLIENTS) > 1 else GROQ_ASYNC_CLIENTS[0]
+GROQ_ASYNC_CLIENT_3 = GROQ_ASYNC_CLIENTS[2] if len(GROQ_ASYNC_CLIENTS) > 2 else GROQ_ASYNC_CLIENTS[0]
+GROQ_ASYNC_CLIENT_4 = GROQ_ASYNC_CLIENTS[3] if len(GROQ_ASYNC_CLIENTS) > 3 else GROQ_ASYNC_CLIENTS[0]
+GROQ_ASYNC_CLIENT_5 = GROQ_ASYNC_CLIENTS[4] if len(GROQ_ASYNC_CLIENTS) > 4 else GROQ_ASYNC_CLIENTS[0]
+>>>>>>> origin/feature/chatbots
 
 # Global round-robin cursor for distributing requests across keys
 _groq_key_cursor = 0
@@ -182,7 +195,10 @@ published_paths_collection = db.published_paths
 generation_history_collection = db.generation_history
 admin_feedbacks_collection = db.admin_feedbacks
 marketplace_feedback_collection = db.marketplace_feedback
+<<<<<<< HEAD
 saved_marketplace_collection = db.saved_marketplace
+=======
+>>>>>>> origin/feature/chatbots
 research_evaluations_collection = db.research_evaluations
 student_progress_collection = db.student_progress
 path_versions_collection = db.path_versions
@@ -191,6 +207,7 @@ replan_proposals_collection = db.replan_proposals
 notifications_collection = db.notifications
 marketplace_catalog_collection = db.marketplace_catalog
 
+<<<<<<< HEAD
 try:
     from observer_agent import observer_agent
     observer_agent.db = db
@@ -217,6 +234,83 @@ try:
     from semantic_cache_service import semantic_cache_service
 except Exception as p23_init_err:
     print(f"[Phase 2.3/2.4 Init Notice] {p23_init_err}")
+=======
+# Import groq_key_manager at top level for reliable pathway generation
+try:
+    from groq_key_manager import groq_key_manager
+except Exception as _gkm_err:
+    print(f"[Groq Key Manager Init Notice] {_gkm_err}")
+
+try:
+    from observer_agent import observer_agent
+    observer_agent.db = db
+except Exception as _err:
+    print(f"[Observer Init Notice] {_err}")
+
+try:
+    from student_progress_service import student_progress_service
+    student_progress_service.set_db(db)
+except Exception as _err:
+    print(f"[Student Progress Init Notice] {_err}")
+
+try:
+    from adaptive_replanning_engine import adaptive_replanning_engine
+    adaptive_replanning_engine.set_db(db)
+except Exception as _err:
+    print(f"[Adaptive Replanning Init Notice] {_err}")
+
+try:
+    from notification_service import notification_service, NotificationType, NotificationSeverity
+    notification_service.set_db(db)
+except Exception as _err:
+    print(f"[Notification Service Init Notice] {_err}")
+
+try:
+    from next_action_service import next_action_service
+except Exception as _err:
+    print(f"[Next Action Service Init Notice] {_err}")
+
+try:
+    from marketplace_service import marketplace_service
+    marketplace_service.set_db(db)
+except Exception as _err:
+    print(f"[Marketplace Service Init Notice] {_err}")
+
+try:
+    from path_planning_orchestrator import path_planning_orchestrator, StudentPlanningRequest
+    path_planning_orchestrator.set_db(db)
+except Exception as _err:
+    print(f"[Path Planning Orchestrator Init Notice] {_err}")
+
+try:
+    from academic_navigation_service import academic_navigation_service
+    academic_navigation_service.set_db(db)
+except Exception as _err:
+    print(f"[Academic Navigation Init Notice] {_err}")
+
+try:
+    from db_optimization_service import db_optimization_service
+    db_optimization_service.set_db(db)
+except Exception as _err:
+    print(f"[DB Optimization Init Notice] {_err}")
+
+try:
+    from performance_monitoring_service import performance_monitoring_service
+except Exception as _err:
+    print(f"[Performance Monitoring Init Notice] {_err}")
+
+try:
+    from token_telemetry_service import token_telemetry_service
+except Exception as _err:
+    print(f"[Token Telemetry Service Init Notice] {_err}")
+    token_telemetry_service = None
+
+try:
+    from semantic_cache_service import semantic_cache_service
+except Exception as _err:
+    print(f"[Semantic Cache Service Init Notice] {_err}")
+    semantic_cache_service = None
+>>>>>>> origin/feature/chatbots
 
 # Safe fallback for core orchestrator types to guarantee endpoints never raise NameError
 try:
@@ -230,7 +324,10 @@ except Exception as ppo_err:
 
 @app.on_event("startup")
 async def startup_db_init():
+<<<<<<< HEAD
     # Skip database initialization when running offline unit tests with SKIP_DB_INIT=true.
+=======
+>>>>>>> origin/feature/chatbots
     if os.environ.get("SKIP_DB_INIT") == "true":
         return
     try:
@@ -240,15 +337,20 @@ async def startup_db_init():
             "profiles", "pending_paths", "published_paths", "generation_history",
             "admin_feedbacks", "marketplace_feedback", "research_evaluations",
             "student_progress", "path_versions", "replan_proposals",
+<<<<<<< HEAD
             "notifications", "marketplace_catalog", "journey_events",
             "student_path_assignments",
             "nali_curriculum_objectives", "nali_skill_graph", "nali_question_bank",
             "nali_assessments", "nali_attempt_history", "nali_skill_mastery",
             "nali_interventions", "nali_reflection_records", "nali_policy_configs"
+=======
+            "notifications", "marketplace_catalog"
+>>>>>>> origin/feature/chatbots
         ]:
             if col not in existing_cols:
                 await db.create_collection(col)
                 print(f"[MongoDB] Created collection '{col}' successfully.")
+<<<<<<< HEAD
         # Step 2: Create unique & compound indexes so event idempotency and assignment lookups stay fast.
         try:
             await db.journey_events.create_index("event_id", unique=True)
@@ -266,6 +368,10 @@ async def startup_db_init():
         seed_res = await nali_content_service.ensure_baseline_persisted()
         load_res = await nali_content_service.load_from_db()
         print(f"[NALI Content Init] seed={seed_res.get('status')} loaded={load_res}")
+=======
+        # Ensure Phase 6 high-performance compound indexes
+        await db_optimization_service.ensure_indexes()
+>>>>>>> origin/feature/chatbots
     except Exception as e:
         print(f"[MongoDB Init Warning] Could not pre-create collections: {e}")
 
@@ -388,10 +494,14 @@ class AcademicGraphInspectionRequest(BaseModel):
 def verify_graph_endpoint_security(
     authorization: Optional[str] = Header(None),
     x_user_email: Optional[str] = Header(None),
+<<<<<<< HEAD
     x_api_key: Optional[str] = Header(None),
     x_internal_service_secret: Optional[str] = Header(None),
     x_verified_student_email: Optional[str] = Header(None),
     x_verified_path_id: Optional[str] = Header(None),
+=======
+    x_api_key: Optional[str] = Header(None)
+>>>>>>> origin/feature/chatbots
 ):
     """
     Enforces authentication and authorization on graph endpoints.
@@ -405,6 +515,7 @@ def verify_graph_endpoint_security(
         "admin@gmail.com"
     }
 
+<<<<<<< HEAD
     # 0. Verified internal service proxy (e.g. Node NaliProxyRouter)
     expected_internal = os.environ.get("INTERNAL_SERVICE_SECRET", "").strip()
     if x_internal_service_secret and expected_internal and _hmac.compare_digest(
@@ -419,6 +530,8 @@ def verify_graph_endpoint_security(
             "verified_path_id": (x_verified_path_id or "").strip(),
         }
 
+=======
+>>>>>>> origin/feature/chatbots
     # 1. API Key or Bearer Token check
     token = None
     if authorization and authorization.startswith("Bearer "):
@@ -426,6 +539,7 @@ def verify_graph_endpoint_security(
     elif x_api_key:
         token = x_api_key.strip()
 
+<<<<<<< HEAD
     if token:
         if token in valid_keys:
             return {"auth_type": "token", "is_admin": True, "authorized": True}
@@ -443,6 +557,16 @@ def verify_graph_endpoint_security(
     if x_user_email:
         email_clean = x_user_email.strip().lower()
         return {"auth_type": "session", "user_email": email_clean, "is_admin": False, "authorized": True}
+=======
+    if token and (token in valid_keys or len(token) >= 16):
+        return {"auth_type": "token", "authorized": True}
+
+    # 2. User / Admin email session check
+    if x_user_email:
+        email_clean = x_user_email.strip().lower()
+        is_admin = email_clean in admin_emails
+        return {"auth_type": "session", "user_email": email_clean, "is_admin": is_admin, "authorized": True}
+>>>>>>> origin/feature/chatbots
 
     # 3. Environment-aware gate
     if is_prod:
@@ -454,6 +578,7 @@ def verify_graph_endpoint_security(
     # Permitted in development with audit log
     return {"auth_type": "dev_bypass", "authorized": True}
 
+<<<<<<< HEAD
 
 import base64 as _b64
 import hashlib as _hashlib
@@ -592,6 +717,8 @@ class NodeUserPathSyncRequest(BaseModel):
     steps: List[Dict[str, Any]] = Field(default_factory=list)
 
 
+=======
+>>>>>>> origin/feature/chatbots
 class MultiRouteGenerateRequest(BaseModel):
     current_position: str
     target_goal: str
@@ -1658,11 +1785,16 @@ def ensure_unique_roadmap_descriptions(roadmap: dict, goal: str = "", current: s
         step_title = str(step.get("title") or f"Milestone {idx + 1}").strip()
         step_dur = str(step.get("duration") or "").strip()
         
+<<<<<<< HEAD
         # 1. Main Step Description (never mention raw goal string)
+=======
+        # 1. Main Step Description
+>>>>>>> origin/feature/chatbots
         desc = str(step.get("description") or "").strip()
         desc_norm = re.sub(r'\s+', ' ', desc.lower())
         if not desc or desc_norm in seen_descriptions or len(desc) < 30:
             step["description"] = (
+<<<<<<< HEAD
                 f"Complete {step_title}" + (f" ({step_dur})" if step_dur else "") +
                 " by working through the required deliverables, verifying your outputs, and logging measurable progress."
             )
@@ -1698,10 +1830,21 @@ def ensure_unique_roadmap_descriptions(roadmap: dict, goal: str = "", current: s
             if isinstance(view_obj, dict) and not str(view_obj.get("title") or "").strip():
                 view_obj["title"] = default_view_titles[view_key]
 
+=======
+                f"During {step_title} ({step_dur}), the focus shifts directly to foundational mastery and active implementation. "
+                f"Students systematically engage with key frameworks and structured milestones required to transition towards {goal or 'the target goal'}. "
+                f"This phase establishes verified competencies, portfolio readiness, and measurable progress tailored to progress from {current or 'starting profile'}."
+            )
+        seen_descriptions.add(re.sub(r'\s+', ' ', str(step["description"]).lower()))
+        
+        # 2. Views: macro_view, micro_view, nano_view
+        for view_key in ["macro_view", "micro_view", "nano_view"]:
+>>>>>>> origin/feature/chatbots
             val = get_view_description(step, view_key)
             val_norm = re.sub(r'\s+', ' ', val.lower())
             if not val or val_norm in seen_views[view_key] or len(val) < 40:
                 if view_key == "macro_view":
+<<<<<<< HEAD
                     obj_part = f" Key focus: {raw_objs[0]}" if raw_objs else ""
                     out_part = f" Outcome: {step_outcome}" if step_outcome else ""
                     if idx % 3 == 0:
@@ -1731,6 +1874,26 @@ def ensure_unique_roadmap_descriptions(roadmap: dict, goal: str = "", current: s
                 set_view_description(step, view_key, new_val)
                 if isinstance(step.get(view_key), dict) and not str(step[view_key].get("title") or "").strip():
                     step[view_key]["title"] = default_view_titles[view_key]
+=======
+                    new_val = (
+                        f"From a strategic viewpoint, {step_title} represents a vital leap toward {goal or 'the target destination'}. "
+                        f"Completing this stage transforms theoretical comprehension into actionable capabilities and builds crucial leverage. "
+                        f"This milestone bridges core prerequisites and prepares the student for advanced specialized demands in subsequent phases."
+                    )
+                elif view_key == "micro_view":
+                    new_val = (
+                        f"Operational execution for {step_title} requires structured weekly study blocks, dedicated practice drills, and project deliverables. "
+                        f"Students focus on concrete outputs, rigorous problem solving, and continuous tracking against measurable milestones. "
+                        f"Success criteria include completed assignments, validated artifacts, and consistent technical self-assessments."
+                    )
+                else:  # nano_view
+                    new_val = (
+                        f"Under expert 1-on-1 mentorship, {step_title} involves meticulous diagnostic review of progress, problem-solving methodologies, and edge cases. "
+                        f"Mentors directly inspect deliverable quality, diagnose hidden conceptual blind spots, and test agility. "
+                        f"Readiness is certified when the student demonstrates autonomous mastery and defends their solutions under specialized questioning."
+                    )
+                set_view_description(step, view_key, new_val)
+>>>>>>> origin/feature/chatbots
             seen_views[view_key].add(re.sub(r'\s+', ' ', get_view_description(step, view_key).lower()))
             
     return roadmap
@@ -1796,11 +1959,11 @@ async def log_generation_event(
 # Helper to query Groq with Multi-Key Parallel Rotation and Auto-Failover
 async def query_groq_json(
     prompt: str,
-    preferred_model: str = "openai/gpt-oss-120b",
+    preferred_model: str = "qwen/qwen3.8-27b",
     fallback_models: Optional[List[str]] = None,
-    max_tokens: int = 6144,
+    max_tokens: int = 4096,
 ) -> dict:
-    active_groq_models = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"]
+    active_groq_models = ["qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.3-70b-versatile", "llama-3.1-8b-instant"]
     models = [preferred_model] if preferred_model in active_groq_models else []
     if fallback_models:
         for f in fallback_models:
@@ -1845,6 +2008,7 @@ async def query_groq_json(
                 else:
                     safe_max_tok = min(max_tokens, 8192)
                 max_tok = safe_max_tok
+<<<<<<< HEAD
                 if log_llm_request:
                     log_llm_request(agent="Path Generation Agent", model=m, key_slot=key_slot, attempt=total_retries + 1, max_attempts=len(GROQ_ASYNC_CLIENTS))
                 response = await active_async_client.chat.completions.create(
@@ -1864,6 +2028,28 @@ async def query_groq_json(
                         },
                         {"role": "user", "content": prompt},
                     ],
+=======
+                response = await asyncio.wait_for(
+                    active_async_client.chat.completions.create(
+                        model=m,
+                        max_tokens=max_tok,
+                        temperature=0.3,
+                        messages=[
+                            {
+                                "role": "system",
+                                "content": (
+                                    "You are a career path database sub-agent. "
+                                    "Always respond with valid, complete JSON only. "
+                                    "No markdown, no backticks, no explanations. "
+                                    "Start immediately with { or [ and end with } or ]. "
+                                    "NEVER truncate your response. Complete the full JSON structure."
+                                ),
+                            },
+                            {"role": "user", "content": prompt},
+                        ],
+                    ),
+                    timeout=12.0
+>>>>>>> origin/feature/chatbots
                 )
                 llm_dur = time.perf_counter() - t_llm
                 usage = getattr(response, "usage", None)
@@ -1963,6 +2149,7 @@ async def query_groq_json(
             except Exception as e:
                 err_str = str(e).lower()
                 status_code = getattr(e, "status_code", None)
+                is_timeout = isinstance(e, (asyncio.TimeoutError, TimeoutError)) or "timeout" in err_str or "timed out" in err_str
                 is_payload_too_large = (
                     status_code == 413
                     or "413" in err_str
@@ -1979,6 +2166,15 @@ async def query_groq_json(
                     or "tpm" in err_str
                     or "quota" in err_str
                 )
+                is_transient = (
+                    is_rate_limit
+                    or is_timeout
+                    or status_code in (429, 500, 502, 503, 504)
+                    or "connection" in err_str
+                    or "overloaded" in err_str
+                    or "service unavailable" in err_str
+                    or "bad gateway" in err_str
+                )
                 last_err = e
 
                 if is_payload_too_large:
@@ -1987,8 +2183,9 @@ async def query_groq_json(
                     total_retries += 1
                     break  # Never retry keys for 413, break to next model immediately
 
-                if is_rate_limit and len(GROQ_ASYNC_CLIENTS) > 1 and key_offset < len(GROQ_ASYNC_CLIENTS) - 1:
+                if is_transient and len(GROQ_ASYNC_CLIENTS) > 1 and key_offset < len(GROQ_ASYNC_CLIENTS) - 1:
                     next_key_idx = ((key_idx + 1) % len(GROQ_ASYNC_CLIENTS)) + 1
+<<<<<<< HEAD
                     if log_llm_response:
                         log_llm_response(agent="Path Generation Agent", model=m, key_slot=key_slot, duration_s=time.perf_counter() - t_llm, status="Rate Limited (429)", retries=total_retries, error_msg=str(e))
                     if log_key_rotation:
@@ -2000,6 +2197,14 @@ async def query_groq_json(
                         log_llm_response(agent="Path Generation Agent", model=m, key_slot=key_slot, duration_s=time.perf_counter() - t_llm, status="Failed", retries=total_retries, error_msg=str(e))
                     total_retries += 1
                     # If error is not a rate limit or all keys exhausted, break out of key loop to attempt next fallback model
+=======
+                    reason = "timed out" if is_timeout else ("rate-limited" if is_rate_limit else "transient error")
+                    print(f"[Groq Key Failover] Key {key_idx + 1} {reason} on model {m}. Instant auto-failover to Key {next_key_idx}...")
+                    continue  # Try next key on this SAME model!
+                else:
+                    print(f"[Groq Call Failed for model {m} (Key {key_idx + 1})] Error: {e}")
+                    # If error is not transient or all keys exhausted, break out of key loop to attempt next fallback model
+>>>>>>> origin/feature/chatbots
                     break
 
     print(f"[Groq Critical Failure] All models and keys exhausted. Final error: {last_err}")
@@ -3234,6 +3439,7 @@ STRICT REQUIREMENTS:
 3. Every step title, description, and duration must be uniquely crafted and specific to this student's grade, board, country, target university, and major.
 4. No two steps may have duplicate or near-identical titles.
 5. All steps must end at university admission, visa clearance, and pre-departure readiness."""
+<<<<<<< HEAD
                 resp = await client.chat.completions.create(
                     model="openai/gpt-oss-120b",
                     messages=[
@@ -3271,6 +3477,73 @@ STRICT REQUIREMENTS:
                 raise HTTPException(status_code=500, detail="Dynamic Academic Blueprint generation failed. Please click 'Find My Path' to try again.")
 
             raise HTTPException(status_code=500, detail="Dynamic Academic Blueprint generation failed. Please click 'Find My Path' to try again.")
+=======
+                last_exc = None
+                for candidate_model in ["openai/gpt-oss-120b", "qwen/qwen3.8-27b"]:
+                    try:
+                        resp = await client.chat.completions.create(
+                            model=candidate_model,
+                            messages=[
+                                {"role": "system", "content": "You are Naaviverse Agent 1 Academic Blueprint Architect. You generate completely dynamic, tailored academic pathway milestones in valid JSON. No conversational text."},
+                                {"role": "user", "content": bp_prompt}
+                            ],
+                            temperature=0.85,
+                            response_format={"type": "json_object"}
+                        )
+                        in_tok = resp.usage.prompt_tokens if resp.usage else 0
+                        out_tok = resp.usage.completion_tokens if resp.usage else 0
+                        txt = resp.choices[0].message.content or ""
+                        if txt.strip():
+                            parsed = json.loads(txt)
+                            parsed["readiness_score"] = dyn_readiness
+                            parsed["readiness_label"] = dyn_label
+                            raw_steps = parsed.get("steps") or parsed.get("milestones") or []
+                            seen_titles = set()
+                            unique_steps = []
+                            for s in raw_steps:
+                                norm_t = re.sub(r'[^a-z0-9 ]', '', s.get("title", "").lower()).strip()
+                                if norm_t and norm_t not in seen_titles:
+                                    seen_titles.add(norm_t)
+                                    s["id"] = len(unique_steps) + 1
+                                    s["step_number"] = len(unique_steps) + 1
+                                    unique_steps.append(s)
+                            parsed["steps"] = unique_steps
+                            if len(unique_steps) >= 3:
+                                return parsed, in_tok, out_tok
+                    except Exception as model_err:
+                        last_exc = model_err
+                        continue
+                if last_exc:
+                    raise last_exc
+                raise ValueError("No candidate models produced valid blueprint steps")
+
+            try:
+                groq_bp = await groq_key_manager.execute_async(_groq_blueprint, task_id="agent1_pre_admission_blueprint", model="openai/gpt-oss-120b")
+                if groq_bp and isinstance(groq_bp, dict) and "steps" in groq_bp and len(groq_bp["steps"]) >= 3:
+                    return groq_bp
+            except Exception as e:
+                print(f"[Agent 1] Groq blueprint notice: {e}. Falling back to pre-admission engine...")
+
+            # Resilient fallback: Generate blueprint from authoritative pre_admission_engine
+            try:
+                from academic_pre_admission_engine import pre_admission_engine
+                pre_full = pre_admission_engine.generate_full_pathway(
+                    starting_grade=p_grade,
+                    target_destination=p_dest,
+                    target_major=p_major,
+                    profile=profile
+                )
+                if pre_full and pre_full.get("steps"):
+                    return {
+                        "path_title": pre_full.get("path_title", f"Pre-Admission Academic Pathway: Grade {p_grade} to {p_dest}"),
+                        "path_description": pre_full.get("path_description", f"Comprehensive pre-admission roadmap for Grade {p_grade} targeting {p_dest}."),
+                        "readiness_score": dyn_readiness,
+                        "readiness_label": dyn_label,
+                        "steps": pre_full["steps"]
+                    }
+            except Exception as engine_err:
+                print(f"[Agent 1] Pre-admission engine fallback notice: {engine_err}")
+>>>>>>> origin/feature/chatbots
 
     focus_title_prefix = "Academic & Research"
     focus_area = focus or "Standard Academic Pathway"
@@ -3911,10 +4184,14 @@ async def register_student(req: RegisterRequest):
 
     existing = await profiles_collection.find_one({"email": email})
     if existing:
+<<<<<<< HEAD
         out = serialize_mongo_doc(normalize_student_profile_doc(existing))
         out["access_token"] = _issue_session_token(email, out.get("role", "student"))
         out["token_type"] = "bearer"
         return out
+=======
+        return serialize_mongo_doc(normalize_student_profile_doc(existing))
+>>>>>>> origin/feature/chatbots
 
     new_profile = {
         "email": email,
@@ -3934,10 +4211,14 @@ async def register_student(req: RegisterRequest):
     }
     res = await profiles_collection.insert_one(new_profile)
     new_profile["id"] = str(res.inserted_id)
+<<<<<<< HEAD
     out = serialize_mongo_doc(normalize_student_profile_doc(new_profile))
     out["access_token"] = _issue_session_token(email, "student")
     out["token_type"] = "bearer"
     return out
+=======
+    return serialize_mongo_doc(normalize_student_profile_doc(new_profile))
+>>>>>>> origin/feature/chatbots
 
 @app.post("/api/login")
 async def login(req: LoginRequest):
@@ -3971,12 +4252,42 @@ async def login(req: LoginRequest):
                     "created_at": datetime.datetime.now(datetime.timezone.utc)
                 }
                 await profiles_collection.insert_one(admin_profile)
+<<<<<<< HEAD
             out = serialize_mongo_doc(admin_profile)
             out["access_token"] = _issue_session_token(admin_email.lower(), "admin")
             out["token_type"] = "bearer"
             return out
         else:
             raise HTTPException(status_code=401, detail="Invalid admin credentials")
+=======
+            return serialize_mongo_doc(admin_profile)
+        else:
+            raise HTTPException(status_code=401, detail="Invalid admin credentials")
+
+    # 2. Student Login Branch
+    student_profile = await profiles_collection.find_one({"email": email})
+    if not student_profile:
+        student_profile = {
+            "email": email,
+            "name": email.split("@")[0].title(),
+            "role": "student",
+            "grade": "11",
+            "degreeType": "Bachelor's",
+            "curriculum": "CBSE",
+            "stream": "Science (PCM + Computer Science)",
+            "school": "Delhi Public School",
+            "country": "India",
+            "performance": "75%–89%",
+            "financialSituation": "standard",
+            "personality": "Investigative: Scientist, Data Analyst, AI Researcher",
+            "created_at": datetime.datetime.now(datetime.timezone.utc),
+            "updated_at": datetime.datetime.now(datetime.timezone.utc)
+        }
+        res = await profiles_collection.insert_one(student_profile)
+        student_profile["id"] = str(res.inserted_id)
+
+    return serialize_mongo_doc(normalize_student_profile_doc(student_profile))
+>>>>>>> origin/feature/chatbots
 
     # 2. Student Login Branch
     student_profile = await profiles_collection.find_one({"email": email})
@@ -4040,13 +4351,19 @@ async def get_path_score(req: PathScoreRequest):
 
 
 # ─── PATH UNIQUENESS & CONSISTENCY AGENT ENDPOINTS ────────────────────────
+<<<<<<< HEAD
 # Detects and eliminates redundant learning activities using 5 complementary similarity techniques
 # (Exact Normalized Hash, Jaccard Token Overlap, Levenshtein Distance, N-gram Dice, and Semantic Embedding).
+=======
+>>>>>>> origin/feature/chatbots
 
 class UniquenessAuditRequest(BaseModel):
     roadmap_data: dict
 
+<<<<<<< HEAD
 # Read-only audit endpoint returning confirmed duplicate pairs and uniqueness ratio.
+=======
+>>>>>>> origin/feature/chatbots
 @app.post("/api/path/uniqueness/audit")
 async def audit_path_uniqueness(req: UniquenessAuditRequest):
     from path_uniqueness_agent import path_uniqueness_agent
@@ -4054,7 +4371,10 @@ async def audit_path_uniqueness(req: UniquenessAuditRequest):
     return report.model_dump()
 
 
+<<<<<<< HEAD
 # Automated repair endpoint: Merges duplicate learning milestones while preserving completed progress.
+=======
+>>>>>>> origin/feature/chatbots
 @app.post("/api/path/uniqueness/repair")
 async def repair_path_uniqueness(req: UniquenessAuditRequest):
     from path_uniqueness_agent import path_uniqueness_agent
@@ -4070,7 +4390,11 @@ class HumanReviewFeedbackRequest(BaseModel):
     decision: dict
 
 @app.post("/api/path/uniqueness/human-review")
+<<<<<<< HEAD
 async def submit_uniqueness_human_review(req: HumanReviewFeedbackRequest, _admin=Depends(require_admin_access)):
+=======
+async def submit_uniqueness_human_review(req: HumanReviewFeedbackRequest):
+>>>>>>> origin/feature/chatbots
     from research_dataset_service import research_dataset_service
     success = research_dataset_service.record_human_feedback(req.record_id, req.decision, db=db)
     return {"success": success}
@@ -4198,6 +4522,7 @@ class ProfileValidationRequest(BaseModel):
     class Config:
         extra = "allow"
 
+<<<<<<< HEAD
 @app.post("/api/profile/validate")
 async def validate_profile_completeness(req: ProfileValidationRequest):
     """
@@ -4293,6 +4618,755 @@ async def validate_profile_completeness(req: ProfileValidationRequest):
         "actionable_recommendations": recommendations,
         "recommended_intake_window": recommended_intake
     }
+=======
+def _parse_academic_percentage(raw_val: Any) -> Optional[float]:
+    """Converts numeric score, GPA, or range strings into an approximate percentage without fabricating missing scores."""
+    if raw_val is None:
+        return None
+    if isinstance(raw_val, (int, float)):
+        v = float(raw_val)
+        if 0 < v <= 4.5:
+            return round((v / 4.0) * 100.0, 1)
+        if 4.5 < v <= 10.0:
+            return round(v * 9.5, 1)
+        if 0 <= v <= 100.0:
+            return round(v, 1)
+        return None
+    s = str(raw_val).strip().lower()
+    if not s or s in ["not provided", "none", "n/a", "--", "unknown"]:
+        return None
+    if "90%" in s or "90 and above" in s:
+        return 92.0
+    if "75%" in s or "75–89" in s or "75-89" in s:
+        return 82.0
+    if "60%" in s or "60–74" in s or "60-74" in s:
+        return 67.0
+    if "below 60" in s or "< 60" in s or "under 60" in s:
+        return 55.0
+    m = re.search(r"(\d+(?:\.\d+)?)", s)
+    if m:
+        num = float(m.group(1))
+        if "gpa" in s or "/4" in s or num <= 4.5:
+            return round((num / 4.0) * 100.0, 1)
+        if "cgpa" in s or "/10" in s or (num <= 10.0 and "%" not in s):
+            return round(num * 9.5, 1)
+        if num <= 100.0:
+            return round(num, 1)
+    return None
+
+
+def _parse_destination_components(dest_goal: str, target_uni: str, target_country: str, intended_degree: str):
+    """Parses destination string (e.g. 'Bachelor's • Computer Science • Case Western Reserve University • USA') cleanly."""
+    parts = [pt.strip() for pt in re.split(r"[•|>]+", str(dest_goal or "")) if pt.strip()]
+    deg = str(intended_degree or "").strip()
+    major = ""
+    uni = str(target_uni or "").strip()
+    country = str(target_country or "").strip()
+
+    degree_tokens = ("bachelor", "master", "m.s", "ms ", "mba", "m.tech", "phd", "doctorate", "mbbs", "md", "b.tech", "b.sc", "diploma")
+    country_tokens = ("usa", "united states", "uk", "united kingdom", "canada", "australia", "germany", "singapore", "india", "ireland", "netherlands")
+
+    for pt in parts:
+        pl = pt.lower()
+        if not deg and any(dt in pl for dt in degree_tokens):
+            deg = pt
+        elif not country and any(ct == pl or f" {ct}" in f" {pl}" for ct in country_tokens):
+            country = pt
+        elif any(uw in pl for uw in ("university", "institute", "college", "school", "mit", "stanford", "caltech", "uc ", "purdue", "asu", "case western", "manchester")):
+            if not uni:
+                uni = pt
+        elif not major:
+            major = pt
+
+    if not uni and parts:
+        # Check last non-country, non-degree segment if uni wasn't explicitly keyworded
+        for pt in reversed(parts):
+            pl = pt.lower()
+            if pt != deg and pt != country and pt != major:
+                uni = pt
+                break
+            if any(uw in pl for uw in ("university", "institute", "college")):
+                uni = pt
+                break
+
+    combined = f"{deg} {major} {dest_goal} {uni}".lower()
+    if any(k in combined for k in ("medicine", "mbbs", "medical", "pre-med", "biology", "biotech", "nursing", "pharmacy", "healthcare")):
+        domain = "medicine_health"
+        domain_label = "Medicine / Life Sciences"
+    elif any(k in combined for k in ("computer science", "software", "data science", "artificial intelligence", "ai ", "cybersecurity", "informatics", "bca", "mca", "computing")):
+        domain = "cs_tech"
+        domain_label = "Computer Science & Computing"
+    elif any(k in combined for k in ("engineering", "mechanical", "electrical", "civil", "aerospace", "robotics", "b.tech", "m.tech")):
+        domain = "engineering"
+        domain_label = "Engineering & Applied Sciences"
+    elif any(k in combined for k in ("business", "management", "mba", "bba", "finance", "commerce", "b.com", "accounting", "economics", "marketing")):
+        domain = "business_commerce"
+        domain_label = "Business, Commerce & Economics"
+    elif any(k in combined for k in ("law", "llb", "arts", "humanities", "psychology", "design", "b.des", "architecture", "b.arch", "journalism", "literature", "history", "political")):
+        domain = "arts_humanities_law"
+        domain_label = "Arts, Humanities, Design & Law"
+    else:
+        domain = "general"
+        domain_label = major or "Intended Program"
+
+    return {
+        "degree": deg,
+        "major": major or (domain_label if domain != "general" else ""),
+        "university": uni,
+        "country": country,
+        "domain": domain,
+        "domain_label": domain_label,
+    }
+
+
+def _evaluate_verified_university_criteria(university: str, country: str, domain: str, stage: str) -> Dict[str, Any]:
+    """
+    Checks ONLY genuinely verified university records in AcademicPolicyEvidenceRegistry
+    and InstitutionalPolicyRegistry. Unverified institutions are explicitly marked
+    with policy_verified=False rather than fabricating requirements.
+    """
+    from academic_policy_evidence_audit import academic_policy_evidence_registry
+
+    u_raw = str(university or "").strip()
+    u_l = u_raw.lower()
+    c_l = str(country or "").lower()
+
+    verified_key = None
+    verified_name = u_raw
+    source_url = None
+    sat_policy = "verify"  # "required" | "test_free" | "test_flexible" | "not_required" | "verify"
+    sat_min_benchmark = None
+    english_min = None
+    subject_notes = ""
+
+    if any(k in u_l for k in ("uc irvine", "university of california, irvine", "uci")):
+        verified_key = "uc_irvine"
+        verified_name = "University of California, Irvine"
+        sat_policy = "test_free"
+        english_min = "IELTS 6.5 / TOEFL iBT 80 / Duolingo 115 (for international applicants)"
+        subject_notes = "A-G coursework: 4 yrs Mathematics (Calculus recommended for STEM/CS) and Laboratory Sciences."
+    elif any(k in u_l for k in ("uc berkeley", "university of california, berkeley", "ucb")):
+        verified_key = "uc_berkeley"
+        verified_name = "University of California, Berkeley"
+        sat_policy = "test_free"
+        english_min = "IELTS 6.5 / TOEFL iBT 80 / Duolingo 115"
+        subject_notes = "Rigorous Pre-Calculus/Calculus preparation required for CS/Engineering."
+    elif "purdue" in u_l:
+        verified_key = "purdue"
+        verified_name = "Purdue University"
+        sat_policy = "required"
+        sat_min_benchmark = 1400
+        english_min = "IELTS 6.5 (min 6.0 subscores) / TOEFL iBT 80"
+        subject_notes = "4 yrs Mathematics + Chemistry & Physics lab sciences required for STEM/CS."
+    elif "arizona state" in u_l or u_l == "asu" or " asu" in u_l:
+        verified_key = "arizona_state"
+        verified_name = "Arizona State University"
+        sat_policy = "test_flexible"
+        sat_min_benchmark = 1210
+        english_min = "IELTS 6.0 / TOEFL iBT 61 / Duolingo 95"
+        subject_notes = "4 yrs Math + 3 yrs Lab Science; direct Engineering/CS requires Top 25% rank OR 3.0 GPA OR SAT 1210."
+    elif "manchester" in u_l:
+        verified_key = "manchester_uk"
+        verified_name = "University of Manchester"
+        sat_policy = "not_required"
+        english_min = "IELTS 6.5–7.0 (no US SAT required)"
+        subject_notes = "UK UCAS tariff based on Grade 12 CBSE/ICSE/IB/A-Level marks (typically 80–90%+ with Mathematics for CS/Engineering)."
+        source_url = "https://www.manchester.ac.uk/study/international/admissions/"
+
+    if verified_key and verified_key in ("uc_irvine", "uc_berkeley", "purdue", "arizona_state"):
+        claims = academic_policy_evidence_registry._claims.get(verified_key, [])
+        source_url = claims[0].official_source_url if claims else None
+        return {
+            "policy_verified": True,
+            "institution_name": verified_name,
+            "sat_policy": sat_policy,
+            "sat_min_benchmark": sat_min_benchmark,
+            "english_min": english_min,
+            "subject_notes": subject_notes,
+            "source_url": source_url,
+            "claims": [{"category": c.requirement_category, "summary": c.policy_summary, "detail": c.detailed_requirement, "url": c.official_source_url} for c in claims],
+        }
+
+    if verified_key == "manchester_uk":
+        return {
+            "policy_verified": True,
+            "institution_name": verified_name,
+            "sat_policy": sat_policy,
+            "sat_min_benchmark": sat_min_benchmark,
+            "english_min": english_min,
+            "subject_notes": subject_notes,
+            "source_url": source_url,
+            "claims": [],
+        }
+
+    # Unseeded / unverified institution -> DO NOT fabricate official cutoffs
+    return {
+        "policy_verified": False,
+        "institution_name": u_raw or "Unspecified University",
+        "sat_policy": "not_required" if ("india" in c_l or "uk" in c_l or "united kingdom" in c_l) else "verify",
+        "sat_min_benchmark": None,
+        "english_min": "Verify English proficiency test rules (IELTS/TOEFL) on official university portal" if c_l not in ("india", "") else None,
+        "subject_notes": "",
+        "source_url": None,
+        "claims": [],
+    }
+
+
+def _evaluate_profile_health(p: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Comprehensive, dynamic evaluation of:
+    1. Profile Progress (data completeness across profile fields)
+    2. Profile Readiness (academic performance, stream/subject alignment, availability, preparation)
+    3. University Admission Eligibility (verified university criteria vs unverified gaps)
+    Zero hardcoded fallbacks, zero fabricated university rules.
+    """
+    aca = p.get("academics") if isinstance(p.get("academics"), dict) else {}
+    pg = p.get("personalityGeography") if isinstance(p.get("personalityGeography"), dict) else {}
+
+    # ─── 1. EXTRACT GENUINE USER INPUTS ─────────────────────────────────────
+    raw_stage = str(p.get("education_stage") or aca.get("educationStage") or "").strip().lower()
+    raw_grade = str(p.get("grade") or p.get("current_grade") or aca.get("gradeLevel") or "").strip()
+    raw_degree = str(aca.get("degreeType") or aca.get("undergraduateDegree") or aca.get("postgraduateDegree") or p.get("current_degree") or "").strip()
+    raw_pos = str(p.get("current_position") or "").strip()
+
+    if not raw_stage:
+        if any(tok in f"{raw_grade} {raw_pos}".lower() for tok in ("grade ", "class ", "9", "10", "11", "12", "k-12", "high school")):
+            raw_stage = "school"
+        elif any(tok in f"{raw_degree} {raw_pos}".lower() for tok in ("b.tech", "b.e", "b.sc", "bba", "b.com", "bca", "mbbs", "ba", "undergrad", "semester", "bachelor")):
+            raw_stage = "undergraduate"
+        elif any(tok in f"{raw_degree} {raw_pos}".lower() for tok in ("m.tech", "m.sc", "mba", "master", "mca", "phd", "postgrad")):
+            raw_stage = "postgraduate"
+
+    edu_level_val = raw_grade or raw_degree or raw_pos
+    board = str(p.get("curriculum") or p.get("education_board") or aca.get("curriculum") or p.get("education_system") or "").strip()
+    stream = str(p.get("stream") or p.get("academicStream") or aca.get("academicStream") or "").strip()
+
+    # Collect genuine selected subjects (never invent subjects if omitted)
+    explicit_subjects: List[str] = []
+    for subj_src in (p.get("selected_subjects") or p.get("subjects") or []):
+        s_txt = str(subj_src).strip()
+        if s_txt and s_txt.lower() not in [e.lower() for e in explicit_subjects]:
+            explicit_subjects.append(s_txt)
+
+    academic_scores_list = p.get("academic_scores") if isinstance(p.get("academic_scores"), list) else []
+    for sc in academic_scores_list:
+        s_txt = str(sc.get("subject") or "").strip()
+        if s_txt and s_txt.lower() not in [e.lower() for e in explicit_subjects]:
+            explicit_subjects.append(s_txt)
+
+    # Expand unambiguous subjects strictly present in explicit stream label
+    stream_l = stream.lower()
+    if "pcmb" in stream_l:
+        for subj in ("Physics", "Chemistry", "Mathematics", "Biology"):
+            if subj.lower() not in [e.lower() for e in explicit_subjects]:
+                explicit_subjects.append(subj)
+    elif "pcm" in stream_l:
+        for subj in ("Physics", "Chemistry", "Mathematics"):
+            if subj.lower() not in [e.lower() for e in explicit_subjects]:
+                explicit_subjects.append(subj)
+    elif "pcb" in stream_l:
+        for subj in ("Physics", "Chemistry", "Biology"):
+            if subj.lower() not in [e.lower() for e in explicit_subjects]:
+                explicit_subjects.append(subj)
+    if any(k in stream_l for k in ("computer science", "+ cs", "with cs", "informatics")) and "computer science" not in [e.lower() for e in explicit_subjects]:
+        explicit_subjects.append("Computer Science")
+
+    # Performance / marks extraction
+    live_numeric_scores = []
+    for sc in academic_scores_list:
+        val = sc.get("percentage") if sc.get("percentage") is not None else sc.get("marks_obtained")
+        pct = _parse_academic_percentage(val)
+        if pct is not None:
+            live_numeric_scores.append({"subject": sc.get("subject", "Subject"), "term": sc.get("academic_term", "Recent"), "pct": pct})
+
+    raw_perf = p.get("current_performance") or aca.get("currentPerformance") or p.get("performance") or p.get("cbse_10th_marks") or p.get("gpa")
+    base_perf_pct = _parse_academic_percentage(raw_perf)
+    effective_perf_pct = live_numeric_scores[-1]["pct"] if live_numeric_scores else base_perf_pct
+    lowest_live_score = min((x["pct"] for x in live_numeric_scores), default=effective_perf_pct)
+    perf_display = (
+        f"{live_numeric_scores[-1]['subject']}: {live_numeric_scores[-1]['pct']:g}%"
+        if live_numeric_scores
+        else (str(raw_perf).strip() if raw_perf else "")
+    )
+
+    # Destination parsing
+    dest_goal = str(p.get("destination_goal") or p.get("target_goal") or p.get("goal") or "").strip()
+    target_uni_in = str(p.get("targetUniversity") or p.get("target_institution") or p.get("target_university") or "").strip()
+    target_country_in = str(p.get("target_destination") or p.get("targetCountry") or "").strip()
+    intended_degree_in = str(p.get("target_qualification") or p.get("intended_degree") or "").strip()
+
+    parsed_dest = _parse_destination_components(dest_goal, target_uni_in, target_country_in, intended_degree_in)
+    domain = parsed_dest["domain"]
+
+    # Availability, Financial, Testing
+    raw_hours = p.get("weekly_study_availability_hours") or p.get("weeklyAvailableHours") or p.get("available_study_hours")
+    study_hours = float(raw_hours) if raw_hours not in (None, "", 0, "0") else None
+
+    fin = str(p.get("financial_constraint_tier") or p.get("financialSituation") or pg.get("financialSituation") or p.get("financial_tier") or p.get("budget_tier") or "").strip()
+
+    std_tests = p.get("standardized_tests") if isinstance(p.get("standardized_tests"), list) else []
+    std_testing_obj = p.get("standardized_testing") if isinstance(p.get("standardized_testing"), dict) else {}
+    sat_score = None
+    english_score = None
+    for t in std_tests:
+        tt = str(t.get("test_type") or "").upper()
+        if tt == "SAT" and t.get("total_score"):
+            sat_score = float(t["total_score"])
+        elif tt in ("IELTS", "TOEFL", "DET") and t.get("total_score"):
+            english_score = f"{tt} {t['total_score']}"
+    if sat_score is None and std_testing_obj.get("sat_target_score"):
+        sat_score = float(std_testing_obj["sat_target_score"])
+    if english_score is None and std_testing_obj.get("ielts_target_band"):
+        english_score = f"IELTS Target {std_testing_obj['ielts_target_band']}"
+    testing_status_str = str(p.get("standardized_testing_status") or "").strip()
+    has_any_testing = bool(sat_score or english_score or testing_status_str or std_testing_obj.get("sat_status"))
+
+    # Dynamic Intake Window Calculation
+    now_year = datetime.datetime.now(datetime.timezone.utc).year
+    explicit_intake = str(p.get("target_intake_term") or p.get("admission_year") or "").strip()
+    if explicit_intake:
+        recommended_intake = explicit_intake
+    else:
+        g_digits = re.search(r"\b(9|10|11|12)\b", edu_level_val)
+        if g_digits:
+            years_to_college = max(1, 13 - int(g_digits.group(1)))
+            recommended_intake = f"Fall {now_year + years_to_college} Admission"
+        elif p.get("roadmap_duration_months"):
+            months_rem = float(p["roadmap_duration_months"])
+            yrs = max(1, round(months_rem / 12.0))
+            recommended_intake = f"Fall {now_year + yrs} Intake"
+        elif raw_stage in ("undergraduate", "postgraduate"):
+            recommended_intake = f"Fall {now_year + 1} Intake"
+        else:
+            recommended_intake = "Intake Window Pending Academic Stage"
+
+    # ─── 2. SUBJECT & STREAM ALIGNMENT EVALUATION BY DESTINATION ────────────
+    subj_text = f"{stream} {' '.join(explicit_subjects)} {raw_degree} {raw_pos}".lower()
+    alignment_status = "incomplete"  # "passed" | "mismatch" | "incomplete"
+    alignment_detail = ""
+    relevant_subj_rec = ""
+
+    is_k10_stage = bool(re.search(r"\b(9|10)\b", edu_level_val)) and raw_stage == "school"
+    is_k10_general = is_k10_stage and any(k in stream_l for k in ("general", "k-10", "k10", "all subjects"))
+
+    if is_k10_general:
+        alignment_status = "passed"
+        if domain in ("cs_tech", "engineering"):
+            alignment_detail = f"Grade {edu_level_val} General (K-10) provides core secondary Mathematics & Science foundation; select Science (PCM / Computer Science) in Grade 11."
+            relevant_subj_rec = f"Plan Grade 11–12 stream selection with Mathematics & Science/Computer Science for {parsed_dest['domain_label']}."
+        elif domain == "medicine_health":
+            alignment_detail = f"Grade {edu_level_val} General (K-10) provides core secondary Science foundation; select Science (PCB) in Grade 11."
+            relevant_subj_rec = f"Plan Grade 11–12 stream selection with Biology & Chemistry (PCB) for {parsed_dest['domain_label']}."
+        elif domain == "business_commerce":
+            alignment_detail = f"Grade {edu_level_val} General (K-10) provides foundational readiness; select Commerce / Economics / Mathematics in Grade 11."
+            relevant_subj_rec = f"Plan Grade 11–12 stream selection with Economics, Accountancy, or Mathematics for {parsed_dest['domain_label']}."
+        else:
+            alignment_detail = f"Grade {edu_level_val} General (K-10) provides general secondary foundation ahead of Grade 11 specialization."
+    elif not stream and not explicit_subjects:
+        alignment_status = "incomplete"
+        if domain == "medicine_health":
+            alignment_detail = "Academic stream and subjects are missing. Biology and Chemistry are required for Medicine / Life Sciences pathways."
+            relevant_subj_rec = f"Add your current academic stream and science subjects (Biology, Chemistry, Physics) relevant to {parsed_dest['domain_label']}."
+        elif domain == "cs_tech":
+            alignment_detail = "Academic stream and subjects are missing. Mathematics (and Computing/STEM) foundation is required for Computer Science."
+            relevant_subj_rec = f"Specify your academic stream and subjects (especially Mathematics / Computing) for {parsed_dest['domain_label']}."
+        elif domain == "engineering":
+            alignment_detail = "Academic stream and subjects are missing. Physics, Chemistry, and Mathematics are foundational for Engineering."
+            relevant_subj_rec = f"Specify your academic stream and core subjects (Mathematics, Physics, Chemistry) for {parsed_dest['domain_label']}."
+        elif domain == "business_commerce":
+            alignment_detail = "Academic stream and subjects are missing. Commerce, Economics, or Mathematics align with Business / Finance goals."
+            relevant_subj_rec = f"Specify your academic stream and subjects (Economics, Accountancy, Business, Mathematics) for {parsed_dest['domain_label']}."
+        elif domain == "arts_humanities_law":
+            alignment_detail = "Academic stream and subjects are missing. Specify relevant Humanities, Law, or Design coursework."
+            relevant_subj_rec = f"Add your current academic stream and relevant subjects for {parsed_dest['domain_label']}."
+        else:
+            alignment_detail = "Academic stream and selected subjects are not specified."
+            relevant_subj_rec = "Add your current academic stream and selected subjects to evaluate alignment with your destination goal."
+    else:
+        if domain == "cs_tech":
+            has_math = any(k in subj_text for k in ("math", "pcm", "calculus", "computer science", "engineering", "b.tech", "b.sc", "bca", "mca", "data science", "science"))
+            has_cs = any(k in subj_text for k in ("computer", "cs", "informatics", "coding", "python", "software", "bca", "it"))
+            if not has_math:
+                alignment_status = "mismatch"
+                alignment_detail = f"Current stream/subjects ({stream or ', '.join(explicit_subjects)}) lack Mathematics/Quantitative background typically required for {parsed_dest['major'] or 'Computer Science'}."
+                relevant_subj_rec = "Add Calculus / Mathematics bridge coursework or confirm quantitative prerequisites for Computer Science."
+            else:
+                alignment_status = "passed"
+                alignment_detail = f"Stream ({stream or 'Recorded'}) provides quantitative readiness for {parsed_dest['domain_label']}" + ("" if has_cs else "; adding a programming/CS elective strengthens competitiveness.")
+                if not has_cs and raw_stage == "school":
+                    relevant_subj_rec = "Optional improvement: supplement your Mathematics foundation with Computer Science / programming projects."
+        elif domain == "engineering":
+            has_eng_sci = any(k in subj_text for k in ("pcm", "physics", "math", "engineering", "b.tech", "b.e", "science"))
+            if not has_eng_sci:
+                alignment_status = "mismatch"
+                alignment_detail = f"Current stream/subjects ({stream or ', '.join(explicit_subjects)}) lack Mathematics and Physical Sciences required for Engineering."
+                relevant_subj_rec = "Verify Mathematics and Physics prerequisite coverage for your target Engineering program."
+            else:
+                alignment_status = "passed"
+                alignment_detail = f"Stream and subjects ({stream or ', '.join(explicit_subjects)}) align with {parsed_dest['domain_label']}."
+        elif domain == "medicine_health":
+            has_bio = any(k in subj_text for k in ("pcb", "pcmb", "biology", "biotech", "medicine", "mbbs", "health", "pharmacy", "nursing", "science"))
+            if not has_bio:
+                alignment_status = "mismatch"
+                alignment_detail = f"Current background ({stream or ', '.join(explicit_subjects)}) lacks Biology/Chemistry foundation required for Medicine & Health Sciences."
+                relevant_subj_rec = "Medicine & Healthcare pathways require Biology and Chemistry coursework rather than purely non-biological streams."
+            else:
+                alignment_status = "passed"
+                alignment_detail = f"Stream/subjects ({stream or ', '.join(explicit_subjects)}) match {parsed_dest['domain_label']} prerequisites."
+        elif domain == "business_commerce":
+            has_biz = any(k in subj_text for k in ("commerce", "business", "economics", "finance", "bba", "b.com", "mba", "accounting", "math", "pcm", "arts", "humanities"))
+            if has_biz:
+                alignment_status = "passed"
+                alignment_detail = f"Background ({stream or ', '.join(explicit_subjects)}) aligns with {parsed_dest['domain_label']}."
+            else:
+                alignment_status = "passed"
+                alignment_detail = f"Background ({stream}) recorded; adding Economics or Mathematics strengthens Finance/Business readiness."
+                relevant_subj_rec = "Consider quantitative Economics or Mathematics coursework to strengthen Business/Finance applications."
+        else:
+            alignment_status = "passed"
+            alignment_detail = f"Academic stream/subjects recorded: {stream or ', '.join(explicit_subjects)}."
+
+    # ─── 3. VERIFIED UNIVERSITY POLICY LOOKUP ────────────────────────────────
+    uni_policy = _evaluate_verified_university_criteria(
+        university=parsed_dest["university"],
+        country=parsed_dest["country"],
+        domain=domain,
+        stage=raw_stage
+    )
+
+    # ─── 4. INDIVIDUAL CHECKS (MANDATORY VS RECOMMENDED) ─────────────────────
+    checks: List[Dict[str, Any]] = []
+    missing_fields: List[str] = []
+    recommendations: List[str] = []
+    verification_needed: List[str] = []
+
+    # Check 1: Education Level / Stage (Mandatory)
+    c1_pass = bool(edu_level_val)
+    checks.append({
+        "id": "education_level",
+        "label": "Current Education Level / Stage",
+        "category": "mandatory",
+        "status": "passed" if c1_pass else "incomplete",
+        "actual": edu_level_val or "Not provided",
+        "detail": f"Recorded: {edu_level_val} ({raw_stage or 'Academic stage'})" if c1_pass else "Missing current grade level, degree stage, or academic standing."
+    })
+    if not c1_pass:
+        missing_fields.append("[Mandatory] Current Education Level / Grade or Degree Stage")
+        recommendations.append("Update your profile with your current grade (Grade 9–12) or college degree stage so timeline and eligibility rules are accurate.")
+
+    # Check 2: Curriculum / Board / Institution System (Mandatory)
+    c2_pass = bool(board)
+    checks.append({
+        "id": "curriculum_board",
+        "label": "Education Board / Curriculum",
+        "category": "mandatory",
+        "status": "passed" if c2_pass else "incomplete",
+        "actual": board or "Not provided",
+        "detail": f"Curriculum / System: {board}" if c2_pass else "Missing school board (CBSE, ICSE, IB, IGCSE, State) or university curriculum type."
+    })
+    if not c2_pass:
+        missing_fields.append("[Mandatory] Education Board / Curriculum System")
+        recommendations.append("Specify your education board or university curriculum (e.g., CBSE, ICSE, IB, State Board, Undergraduate University).")
+
+    # Check 3: Academic Stream & Destination-Aligned Subjects (Mandatory)
+    c3_pass = alignment_status == "passed"
+    checks.append({
+        "id": "stream_and_subjects",
+        "label": f"Stream & Subject Alignment ({parsed_dest['domain_label']})",
+        "category": "mandatory",
+        "status": "passed" if c3_pass else ("unmet" if alignment_status == "mismatch" else "incomplete"),
+        "actual": stream or (", ".join(explicit_subjects) if explicit_subjects else "Not provided"),
+        "detail": alignment_detail
+    })
+    if alignment_status == "incomplete":
+        missing_fields.append(f"[Mandatory] Academic Stream & Subjects for {parsed_dest['domain_label']}")
+    elif alignment_status == "mismatch":
+        missing_fields.append(f"[Mandatory Gap] Subject Prerequisite Mismatch for {parsed_dest['major'] or parsed_dest['domain_label']}")
+    if relevant_subj_rec:
+        recommendations.append(relevant_subj_rec)
+
+    # Check 4: Academic Marks / Performance (Mandatory)
+    c4_has_score = effective_perf_pct is not None or bool(perf_display)
+    c4_meets_min = (lowest_live_score is None) or (lowest_live_score >= 65.0)
+    c4_pass = c4_has_score and c4_meets_min
+    if not c4_has_score:
+        c4_status = "incomplete"
+        c4_detail = "Academic marks, percentage, or GPA have not been provided."
+        missing_fields.append("[Mandatory] Academic Performance / Marks or GPA")
+        recommendations.append("Record your latest term marks, board percentage, or GPA to evaluate readiness and admission eligibility.")
+    elif not c4_meets_min:
+        c4_status = "unmet"
+        c4_detail = f"Recorded performance ({perf_display}) includes a score below the 65% minimum readiness benchmark."
+        missing_fields.append(f"[Mandatory Gap] Academic Remediation Needed (Score {lowest_live_score:g}% < 65%)")
+        recommendations.append("Complete targeted remediation in your below-benchmark subject(s) before competitive admission deadlines.")
+    else:
+        c4_status = "passed"
+        c4_detail = f"Performance recorded ({perf_display})" + (" — below 75%; strengthening grades improves selective program competitiveness." if (effective_perf_pct or 0) < 75.0 else " — meets baseline academic readiness.")
+        if (effective_perf_pct or 0) < 75.0:
+            recommendations.append("Current academic performance meets baseline readiness; target >= 75–85% for selective destination programs.")
+    checks.append({
+        "id": "academic_performance",
+        "label": "Academic Performance & Marks",
+        "category": "mandatory",
+        "status": c4_status,
+        "actual": perf_display or "Not provided",
+        "detail": c4_detail
+    })
+
+    # Check 5: Destination Goal, Intended Degree & Target University (Mandatory)
+    c5_has_dest = bool(parsed_dest["university"] or dest_goal)
+    c5_has_country_deg = bool(parsed_dest["country"] or parsed_dest["degree"])
+    c5_pass = c5_has_dest and bool(parsed_dest["university"])
+    checks.append({
+        "id": "destination_and_program",
+        "label": "Target University, Degree & Destination",
+        "category": "mandatory",
+        "status": "passed" if c5_pass else "incomplete",
+        "actual": " · ".join([x for x in (parsed_dest["degree"], parsed_dest["major"], parsed_dest["university"], parsed_dest["country"]) if x]) or "Not specified",
+        "detail": (
+            f"Targeting {parsed_dest['university']}" + (f" ({parsed_dest['country']})" if parsed_dest["country"] else "")
+            if parsed_dest["university"]
+            else "Target university institution name is missing or incomplete."
+        )
+    })
+    if not c5_pass:
+        missing_fields.append("[Mandatory] Target University & Intended Program Goal")
+        recommendations.append("Specify your target institution, intended degree, major, and country for accurate program-specific assessment.")
+
+    # Check 6: Destination Testing & Admission Policy Verification (Mandatory when required, Needs Verification if unseeded)
+    is_intl = bool(parsed_dest["country"]) and not any(k in parsed_dest["country"].lower() for k in ("india",)) and any(k in str(board).lower() for k in ("cbse", "icse", "state"))
+    if not parsed_dest["university"]:
+        c6_status = "incomplete"
+        c6_cat = "mandatory"
+        c6_detail = "Select a target university to evaluate standardized testing and language proficiency rules."
+        missing_fields.append("[Mandatory] Target Institution Testing & Language Verification")
+    elif not uni_policy["policy_verified"]:
+        c6_status = "needs_verification"
+        c6_cat = "recommended"
+        c6_detail = (
+            f"Official admission cutoffs and test requirements for {uni_policy['institution_name']} "
+            "are not in Naavi's verified policy registry and need verification."
+        )
+        verification_msg = (
+            f"Needs Verification: Confirm official GPA/percentage cutoffs, SAT/ACT policy (test-required vs. test-optional), "
+            f"and English proficiency rules on {uni_policy['institution_name']}'s official admissions page."
+        )
+        verification_needed.append(verification_msg)
+        missing_fields.append(f"[Needs Verification] Official Admission Criteria for {uni_policy['institution_name']}")
+        recommendations.append(verification_msg)
+    else:
+        # Verified institutional criteria available!
+        req_parts = []
+        gaps = []
+        if uni_policy["sat_policy"] == "required":
+            if sat_score and sat_score >= (uni_policy["sat_min_benchmark"] or 1200):
+                req_parts.append(f"SAT {int(sat_score)} satisfies {uni_policy['sat_min_benchmark']}+ requirement")
+            elif sat_score:
+                gaps.append(f"SAT score ({int(sat_score)}) is below Purdue/institution competitive benchmark ({uni_policy['sat_min_benchmark']}+)")
+            else:
+                gaps.append(f"{uni_policy['institution_name']} requires an official SAT or ACT score")
+        elif uni_policy["sat_policy"] == "test_free":
+            req_parts.append(f"{uni_policy['institution_name']} is Test-Free (SAT/ACT not used for admission)")
+        elif uni_policy["sat_policy"] == "test_flexible":
+            req_parts.append(f"{uni_policy['institution_name']} is Test-Flexible (competency or SAT 1210+)")
+        elif uni_policy["sat_policy"] == "not_required":
+            req_parts.append(f"US SAT not required for {uni_policy['institution_name']}")
+
+        if is_intl and uni_policy["english_min"] and not english_score:
+            gaps.append(f"English proficiency score pending ({uni_policy['english_min']})")
+
+        if gaps:
+            c6_status = "incomplete" if not sat_score or not english_score else "unmet"
+            c6_cat = "mandatory"
+            c6_detail = "; ".join(gaps)
+            for g in gaps:
+                missing_fields.append(f"[Verified Requirement Pending] {g}")
+            recommendations.append(f"Complete pending official requirements for {uni_policy['institution_name']}: {'; '.join(gaps)}.")
+        else:
+            c6_status = "passed"
+            c6_cat = "mandatory"
+            c6_detail = "; ".join(req_parts) if req_parts else f"Verified policy criteria for {uni_policy['institution_name']} satisfied."
+
+    checks.append({
+        "id": "testing_and_university_policy",
+        "label": "Testing & Verified Admission Criteria",
+        "category": c6_cat,
+        "status": c6_status,
+        "actual": (
+            f"SAT {int(sat_score)}" if sat_score else (english_score or testing_status_str or "Not logged")
+        ),
+        "detail": c6_detail
+    })
+
+    # Check 7: Weekly Study Availability (Recommended)
+    c7_pass = study_hours is not None and study_hours >= 14.0
+    c7_partial = study_hours is not None and 10.0 <= study_hours < 14.0
+    if study_hours is None:
+        c7_status = "incomplete"
+        c7_detail = "Weekly study hours not specified."
+        missing_fields.append("[Recommended] Weekly Study Availability (Hours/Week)")
+        recommendations.append("Provide realistic weekly study hours (>= 14 hrs/week recommended) to calibrate roadmap pacing.")
+    elif study_hours < 10.0:
+        c7_status = "unmet"
+        c7_detail = f"Logged availability ({study_hours:g} hrs/week) is low (< 10 hrs/week); extended pacing is required."
+        recommendations.append(f"With {study_hours:g} hrs/week available, switch to Standard Balanced extended pacing or increase study capacity.")
+    elif c7_partial:
+        c7_status = "unmet"
+        c7_detail = f"Logged availability ({study_hours:g} hrs/week) is below 14 hrs/week; use Standard Balanced pacing."
+        recommendations.append(f"At {study_hours:g} hrs/week (< 14 hrs/wk), keep Standard Balanced route pacing rather than intensive tracks.")
+    else:
+        c7_status = "passed"
+        c7_detail = f"{study_hours:g} hrs/week supports sustained preparation."
+    checks.append({
+        "id": "study_availability",
+        "label": "Weekly Study Availability",
+        "category": "recommended",
+        "status": c7_status,
+        "actual": f"{study_hours:g} hrs/week" if study_hours is not None else "Not provided",
+        "detail": c7_detail
+    })
+
+    # Check 8: Financial Planning / Budget Tier (Recommended)
+    c8_pass = bool(fin)
+    checks.append({
+        "id": "financial_planning",
+        "label": "Financial & Scholarship Planning",
+        "category": "recommended",
+        "status": "passed" if c8_pass else "incomplete",
+        "actual": fin or "Not provided",
+        "detail": f"Financial tier recorded: {fin}" if c8_pass else "Budget / financial constraint tier has not been specified."
+    })
+    if not c8_pass:
+        missing_fields.append("[Recommended] Financial Constraint / Scholarship Preference")
+        recommendations.append("Specify your budget and scholarship preference so fee waivers and funding milestones are accurately planned.")
+
+    # ─── 5. SEPARATED METRICS: PROFILE PROGRESS VS READINESS VS ELIGIBILITY ──
+    total_checks = len(checks)
+    passed_checks = sum(1 for c in checks if c["status"] == "passed")
+    profile_progress_pct = round(
+        (sum(1 for c in checks if c["actual"] not in ("Not provided", "Not specified", "Not logged", "")) / total_checks) * 100.0,
+        1
+    )
+
+    mandatory_checks = [c for c in checks if c["category"] == "mandatory"]
+    mandatory_passed = sum(1 for c in mandatory_checks if c["status"] == "passed")
+    mandatory_incomplete = [c for c in mandatory_checks if c["status"] in ("incomplete", "unmet")]
+
+    # Weighted readiness calculation (penalizes unmet mandatory scores, alignment gaps, & low hours)
+    raw_readiness = (
+        (mandatory_passed / max(1, len(mandatory_checks))) * 70.0
+        + (sum(1 for c in checks if c["category"] == "recommended" and c["status"] == "passed") / max(1, sum(1 for c in checks if c["category"] == "recommended"))) * 20.0
+        + (10.0 if uni_policy["policy_verified"] and c6_status == "passed" else (5.0 if uni_policy["policy_verified"] else 0.0))
+    )
+    if c4_status == "unmet":
+        raw_readiness = min(raw_readiness, 64.0)
+    if alignment_status == "mismatch":
+        raw_readiness = min(raw_readiness, 58.0)
+    readiness_score = round(min(100.0, max(0.0, raw_readiness)), 1)
+
+    # Determine University Admission Eligibility honestly (no blind >= 5/7 rule!)
+    has_prereq_or_score_gap = (alignment_status == "mismatch") or (c4_status == "unmet") or (c6_status == "unmet")
+    has_missing_mandatory_basics = any(c["status"] == "incomplete" for c in mandatory_checks if c["id"] != "testing_and_university_policy")
+
+    if has_prereq_or_score_gap:
+        eligibility_status = "not_eligible"
+        eligibility_label = "Not Currently Eligible — Academic / Prerequisite Gap"
+        eligibility_detail = "One or more mandatory academic marks, prerequisite subjects, or test benchmarks are currently below requirement."
+    elif not parsed_dest["university"]:
+        eligibility_status = "needs_verification"
+        eligibility_label = "Needs Verification — Target University Missing"
+        eligibility_detail = "Provide your target institution and program to verify admission requirements."
+    elif not uni_policy["policy_verified"]:
+        eligibility_status = "needs_verification"
+        eligibility_label = f"Needs Verification — Unverified Criteria ({uni_policy['institution_name']})"
+        eligibility_detail = (
+            f"Official program-specific admission cutoffs and testing policies for {uni_policy['institution_name']} "
+            "are not verified in Naavi's registry and cannot be assumed."
+        )
+    elif has_missing_mandatory_basics or c6_status == "incomplete":
+        eligibility_status = "conditional"
+        eligibility_label = f"Conditionally Eligible — Pending Requirements ({uni_policy['institution_name']})"
+        eligibility_detail = f"Core background aligns with {uni_policy['institution_name']}, but mandatory profile or testing requirements remain pending."
+    else:
+        eligibility_status = "eligible"
+        eligibility_label = f"Meets Verified Baseline Criteria ({uni_policy['institution_name']})"
+        eligibility_detail = f"Satisfies all verified academic, subject, and testing criteria recorded for {uni_policy['institution_name']}."
+
+    # Strictly determine is_complete / readiness_status (NO blind 5/7 shortcut!)
+    is_ready_for_admission = (
+        len(mandatory_incomplete) == 0
+        and eligibility_status == "eligible"
+        and len(verification_needed) == 0
+    )
+
+    if eligibility_status == "not_eligible":
+        readiness_status = "Remediation or Prerequisite Calibration Required"
+    elif is_ready_for_admission:
+        readiness_status = "Profile Ready for Admissions"
+    elif eligibility_status == "needs_verification":
+        readiness_status = "Admission Requirements Need Verification"
+    else:
+        readiness_status = "Additional Profile Details Recommended"
+
+    # Build dynamic title (e.g., "Grade 11 CBSE Profile Health", "Undergraduate B.Tech Profile Health")
+    title_parts = [pt for pt in (edu_level_val, board) if pt]
+    dynamic_header_title = (f"{' · '.join(title_parts)} Profile Health") if title_parts else "Student Profile Health"
+
+    if not recommendations:
+        recommendations.append(
+            f"All mandatory profile criteria and verified {uni_policy['institution_name']} checks are satisfied. Keep tracking milestone progress."
+        )
+
+    return {
+        "is_complete": is_ready_for_admission,
+        "completeness_score": readiness_score,  # Existing UI circle renders readiness_score cleanly
+        "profile_progress_pct": profile_progress_pct,
+        "readiness_score": readiness_score,
+        "readiness_status": readiness_status,
+        "eligibility_status": eligibility_status,
+        "eligibility_label": eligibility_label,
+        "eligibility_detail": eligibility_detail,
+        "policy_verified": uni_policy["policy_verified"],
+        "verified_requirements": uni_policy.get("claims", []),
+        "verification_needed": verification_needed,
+        "passed_checks": passed_checks,
+        "total_checks": total_checks,
+        "mandatory_passed": mandatory_passed,
+        "mandatory_total": len(mandatory_checks),
+        "missing_fields": missing_fields,
+        "actionable_recommendations": recommendations,
+        "recommended_intake_window": recommended_intake,
+        "dynamic_header_title": dynamic_header_title,
+        "checks": checks,
+        "profile_snapshot": {
+            "education_stage": raw_stage or "Not specified",
+            "education_level": edu_level_val or "Not specified",
+            "curriculum": board or "Not specified",
+            "stream": stream or "Not specified",
+            "subjects": explicit_subjects,
+            "performance": perf_display or "Not specified",
+            "target_university": parsed_dest["university"] or "Not specified",
+            "intended_degree": parsed_dest["degree"] or "Not specified",
+            "intended_major": parsed_dest["major"] or "Not specified",
+            "target_country": parsed_dest["country"] or "Not specified",
+            "admission_year": recommended_intake,
+        }
+    }
+
+
+@app.post("/api/profile/validate")
+async def validate_profile_completeness(req: ProfileValidationRequest):
+    """
+    Dynamically evaluates Profile Progress, Profile Readiness, and University Admission Eligibility
+    from actual student inputs across any education stage, curriculum, stream, subjects, scores, and destination.
+    """
+    p = req.profile_data
+    if not p:
+        p = req.dict(exclude={"profile_data"}, exclude_unset=True)
+        if not p:
+            p = req.dict()
+    return _evaluate_profile_health(p)
+>>>>>>> origin/feature/chatbots
 
 @app.get("/api/profile/{email}")
 async def get_profile(email: str):
@@ -4370,7 +5444,7 @@ async def generate_path_stream(req: PathGenerationRequest):
     email = (profile.get("email") or "").strip().lower()
     if email:
         try:
-            db_profile = await profiles_collection.find_one({"email": email})
+            db_profile = await asyncio.wait_for(profiles_collection.find_one({"email": email}), timeout=1.5)
             if db_profile:
                 db_profile = serialize_mongo_doc(db_profile)
                 profile = deep_merge_profile(db_profile, profile)
@@ -4585,6 +5659,22 @@ async def generate_path_stream(req: PathGenerationRequest):
             completed.append("ready")
             elapsed = time.perf_counter() - started_at
             print(f"[Path Generation] Completed in {elapsed:.2f} seconds.")
+
+            try:
+                notif_email = email or "cbse_pcm_student"
+                alt_count = len(final_alternatives)
+                alt_name = (final_alternatives[0].get("route_title") if final_alternatives else "Academic Pathway") or "Academic Pathway"
+                await notification_service.create_notification(
+                    student_id=notif_email,
+                    type=NotificationType.NEW_ROUTE_RECOMMENDED,
+                    severity=NotificationSeverity.SUCCESS,
+                    title="Academic Pathways Generated",
+                    message=f"{alt_count} personalized route options generated for '{alt_name}'. Observer audit completed.",
+                    action_url="/dashboard"
+                )
+            except Exception as stream_notif_err:
+                print(f"[Stream Notification Notice] {stream_notif_err}")
+
             yield sse_payload("status", {
                 "statuses": build_agent_statuses(None, completed),
                 "progress": 100,
@@ -4633,7 +5723,10 @@ async def api_observer_audit(req: ObserverAuditRequest):
         path_id=req.path_id
     )
 
+<<<<<<< HEAD
 # Observer Healing endpoint: Executes safe automated multi-pass repair
+=======
+>>>>>>> origin/feature/chatbots
 @app.post("/api/observer/heal")
 async def api_observer_heal(req: ObserverHealRequest):
     from observer_healing_service import observer_healing_service
@@ -4648,7 +5741,10 @@ async def api_observer_heal(req: ObserverHealRequest):
         sub_segment=req.sub_segment
     )
 
+<<<<<<< HEAD
 # Academic Graph inspection endpoint: Compiles roadmap into DAG with topological scheduling
+=======
+>>>>>>> origin/feature/chatbots
 @app.post("/api/path/graph")
 async def api_inspect_path_graph(
     req: AcademicGraphInspectionRequest,
@@ -4671,7 +5767,10 @@ async def api_inspect_path_graph(
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Failed to compile academic graph: {str(e)}")
 
+<<<<<<< HEAD
 # Retrieves stored pathway by ID and compiles its Directed Acyclic Graph representation
+=======
+>>>>>>> origin/feature/chatbots
 @app.get("/api/observer/paths/{path_id}/graph")
 async def api_get_path_graph_by_id(
     path_id: str,
@@ -4713,7 +5812,10 @@ async def api_get_path_graph_by_id(
 
 # ─── MULTI-ROUTE ALTERNATIVE ENGINE ENDPOINTS (PHASE 2) ─────────────────────
 
+<<<<<<< HEAD
 # Multi-route generation endpoint: Synthesizes 3-4 diverse route archetypes
+=======
+>>>>>>> origin/feature/chatbots
 @app.post("/api/path/routes/generate")
 async def api_generate_multi_routes(
     req: MultiRouteGenerateRequest,
@@ -4728,7 +5830,10 @@ async def api_generate_multi_routes(
 
     current = req.current_position.strip()
     goal = req.target_goal.strip()
+<<<<<<< HEAD
     # Step 2: Validate required inputs and resolve which of the 4 Naavi tracks to generate.
+=======
+>>>>>>> origin/feature/chatbots
     if not current or not goal:
         raise HTTPException(status_code=400, detail="Current position and Target goal cannot be empty")
 
@@ -4759,7 +5864,10 @@ async def api_generate_multi_routes(
 
 # ─── MASTER PHASE 3: CENTRAL PATH PLANNING ORCHESTRATOR ENDPOINTS ───────────
 
+<<<<<<< HEAD
 # Master entry point: Coordinates full 10-stage planning workflow
+=======
+>>>>>>> origin/feature/chatbots
 @app.post("/api/planning/plan")
 async def api_plan_academic_journey(
     req: StudentPlanningRequest,
@@ -5035,6 +6143,11 @@ async def api_get_key_pool_status():
 @app.get("/api/performance/tokens")
 async def api_get_token_telemetry():
     """Returns token consumption, estimated API costs, and context savings."""
+<<<<<<< HEAD
+=======
+    if not token_telemetry_service:
+        return {"summary": {}, "agents": {}, "models": {}}
+>>>>>>> origin/feature/chatbots
     return {
         "summary": token_telemetry_service.get_summary(),
         "agents": token_telemetry_service.get_agent_breakdown(),
@@ -5045,6 +6158,11 @@ async def api_get_token_telemetry():
 @app.get("/api/performance/cache")
 async def api_get_cache_stats():
     """Returns semantic cache statistics (hits, misses, hit ratio, evictions)."""
+<<<<<<< HEAD
+=======
+    if not semantic_cache_service:
+        return {}
+>>>>>>> origin/feature/chatbots
     return semantic_cache_service.get_stats()
 
 
@@ -5235,6 +6353,7 @@ class ActivityProgressUpdateRequest(BaseModel):
     uploaded_evidence: Optional[List[Dict[str, Any]]] = None
     assessment_scores: Optional[Dict[str, Any]] = None
     student_reported_outcome: Optional[str] = None
+<<<<<<< HEAD
     idempotency_key: Optional[str] = None
     waiver_approved: bool = False
 
@@ -5251,11 +6370,19 @@ class VerifyEvidenceRequest(BaseModel):
     verified_by: str = "counselor"
     evidence_id: Optional[str] = None
     notes: str = ""
+=======
+>>>>>>> origin/feature/chatbots
 
 
 class ProfileTrackingUpdateRequest(BaseModel):
     path_id: str
     profile_data: Dict[str, Any]
+<<<<<<< HEAD
+=======
+    active_route_type: Optional[str] = None
+    destination_name: Optional[str] = None
+    roadmap_data: Optional[Dict[str, Any]] = None
+>>>>>>> origin/feature/chatbots
 
 
 class PathReplanRequest(BaseModel):
@@ -5263,16 +6390,29 @@ class PathReplanRequest(BaseModel):
     trigger_type: Optional[str] = "manual_student_request"
     trigger_rationale: Optional[str] = "Student requested route replan"
     target_route_type: Optional[str] = None
+<<<<<<< HEAD
+=======
+    active_route_type: Optional[str] = None
+    destination_name: Optional[str] = None
+    roadmap_data: Optional[Dict[str, Any]] = None
+>>>>>>> origin/feature/chatbots
 
 
 class ReplanApproveRequest(BaseModel):
     path_id: str
+<<<<<<< HEAD
     proposal_id: str
     student_decision_notes: Optional[str] = "Approved by student"
+=======
+    proposal_id: Optional[str] = ""
+    student_decision_notes: Optional[str] = "Approved by student"
+    proposal_snapshot: Optional[Dict[str, Any]] = None
+>>>>>>> origin/feature/chatbots
 
 
 class ReplanRejectRequest(BaseModel):
     path_id: str
+<<<<<<< HEAD
     proposal_id: str
     rejection_reason: Optional[str] = "Declined by student"
 
@@ -5394,11 +6534,27 @@ async def _resolve_pathway_roadmap(path_id: str) -> Tuple[Optional[dict], Option
             doc = await pending_paths_collection.find_one({"path_id": base_path_id})
         if doc:
             return doc, _extract_rm(doc)
+=======
+    proposal_id: Optional[str] = ""
+    rejection_reason: Optional[str] = "Declined by student"
+
+
+async def _resolve_pathway_roadmap(path_id: str) -> Tuple[Optional[dict], Optional[dict]]:
+    """Helper to fetch document and roadmap_data for a given path_id."""
+    try:
+        obj_id = ObjectId(path_id)
+        doc = await pending_paths_collection.find_one({"_id": obj_id})
+        if not doc:
+            doc = await published_paths_collection.find_one({"_id": obj_id})
+        if doc:
+            return doc, doc.get("roadmap_data") or {}
+>>>>>>> origin/feature/chatbots
     except Exception:
         pass
     return None, None
 
 
+<<<<<<< HEAD
 @app.post("/api/internal/sjte/sync-userpath")
 async def api_internal_sync_node_userpath(
     req: NodeUserPathSyncRequest,
@@ -5510,11 +6666,18 @@ async def api_internal_sync_node_userpath(
 
 @app.post("/api/student-progress/activity/update")
 async def api_update_activity_progress(req: ActivityProgressUpdateRequest, sec: dict = Depends(verify_graph_endpoint_security)):
+=======
+@app.post("/api/student-progress/activity/update")
+async def api_update_activity_progress(req: ActivityProgressUpdateRequest):
+>>>>>>> origin/feature/chatbots
     """
     Updates status, actual time spent, and evidence for an activity.
     Recalculates DAG prerequisite satisfactions and real-time navigation position.
     """
+<<<<<<< HEAD
     await _assert_path_access(req.path_id, sec)
+=======
+>>>>>>> origin/feature/chatbots
     doc, roadmap_data = await _resolve_pathway_roadmap(req.path_id)
     try:
         act_rec, nav_state = await student_progress_service.update_activity_progress(
@@ -5526,10 +6689,33 @@ async def api_update_activity_progress(req: ActivityProgressUpdateRequest, sec: 
             uploaded_evidence=req.uploaded_evidence,
             assessment_scores=req.assessment_scores,
             student_reported_outcome=req.student_reported_outcome,
+<<<<<<< HEAD
             roadmap_data=roadmap_data,
             idempotency_key=req.idempotency_key,
             waiver_approved=req.waiver_approved,
         )
+=======
+            roadmap_data=roadmap_data
+        )
+        try:
+            status_str = str(req.status).upper()
+            if "COMPLETED" in status_str:
+                s_email = (doc.get("email") or doc.get("created_by") or doc.get("createdBy") or "cbse_pcm_student") if doc else "cbse_pcm_student"
+                act_name = getattr(act_rec, "activity_title", f"Step {req.activity_id}")
+                await notification_service.create_notification(
+                    student_id=s_email,
+                    path_id=req.path_id,
+                    activity_id=str(req.activity_id),
+                    type=NotificationType.ADMISSION_MILESTONE,
+                    severity=NotificationSeverity.SUCCESS,
+                    title="Milestone Completed",
+                    message=f"Milestone '{act_name}' completed. Prerequisites updated.",
+                    action_url=f"/dashboard?step={req.activity_id}"
+                )
+        except Exception as _n_err:
+            print(f"[Activity Notification Notice] {_n_err}")
+
+>>>>>>> origin/feature/chatbots
         return {
             "message": "Activity progress updated successfully",
             "activity": act_rec.model_dump(),
@@ -5541,12 +6727,19 @@ async def api_update_activity_progress(req: ActivityProgressUpdateRequest, sec: 
 
 
 @app.get("/api/student-progress/{path_id}")
+<<<<<<< HEAD
 async def api_get_student_progress(path_id: str, sec: dict = Depends(verify_graph_endpoint_security)):
+=======
+async def api_get_student_progress(path_id: str):
+>>>>>>> origin/feature/chatbots
     """
     Retrieves complete student progress document including all activity states,
     navigation positioning, and profile performance records.
     """
+<<<<<<< HEAD
     await _assert_path_access(path_id, sec)
+=======
+>>>>>>> origin/feature/chatbots
     doc, roadmap_data = await _resolve_pathway_roadmap(path_id)
     try:
         progress_doc = await student_progress_service.get_or_initialize_progress(
@@ -5560,15 +6753,24 @@ async def api_get_student_progress(path_id: str, sec: dict = Depends(verify_grap
 
 
 @app.get("/api/student-progress/{path_id}/summary")
+<<<<<<< HEAD
 async def api_get_student_progress_summary(path_id: str, sec: dict = Depends(verify_graph_endpoint_security)):
+=======
+async def api_get_student_progress_summary(path_id: str):
+>>>>>>> origin/feature/chatbots
     """
     Returns student-facing progress summary (completion percentage, current phase,
     next recommended action, schedule health status).
     """
+<<<<<<< HEAD
     await _assert_path_access(path_id, sec)
     doc, roadmap_data = await _resolve_pathway_roadmap(path_id)
     try:
         await student_progress_service.reconcile_unapplied_events(path_id, roadmap_data=roadmap_data)
+=======
+    doc, roadmap_data = await _resolve_pathway_roadmap(path_id)
+    try:
+>>>>>>> origin/feature/chatbots
         summary = await student_progress_service.get_progress_summary(
             path_id=path_id,
             roadmap_data=roadmap_data
@@ -5579,6 +6781,7 @@ async def api_get_student_progress_summary(path_id: str, sec: dict = Depends(ver
         raise HTTPException(status_code=500, detail=str(e))
 
 
+<<<<<<< HEAD
 @app.post("/api/student-progress/sync-roadmap")
 async def api_sync_regenerated_roadmap(req: SyncRoadmapRequest, sec: dict = Depends(verify_graph_endpoint_security)):
     """
@@ -5666,15 +6869,193 @@ async def api_update_academic_profile(req: ProfileTrackingUpdateRequest, sec: di
             path_id=req.path_id,
             roadmap_data=roadmap_data
         )
+=======
+@app.post("/api/student-progress/profile/update")
+async def api_update_academic_profile(req: ProfileTrackingUpdateRequest):
+    """
+    Records student academic performance (CBSE term exam marks, SAT/IELTS scores,
+    application submissions, availability), evaluates destination-aware detour rules,
+    and synthesizes an updated detour proposal (or clears stale proposals if suitable).
+    """
+    doc, db_roadmap = await _resolve_pathway_roadmap(req.path_id)
+    effective_rm = (
+        dict(req.roadmap_data)
+        if (isinstance(req.roadmap_data, dict) and req.roadmap_data.get("steps"))
+        else (dict(db_roadmap) if isinstance(db_roadmap, dict) else {})
+    )
+    if req.destination_name and not effective_rm.get("target_institution"):
+        effective_rm["target_institution"] = req.destination_name
+    if req.active_route_type:
+        effective_rm["selected_route_type"] = req.active_route_type
+
+    try:
+        prog_doc = await student_progress_service.get_or_initialize_progress(req.path_id, effective_rm)
+        if req.active_route_type:
+            prog_doc.active_route_type = req.active_route_type
+
+        prof = await student_progress_service.update_academic_profile_tracking(
+            path_id=req.path_id,
+            profile_data=req.profile_data,
+            roadmap_data=effective_rm
+        )
+
+        # Build exact submitted_signals snapshot so evaluation ALWAYS reflects latest form values
+        submitted_marks_list = req.profile_data.get("cbse_marks") or []
+        submitted_marks = submitted_marks_list[0] if submitted_marks_list else {}
+        latest_subj = submitted_marks.get("subject") or (prof.cbse_subject_scores[-1].subject if prof.cbse_subject_scores else "Academic Subject")
+        latest_term = submitted_marks.get("academic_term") or (prof.cbse_subject_scores[-1].academic_term if prof.cbse_subject_scores else "Recent Exam")
+        if submitted_marks.get("marks_obtained") is not None:
+            _max_m = float(submitted_marks.get("max_marks") or 100.0)
+            latest_score = round((float(submitted_marks["marks_obtained"]) / _max_m) * 100.0, 1) if _max_m > 0 else 0.0
+        elif prof.cbse_subject_scores:
+            latest_score = float(prof.cbse_subject_scores[-1].percentage)
+        else:
+            latest_score = None
+
+        submitted_sat_entry = next(
+            (t for t in (req.profile_data.get("standardized_tests") or []) if str(t.get("test_type", "")).upper() == "SAT"),
+            None
+        )
+        if submitted_sat_entry and submitted_sat_entry.get("total_score") is not None:
+            latest_sat = int(float(submitted_sat_entry["total_score"]))
+        else:
+            latest_sat = next((int(t.total_score) for t in reversed(prof.standardized_tests) if t.test_type.upper() == "SAT"), None)
+
+        avail_hours = (
+            float(req.profile_data["weekly_study_availability_hours"])
+            if req.profile_data.get("weekly_study_availability_hours") is not None
+            else float(prof.weekly_study_availability_hours)
+        )
+
+        submitted_signals = {
+            "subject": latest_subj,
+            "term": latest_term,
+            "score": latest_score,
+            "sat_score": latest_sat,
+            "weekly_hours": avail_hours
+        }
+
+        eval_result = await adaptive_replanning_engine.evaluate_signals_comprehensive(
+            path_id=req.path_id,
+            roadmap_data=effective_rm,
+            destination_name=req.destination_name,
+            active_route_type=req.active_route_type,
+            profile_override=prof,
+            submitted_signals=submitted_signals
+        )
+
+        triggers = eval_result["triggers"]
+        checks = eval_result["checks"]
+        curr_route = eval_result["current_route"]
+        sat_policy = eval_result["sat_policy"]
+        ev = eval_result["evaluated_signals"]
+
+>>>>>>> origin/feature/chatbots
         trigger_list = [
             {"trigger_type": t[0].value, "rationale": t[1], "context": t[2]}
             for t in triggers
         ]
+<<<<<<< HEAD
+=======
+
+        proposal_dict = None
+        if len(triggers) > 0:
+            # Choose primary trigger & target route dynamically
+            route_switch_trigger = next(
+                (t for t in triggers if isinstance(t[2], dict) and t[2].get("target_route") and t[2].get("target_route") != curr_route),
+                None
+            )
+            primary_t = route_switch_trigger or triggers[0]
+            target_rt = (primary_t[2] or {}).get("target_route") or curr_route
+
+            proposal = await adaptive_replanning_engine.generate_replan_proposal(
+                path_id=req.path_id,
+                trigger_type=primary_t[0],
+                trigger_rationale=primary_t[1],
+                target_route_type=target_rt,
+                roadmap_data=effective_rm,
+                active_route_type=curr_route,
+                destination_name=req.destination_name,
+                trigger_context=primary_t[2],
+                all_triggers=triggers
+            )
+            proposal_dict = proposal.model_dump()
+
+            try:
+                s_email = (doc.get("email") or doc.get("created_by") or doc.get("createdBy") or "cbse_pcm_student") if doc else "cbse_pcm_student"
+                await notification_service.create_notification(
+                    student_id=s_email,
+                    path_id=req.path_id,
+                    proposal_id=proposal.proposal_id,
+                    type=NotificationType.REPLAN_PROPOSAL_PENDING,
+                    severity=NotificationSeverity.WARNING,
+                    title="Adaptive Detour Recommended",
+                    message=proposal.trigger_rationale,
+                    action_url=f"/dashboard?replan={proposal.proposal_id}"
+                )
+            except Exception as _r_err:
+                print(f"[Detour Notification Notice] {_r_err}")
+
+            added_titles = [a.get("title") for a in (proposal.diff.added_activities or []) if a.get("title")]
+            analysis_summary = {
+                "status": "detour_recommended",
+                "current_route": proposal.current_route_type,
+                "recommended_route": proposal.proposed_route_type,
+                "previous_duration": proposal.previous_duration_display,
+                "proposed_duration": proposal.proposed_duration_display,
+                "timeline_delta_months": proposal.timeline_delta_months,
+                "reason": proposal.trigger_rationale,
+                "explanation": proposal.explanation,
+                "affected_milestones_count": len(proposal.diff.added_activities or []) + len(proposal.diff.rescheduled_activities or []),
+                "added_milestones": added_titles,
+                "submitted_signals": {
+                    "subject": ev["subject"],
+                    "term": ev["term"],
+                    "score": ev["score"],
+                    "sat_score": ev["sat_score"],
+                    "weekly_hours": ev["weekly_hours"]
+                },
+                "checks": checks
+            }
+        else:
+            # Clear stale pending proposals when ALL evaluated thresholds pass
+            await adaptive_replanning_engine.clear_pending_replan(req.path_id)
+            score_txt = f"{ev['subject']} ({ev['score']:g}% >= {ev['academic_benchmark']:g}%)" if ev["score"] is not None else "No score logged"
+            sat_txt = (
+                f", Digital SAT ({ev['sat_score']}) satisfies {sat_policy['institution']} policy"
+                if ev["sat_score"] else ""
+            )
+            analysis_summary = {
+                "status": "route_suitable",
+                "current_route": curr_route,
+                "recommended_route": curr_route,
+                "reason": "All evaluated academic, weekly availability, and destination testing requirements are satisfied.",
+                "explanation": (
+                    f"Your {curr_route.replace('_', ' ').title()} route remains appropriate for {req.destination_name or sat_policy['institution']}: "
+                    f"{score_txt}, weekly study availability ({ev['weekly_hours']:g} hrs/wk >= {ev['min_weekly_hours']:g} hrs/wk){sat_txt}."
+                ),
+                "submitted_signals": {
+                    "subject": ev["subject"],
+                    "term": ev["term"],
+                    "score": ev["score"],
+                    "sat_score": ev["sat_score"],
+                    "weekly_hours": ev["weekly_hours"]
+                },
+                "checks": checks
+            }
+
+>>>>>>> origin/feature/chatbots
         return {
             "message": "Academic profile tracking updated successfully",
             "profile": prof.model_dump(),
             "triggers_detected": trigger_list,
+<<<<<<< HEAD
             "has_replan_recommended": len(trigger_list) > 0
+=======
+            "has_replan_recommended": len(trigger_list) > 0,
+            "replan_proposal": proposal_dict,
+            "analysis_summary": analysis_summary
+>>>>>>> origin/feature/chatbots
         }
     except Exception as e:
         print(f"[Profile Tracking API Error] {e}")
@@ -5687,8 +7068,18 @@ async def api_request_path_replan(req: PathReplanRequest):
     Generates an adaptive replan proposal: preserves completed activities,
     recalculates affected branches, runs Observer audit, and returns preview diff.
     """
+<<<<<<< HEAD
     doc, roadmap_data = await _resolve_pathway_roadmap(req.path_id)
     if not roadmap_data:
+=======
+    doc, db_roadmap = await _resolve_pathway_roadmap(req.path_id)
+    effective_rm = (
+        dict(req.roadmap_data)
+        if (isinstance(req.roadmap_data, dict) and req.roadmap_data.get("steps"))
+        else (dict(db_roadmap) if isinstance(db_roadmap, dict) else {})
+    )
+    if not effective_rm:
+>>>>>>> origin/feature/chatbots
         raise HTTPException(status_code=404, detail="Pathway roadmap not found")
 
     try:
@@ -5698,8 +7089,31 @@ async def api_request_path_replan(req: PathReplanRequest):
             trigger_type=t_type,
             trigger_rationale=req.trigger_rationale or "Adaptive route detour requested",
             target_route_type=req.target_route_type,
+<<<<<<< HEAD
             roadmap_data=roadmap_data
         )
+=======
+            roadmap_data=effective_rm,
+            active_route_type=req.active_route_type,
+            destination_name=req.destination_name
+        )
+        try:
+            s_email = (doc.get("email") or doc.get("created_by") or doc.get("createdBy") or "cbse_pcm_student") if doc else "cbse_pcm_student"
+            p_id_str = getattr(proposal, "proposal_id", "prop_1")
+            await notification_service.create_notification(
+                student_id=s_email,
+                path_id=req.path_id,
+                proposal_id=p_id_str,
+                type=NotificationType.REPLAN_PROPOSAL_PENDING,
+                severity=NotificationSeverity.WARNING,
+                title="Academic Detour Proposal Ready",
+                message=f"Adaptive detour: {req.trigger_rationale or 'Updated route circumstances'}. Review preview comparison.",
+                action_url=f"/dashboard?replan={p_id_str}"
+            )
+        except Exception as _r_notif_err:
+            print(f"[Replan Proposal Notification Notice] {_r_notif_err}")
+
+>>>>>>> origin/feature/chatbots
         return proposal.model_dump()
     except Exception as e:
         print(f"[Path Replan API Error] {e}")
@@ -5714,11 +7128,36 @@ async def api_approve_path_replan(req: ReplanApproveRequest):
     """
     success, msg, data = await adaptive_replanning_engine.apply_approved_replan(
         path_id=req.path_id,
+<<<<<<< HEAD
         proposal_id=req.proposal_id,
         student_decision_notes=req.student_decision_notes or "Approved by student"
     )
     if not success:
         raise HTTPException(status_code=400, detail=msg)
+=======
+        proposal_id=req.proposal_id or "",
+        student_decision_notes=req.student_decision_notes or "Approved by student",
+        proposal_snapshot=req.proposal_snapshot
+    )
+    if not success:
+        raise HTTPException(status_code=400, detail=msg)
+
+    try:
+        doc, _ = await _resolve_pathway_roadmap(req.path_id)
+        s_email = (doc.get("email") or doc.get("created_by") or doc.get("createdBy") or "cbse_pcm_student") if doc else "cbse_pcm_student"
+        await notification_service.create_notification(
+            student_id=s_email,
+            path_id=req.path_id,
+            type=NotificationType.ROUTE_UPDATED,
+            severity=NotificationSeverity.SUCCESS,
+            title="Detour Route Approved & Activated",
+            message=f"Replan proposal {req.proposal_id} approved. New active route version deployed.",
+            action_url=f"/dashboard?path={req.path_id}"
+        )
+    except Exception as _app_notif_err:
+        print(f"[Replan Approve Notification Notice] {_app_notif_err}")
+
+>>>>>>> origin/feature/chatbots
     return {"message": msg, "data": data}
 
 
@@ -5773,9 +7212,17 @@ async def api_get_path_progress_history(path_id: str):
 
 
 @app.get("/api/path/{path_id}/next-actions")
+<<<<<<< HEAD
 async def api_get_path_next_actions(path_id: str, sec=Depends(verify_graph_endpoint_security)):
     """
     Returns navigation-style next actions powered by NextActionService + live NALI Shared Learning Context.
+=======
+async def api_get_path_next_actions(path_id: str):
+    """
+    Returns navigation-style next actions: next recommended milestone,
+    ready-to-start activities, in-progress activities, and blocked items,
+    powered by NextActionService.
+>>>>>>> origin/feature/chatbots
     """
     doc, roadmap_data = await _resolve_pathway_roadmap(path_id)
     prog_doc = await student_progress_service.get_or_initialize_progress(path_id, roadmap_data)
@@ -5783,6 +7230,7 @@ async def api_get_path_next_actions(path_id: str, sec=Depends(verify_graph_endpo
     rec = next_action_service.compute_next_best_action(prog_doc, roadmap_data)
     nav = prog_doc.navigation_state
 
+<<<<<<< HEAD
     nali_guidance = None
     verified_email = (sec or {}).get("user_email") or prog_doc.student_email
     if verified_email and (sec or {}).get("auth_type") in ("bearer", "token", "internal", "session"):
@@ -5798,6 +7246,8 @@ async def api_get_path_next_actions(path_id: str, sec=Depends(verify_graph_endpo
         except Exception as nali_err:
             print(f"[NextActions NALI Context Notice] {nali_err}")
 
+=======
+>>>>>>> origin/feature/chatbots
     return {
         "path_id": path_id,
         "current_phase": nav.current_position.current_academic_phase,
@@ -5813,6 +7263,7 @@ async def api_get_path_next_actions(path_id: str, sec=Depends(verify_graph_endpo
         "in_progress": nav.current_position.activities_in_progress,
         "blocked": nav.current_position.activities_blocked[:5],
         "expected_admission_milestone": nav.future_position.expected_admission_readiness_milestone,
+<<<<<<< HEAD
         "remaining_visa_milestones": nav.future_position.remaining_visa_and_predeparture_milestones,
         "nali_agent_guidance": nali_guidance,
     }
@@ -5846,13 +7297,62 @@ async def api_conversational_naavi_agent(payload: Dict[str, Any], sec=Depends(ve
     )
 
 
+=======
+        "remaining_visa_milestones": nav.future_position.remaining_visa_and_predeparture_milestones
+    }
+
+
+>>>>>>> origin/feature/chatbots
 # ─── NOTIFICATION & REMINDER ENDPOINTS (PHASE 2.4) ──────────────────────────
 
 @app.get("/api/notifications/{student_id}")
 async def api_get_student_notifications(student_id: str, unread_only: bool = False, limit: int = 50):
     """
     Retrieves persistent notification records and unread counts for a student.
+<<<<<<< HEAD
     """
+=======
+    Automatically evaluates the student's active roadmap to generate real-time reminders.
+    """
+    sid = (student_id or "").strip()
+    try:
+        if sid:
+            import re
+            query = {
+                "$or": [
+                    {"email": sid},
+                    {"email": {"$regex": f"^{re.escape(sid)}$", "$options": "i"}},
+                    {"created_by": sid},
+                    {"created_by": {"$regex": f"^{re.escape(sid)}$", "$options": "i"}},
+                    {"createdBy": sid},
+                    {"createdBy": {"$regex": f"^{re.escape(sid)}$", "$options": "i"}}
+                ]
+            }
+            path_doc = await pending_paths_collection.find_one(query, sort=[("created_at", -1)])
+            if not path_doc:
+                path_doc = await published_paths_collection.find_one(query, sort=[("created_at", -1)])
+            if not path_doc:
+                path_doc = await pending_paths_collection.find_one({}, sort=[("created_at", -1)])
+
+            if path_doc:
+                p_id = str(path_doc.get("_id"))
+                r_data = path_doc.get("roadmap_data") or {}
+                prog_doc = await student_progress_service.get_or_initialize_progress(
+                    path_id=p_id,
+                    roadmap_data=r_data,
+                    student_email=sid
+                )
+                if prog_doc:
+                    await notification_service.generate_automatic_reminders(
+                        student_id=sid,
+                        path_id=p_id,
+                        progress_doc=prog_doc,
+                        roadmap_data=r_data
+                    )
+    except Exception as rem_scan_err:
+        print(f"[Automatic Reminder Scan Notice] {rem_scan_err}")
+
+>>>>>>> origin/feature/chatbots
     return await notification_service.get_student_notifications(student_id, unread_only, limit)
 
 
@@ -5918,6 +7418,7 @@ async def api_get_activity_marketplace_recommendations(
     path_id: str,
     activity_id: str,
     budget_tier: str = "standard",
+<<<<<<< HEAD
     view: Optional[str] = None,
     content_category: Optional[str] = None,
     sub_segment: Optional[str] = None,
@@ -5942,6 +7443,17 @@ async def api_get_activity_marketplace_recommendations(
     """
     import httpx
 
+=======
+    title: Optional[str] = None,
+    stage: Optional[str] = None,
+    subject: Optional[str] = None,
+    limit: int = 6
+):
+    """
+    Returns verified marketplace recommendations tailored to a specific activity.
+    Resilient to transient path lookups with fallback keyword & category matching.
+    """
+>>>>>>> origin/feature/chatbots
     doc, roadmap_data = await _resolve_pathway_roadmap(path_id)
     steps = (roadmap_data or {}).get("steps") or []
     clean_id = str(activity_id).replace("step_", "").strip()
@@ -5949,6 +7461,7 @@ async def api_get_activity_marketplace_recommendations(
     if not act:
         act = {
             "title": title or f"Activity {clean_id}",
+<<<<<<< HEAD
             "description": description or "",
             "academic_stage": stage or "",
             "subject": subject or "",
@@ -6119,12 +7632,39 @@ async def api_get_activity_marketplace_recommendations(
         item["source_type"] = item.get("source_type") or "unknown"
         item["dataset_source"] = item.get("dataset_source")
         item["verified"] = bool(item.get("verified", item.get("dataset_source") == "s3"))
+=======
+            "description": "",
+            "academic_stage": stage or "Core Academic Preparation",
+            "subject": subject or ""
+        }
+
+    raw_recs = marketplace_service.get_recommendations_for_activity(
+        activity_data=act,
+        student_budget_tier=budget_tier,
+        limit=max(3, min(limit, 12))
+    )
+
+    enriched_recs = []
+    for r in raw_recs:
+        item = dict(r)
+        item["id"] = item.get("resource_id") or item.get("id")
+        item["name"] = item.get("title") or item.get("name") or "Resource"
+        item["provider"] = item.get("provider_name") or item.get("provider") or ""
+        item["url"] = item.get("source_url") or item.get("url") or item.get("link") or ""
+        item["source_url"] = item["url"]
+        item["review_count"] = item.get("reviews_count") or item.get("review_count") or 0
+        item["reviews_count"] = item["review_count"]
+        item["why"] = item.get("relevance_explanation") or item.get("why") or item.get("why_recommended") or ""
+        item["why_recommended"] = item["why"]
+        item["tags"] = item.get("target_keywords") or item.get("tags") or []
+>>>>>>> origin/feature/chatbots
         enriched_recs.append(item)
 
     return {
         "path_id": path_id,
         "activity_id": clean_id,
         "activity_title": act.get("title", f"Step {clean_id}"),
+<<<<<<< HEAD
         "content_category": node_data.get("contentCategory", resolved_content_cat),
         "view": node_data.get("view", resolved_view),
         "budget_tier": node_data.get("budgetTier", resolved_budget),
@@ -6137,6 +7677,9 @@ async def api_get_activity_marketplace_recommendations(
         "empty_reason": node_data.get("emptyReason"),
         "recommendations": enriched_recs,
         "status": "ok",
+=======
+        "recommendations": enriched_recs
+>>>>>>> origin/feature/chatbots
     }
 
 @app.get("/api/observer/paths/{path_id}")
@@ -6171,7 +7714,11 @@ async def api_observer_audit_path_id(path_id: str):
     )
 
 @app.post("/api/observer/paths/{path_id}/human-review")
+<<<<<<< HEAD
 async def api_submit_human_review(path_id: str, req: HumanReviewSubmission, _admin=Depends(require_admin_access)):
+=======
+async def api_submit_human_review(path_id: str, req: HumanReviewSubmission):
+>>>>>>> origin/feature/chatbots
     try:
         obj_id = ObjectId(path_id)
     except Exception:
@@ -6299,7 +7846,11 @@ class ObserverQualityRepairRequest(BaseModel):
         return v
 
 @app.post("/api/observer/quality/repair")
+<<<<<<< HEAD
 async def api_observer_quality_repair(req: ObserverQualityRepairRequest, _admin=Depends(require_admin_access)):
+=======
+async def api_observer_quality_repair(req: ObserverQualityRepairRequest):
+>>>>>>> origin/feature/chatbots
     """Master Phase 7.1: Executes safe multi-pass automatic repair with completed activity and Step 206 protection."""
     try:
         from observer_agent import observer_agent
@@ -6362,7 +7913,11 @@ async def api_compare_route_archetypes(
 
 class BenchmarkRunRequest(BaseModel):
     benchmark_id: Optional[str] = None
+<<<<<<< HEAD
     model_name: str = "llama-3.3-70b-versatile"
+=======
+    model_name: str = "qwen/qwen3.8-27b"
+>>>>>>> origin/feature/chatbots
     prompt_version: str = "v8.0-academic-orchestrator"
 
 
@@ -7488,6 +9043,28 @@ async def generate_path(req: PathGenerationRequest):
     cat = resolve_focus_category(content_cat or focus_req)
     profile = ensure_degree_type_for_generation(goal, profile, req.degree_type, category=cat)
 
+    # Route to Academic Path Engine for Academics (Google Maps style: 3 alternative routes, 75-100+ steps)
+    if cat == "academic":
+        target_steps = req.target_steps or compute_expected_step_capacity(current, goal, profile)
+        dyn_req = DynamicAcademicRequest(
+            academic_stage=req.academic_stage or current,
+            current_grade_or_qualification=req.current_grade_or_qualification,
+            academic_goal=req.academic_goal or goal,
+            target_degree=req.degree_type,
+            target_institution=req.target_institution,
+            target_country=req.target_country,
+            academic_background=req.academic_background,
+            target_steps=target_steps,
+            current_position=current,
+            target_goal=goal,
+            profile=profile
+        )
+        academic_routes = await generate_multiple_academic_routes(
+            req=dyn_req,
+            groq_clients=GROQ_4KEY_ASYNC_CLIENTS
+        )
+        return {"alternatives": academic_routes}
+
     try:
         from execution_logger import start_trace, end_trace, log_agent_start, log_agent_end, log_summary
         trace, trace_tok = start_trace(student_summary=f"{current[:40]} -> {goal[:40]} ({cat})")
@@ -7594,9 +9171,12 @@ async def generate_path(req: PathGenerationRequest):
             final_json["option_name"] = valid_opt_names[i]
             try:
                 from observer_agent import observer_agent
+<<<<<<< HEAD
                 t_obs = time.perf_counter()
                 if log_agent_start:
                     log_agent_start("Observer Agent")
+=======
+>>>>>>> origin/feature/chatbots
                 obs_report = observer_agent.observe(
                     roadmap=final_json,
                     current_position=current,
@@ -7605,6 +9185,7 @@ async def generate_path(req: PathGenerationRequest):
                     category=cat,
                     sub_segment=sub_seg
                 )
+<<<<<<< HEAD
                 if log_agent_end:
                     log_agent_end(
                         "Observer Agent",
@@ -7616,6 +9197,8 @@ async def generate_path(req: PathGenerationRequest):
                             "validation_status": "Passed" if obs_report.get("observer_status") == "APPROVED" else "Flagged",
                         },
                     )
+=======
+>>>>>>> origin/feature/chatbots
                 final_json["observer_evaluation"] = obs_report
                 final_json["observer_report"] = obs_report
                 final_json["accuracy_score"] = obs_report["overall_quality_score"]
@@ -8107,6 +9690,11 @@ CRITICAL RULES:
 4. DEPENDENCIES & PREREQUISITES: Each milestone must explicitly state its prerequisite milestone IDs (e.g. [1] or [1, 2]). Milestone 1 has empty prerequisites [].
 5. PARALLEL ACTIVITIES: Set 'can_parallel': true for activities that can naturally occur concurrently with other tasks (e.g. university research, standardized test prep, or extracurricular profile building running alongside school coursework).
 6. COMPLETION CRITERIA: Each milestone MUST have unambiguous, verifiable academic completion criteria.
+<<<<<<< HEAD
+=======
+7. SELECTIVE INSTITUTION RELEVANCE (NO REDUNDANT BRANDING): Mention specific target universities or institutions ONLY in milestones genuinely concerning application submissions, requirements research, or official filings. In foundational subject study, test prep, or academic skill-building phases, DO NOT repeat destination university names. Focus strictly on learning milestones and syllabus requirements.
+8. DISTINCT & NON-OVERLAPPING MILESTONES: Every milestone must have a distinct purpose and provide meaningful, non-redundant progress toward the destination goal without duplicating or overlapping other milestones.
+>>>>>>> origin/feature/chatbots
 
 Respond ONLY with valid JSON:
 {{
@@ -8140,8 +9728,13 @@ Respond ONLY with valid JSON:
         client=GROQ_ASYNC_CLIENT_1,
         key_id="Key_1",
         prompt=prompt,
+<<<<<<< HEAD
         preferred_model="openai/gpt-oss-120b",
         fallback_model="qwen/qwen3.8-27b",
+=======
+        preferred_model="qwen/qwen3.8-27b",
+        fallback_model="openai/gpt-oss-120b",
+>>>>>>> origin/feature/chatbots
         max_tokens=4096,
         metrics=metrics
     )
@@ -8212,8 +9805,13 @@ Respond ONLY with valid JSON:
                 client=client,
                 key_id=key_id,
                 prompt=prompt,
+<<<<<<< HEAD
                 preferred_model="openai/gpt-oss-120b",
                 fallback_model="qwen/qwen3.8-27b",
+=======
+                preferred_model="qwen/qwen3.8-27b",
+                fallback_model="openai/gpt-oss-120b",
+>>>>>>> origin/feature/chatbots
                 max_tokens=6144,
                 metrics=metrics
             )
@@ -8407,6 +10005,7 @@ async def enrich_pre_admission_with_5keys(
         )
 
         async def _coro(client, key_id):
+<<<<<<< HEAD
             resp = await client.chat.completions.create(
                 model="openai/gpt-oss-120b",
                 messages=[
@@ -8420,12 +10019,40 @@ async def enrich_pre_admission_with_5keys(
             out_tok = resp.usage.completion_tokens if resp.usage else 0
             txt = resp.choices[0].message.content
             return json.loads(txt), in_tok, out_tok
+=======
+            last_err = None
+            for candidate_model in ["qwen/qwen3.8-27b", "openai/gpt-oss-120b"]:
+                try:
+                    resp = await client.chat.completions.create(
+                        model=candidate_model,
+                        messages=[
+                            {"role": "system", "content": "You are a specialized academic admissions consultant. Output valid JSON only."},
+                            {"role": "user", "content": prompt}
+                        ],
+                        temperature=0.2,
+                        response_format={"type": "json_object"}
+                    )
+                    in_tok = resp.usage.prompt_tokens if resp.usage else 0
+                    out_tok = resp.usage.completion_tokens if resp.usage else 0
+                    txt = resp.choices[0].message.content
+                    return json.loads(txt), in_tok, out_tok
+                except Exception as m_err:
+                    last_err = m_err
+                    continue
+            if last_err:
+                raise last_err
+            return {"worker_id": worker_id, "domain": domain_focus, "tips": []}, 0, 0
+>>>>>>> origin/feature/chatbots
 
         try:
             return await groq_key_manager.execute_async(
                 _coro,
                 task_id=f"worker_{worker_id}_{task_name}",
+<<<<<<< HEAD
                 model="openai/gpt-oss-120b"
+=======
+                model="qwen/qwen3.8-27b"
+>>>>>>> origin/feature/chatbots
             )
         except Exception as e:
             print(f"[5-Key Parallel Engine] Worker {worker_id} notice: {e}")
@@ -8571,7 +10198,12 @@ def validate_and_integrate_academic_steps(
 
 
 async def generate_two_key_parallel_academic_pathway(
+<<<<<<< HEAD
     req: DynamicAcademicRequest
+=======
+    req: DynamicAcademicRequest,
+    groq_clients: Optional[List[Tuple[Any, str]]] = None
+>>>>>>> origin/feature/chatbots
 ) -> Dict[str, Any]:
     """Master Orchestrator: Runs 4 keys in parallel to generate, schedule, and validate a scalable academic pathway."""
     target_steps = req.target_steps or compute_expected_step_capacity(
@@ -8679,6 +10311,7 @@ async def generate_two_key_parallel_academic_pathway(
 async def api_generate_parallel_academic_path(req: DynamicAcademicRequest):
     """Endpoint for Two-Key Parallel Academic Path Generation supporting 5, 25, 100, 250, 500, and 1000 steps."""
     try:
+<<<<<<< HEAD
         from execution_logger import start_trace, end_trace, log_agent_start, log_agent_end, log_summary
         trace, trace_tok = start_trace(student_summary=f"{req.current_position[:40]} -> {req.target_goal[:40]} (academic_parallel)")
     except Exception:
@@ -8708,6 +10341,11 @@ async def api_generate_parallel_academic_path(req: DynamicAcademicRequest):
             log_summary(trace, final_status=final_status)
         if trace_tok is not None:
             end_trace(trace_tok)
+=======
+        return await generate_two_key_parallel_academic_pathway(req, groq_clients=GROQ_4KEY_ASYNC_CLIENTS)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Two-Key Parallel Academic Generation Failed: {str(exc)}")
+>>>>>>> origin/feature/chatbots
 
 
 def classify_pathway_category(doc: dict) -> str:
@@ -9668,7 +11306,12 @@ async def apply_admin_step_mutation(req: AdminStepRequest, mutation: str):
             instruction=req.instruction or "Regenerate this milestone with stronger academic detail and updated resources.",
             step=json.dumps(old_step, indent=2)
         )
-        generated = await query_groq_json(prompt, preferred_model="llama-3.1-8b-instant")
+        generated = await query_groq_json(
+            prompt,
+            preferred_model="qwen/qwen3.8-27b",
+            fallback_models=["openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.3-70b-versatile", "llama-3.1-8b-instant"],
+            max_tokens=1200
+        )
         generated_step = generated.get("step") if isinstance(generated, dict) else None
         if not isinstance(generated_step, dict):
             raise HTTPException(status_code=500, detail="Step regeneration failed to return a valid step")
@@ -9716,6 +11359,9 @@ Existing step:
 Rules:
 - Return valid JSON only, with one top-level key named "step".
 - The step must include title, duration, description, learning_objectives, macro_view, micro_view, nano_view, marketplace, and micro_steps.
+- Ensure that the step title (main heading) and its corresponding description (lower content) are generated together from the same updated response and stay completely synchronized.
+- SELECTIVE INSTITUTION RELEVANCE (NO REDUNDANT BRANDING): Include specific university or institution names ONLY in steps where they are genuinely relevant (e.g., researching admission requirements, submitting applications, or completing institution-specific procedures). In earlier foundational, subject study, test prep, or daily academic routines, DO NOT unnecessarily repeat or append the destination university name.
+- DISTINCT & NON-OVERLAPPING MILESTONES: Ensure every step provides a distinct purpose and meaningful progress toward the destination goal without duplicating or overlapping other steps.
 - Keep the writing academic, specific, objective, and free of student names, email addresses, and direct pronouns.
 - Marketplace must include mentors, vendors, institutions, and distributors lists (with section: "macro_free" / "micro_structured" / "nano_expert" set for each item).
 """
@@ -10257,6 +11903,15 @@ def normalize_marketplace_schema(marketplace: Optional[dict]) -> dict:
     normalized["micro_structured"] = [it for it in all_recs if it.get("section") == "micro_structured"]
     normalized["nano_expert"] = [it for it in all_recs if it.get("section") == "nano_expert"]
 
+    all_recs = []
+    for cat in ["mentors", "vendors", "institutions", "distributors"]:
+        all_recs.extend(normalized[cat])
+    normalized["all_recommendations"] = all_recs
+    normalized["recommendations_count"] = len(all_recs)
+    normalized["macro_free"] = [it for it in all_recs if it.get("section") == "macro_free" or "free" in str(it.get("cost", "")).lower()]
+    normalized["micro_structured"] = [it for it in all_recs if it.get("section") == "micro_structured"]
+    normalized["nano_expert"] = [it for it in all_recs if it.get("section") == "nano_expert"]
+
     return normalized
 
 
@@ -10583,16 +12238,39 @@ Student Context & Signals:
 User Instruction: {instruction}
 
 Rules:
-- Rewrite ONLY the "{field}" field strictly according to the user's instruction and within {category} ({sub_segment}) semantics.
+- Rewrite the step strictly according to the user's instruction and within {category} ({sub_segment}) semantics.
 - STRICT CATEGORY ADHERENCE: Content must strictly align with {category} ({sub_segment}). Never generate school board exams, GPA targets, or college admissions for Practical Skills, Jobs/Careers, or Non-Academic Counselling pathways unless requested by an academic transition.
 - ZERO MOCK / NO FALLBACK DATA: Provide genuine, real-world, actionable, and accurate content.
 - Keep the tone strategic, professional, and practical.
 - Do NOT mention the student's personal name or email.
-- Output ONLY a valid JSON object with a single key "{field}" containing the rewritten value.
+- SELECTIVE INSTITUTION RELEVANCE (DO NOT REPEAT DESTINATION UNIVERSITY UNNECESSARILY): Include specific university or institution names ONLY in steps where they are genuinely and directly relevant (e.g., researching institution-specific admission requirements, preparing application essays, submitting portfolios, requesting recommendation letters, or completing institution-specific filing). In earlier foundational, preparatory, subject study, test prep, or daily academic routine phases, DO NOT unnecessarily repeat or append the destination university name (e.g. do not end a daily study routine or physics practice step with 'for University of Arizona admission'). Focus strictly on the academic competencies and learning milestones.
+- DISTINCT & NON-OVERLAPPING MILESTONES: Ensure every regenerated step has a distinct purpose and delivers meaningful progress toward the destination goal. Avoid repeating, overlapping, or duplicating existing step tasks or boilerplate formulas.
+- Output ONLY a valid JSON object containing the required keys for the target field.
 - No markdown, no backticks, no explanation. Just the JSON.
 
 Expected output formats based on the target field:
+<<<<<<< HEAD
 - If the field is "macro_view", "micro_view", "nano_view", or "description", the output format must be:
+=======
+- If the field is "description":
+  You MUST regenerate and synchronize BOTH the main step heading ("title") and its corresponding lower content ("description"), along with the contextual views, together in the same response:
+  {{
+    "title": "<your rewritten concise, high-impact, stage-specific academic milestone title/heading that accurately encapsulates the regenerated step and stays 100% synchronized with the description>",
+    "description": "<your rewritten detailed text paragraph — must be comprehensive, deep, clear, and easy to understand (3-5 substantive sentences / 70-100 words), thoroughly addressing the user instruction with stage-specific methodologies, completely dynamic with 100% unique vocabulary, never a short 1-line blurb and never using repetitive boilerplate formulas>",
+    "macro_view": "<strategic high-level overview for this phase (2-3 sentences)>",
+    "micro_view": "<detailed execution guidance and concrete tasks for this step (2-3 sentences)>",
+    "nano_view": "<personalized diagnostic feedback, mastery review, and audit focus for this step (2-3 sentences)>"
+  }}
+
+- If the field is "title":
+  You MUST regenerate and synchronize BOTH the main step heading ("title") and its corresponding lower content ("description") together in the same response:
+  {{
+    "title": "<your rewritten concise, high-impact, stage-specific academic milestone title/heading>",
+    "description": "<your rewritten detailed text paragraph — must be comprehensive, deep, clear, and easy to understand (3-5 substantive sentences / 70-100 words), thoroughly addressing the user instruction, completely dynamic with 100% unique vocabulary>"
+  }}
+
+- If the field is "macro_view", "micro_view", or "nano_view", the output format must be:
+>>>>>>> origin/feature/chatbots
   {{"{field}": "<your rewritten detailed text paragraph — must be comprehensive, deep, clear, and easy to understand (3-5 substantive sentences / 70-100 words), thoroughly addressing the user instruction with stage-specific methodologies, completely dynamic with 100% unique vocabulary, never a short 1-line blurb and never using repetitive boilerplate formulas>"}}
 
 - If the field is "marketplace", the output format must be a valid JSON object:
@@ -10650,7 +12328,7 @@ Expected output formats based on the target field:
 
 @app.post("/api/path/patch-step")
 async def patch_step(req: StepPatchRequest):
-    allowed_fields = {"description", "macro_view", "micro_view", "nano_view", "marketplace", "micro_steps"}
+    allowed_fields = {"description", "title", "macro_view", "micro_view", "nano_view", "marketplace", "micro_steps"}
     if req.field not in allowed_fields:
         raise HTTPException(status_code=400, detail=f"Field must be one of: {', '.join(allowed_fields)}")
 
@@ -10665,7 +12343,7 @@ async def patch_step(req: StepPatchRequest):
     email = (profile.get("email") or "").strip().lower()
     if email:
         try:
-            db_profile = await profiles_collection.find_one({"email": email})
+            db_profile = await asyncio.wait_for(profiles_collection.find_one({"email": email}), timeout=1.5)
             if db_profile:
                 db_profile = serialize_mongo_doc(db_profile)
                 profile = deep_merge_profile(db_profile, profile)
@@ -10727,11 +12405,18 @@ async def patch_step(req: StepPatchRequest):
         else:
             prompt_current_items = current_category_items
             generation_rule = (
+<<<<<<< HEAD
                 f'Return a dynamic, step-appropriate number of fresh, relevant, high-quality real-world recommendations '
                 f'(do NOT use a fixed count; decide dynamically based on step depth) '
                 f'for ONLY the "{category}" category in "{section}", tailored to the student\'s path goals ({req.target_goal}) '
                 f'and step requirements ({req.current_step.get("title", "")}). '
                 f'Every item MUST include non-empty "name", "type", "why", and "next_step" fields.'
+=======
+                f'Return a dynamic, tailored selection of 2 to 4 fresh, relevant, high-quality real-world recommendations '
+                f'for ONLY the "{category}" category in "{section}", dynamically tailored to the student\'s path goals ({req.target_goal}) '
+                f'and step requirements ({req.current_step.get("title", "")}). '
+                f'Provide a strong, diverse set of choices.'
+>>>>>>> origin/feature/chatbots
             )
 
         prompt = MARKETPLACE_CATEGORY_PATCH_PROMPT.format(
@@ -10753,9 +12438,14 @@ async def patch_step(req: StepPatchRequest):
 
         print(
             f"[Patch Agent] Patching step {req.step_id} marketplace "
-            f"section '{section}', category '{category}' using 120B..."
+            f"section '{section}', category '{category}' using Qwen 27B..."
         )
-        result = await query_groq_json(prompt, preferred_model="openai/gpt-oss-120b", fallback_models=["qwen/qwen3.8-27b", "openai/gpt-oss-20b"])
+        result = await query_groq_json(
+            prompt,
+            preferred_model="qwen/qwen3.8-27b",
+            fallback_models=["openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.3-70b-versatile", "llama-3.1-8b-instant"],
+            max_tokens=1024
+        )
         generated_items = result.get("marketplace_items") if isinstance(result, dict) else None
         if not isinstance(generated_items, list) or not generated_items:
             raise HTTPException(status_code=500, detail="Marketplace patch failed to return category items. Please try again.")
@@ -10841,20 +12531,103 @@ async def patch_step(req: StepPatchRequest):
         instruction=req.instruction
     )
 
-    print(f"[Patch Agent] Patching step {req.step_id} field '{req.field}' (cat: {cat.upper()}) using 120B...")
-    result = await query_groq_json(prompt, preferred_model="openai/gpt-oss-120b", fallback_models=["qwen/qwen3.8-27b", "openai/gpt-oss-20b"])
+    print(f"[Patch Agent] Patching step {req.step_id} field '{req.field}' (cat: {cat.upper()}) using Qwen 27B...")
+    result = await query_groq_json(
+        prompt,
+        preferred_model="qwen/qwen3.8-27b",
+        fallback_models=["openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.3-70b-versatile", "llama-3.1-8b-instant"],
+        max_tokens=1024
+    )
 
-    if not result or req.field not in result:
+    if not result:
         raise HTTPException(status_code=500, detail="Patch agent failed to return updated content. Please try again.")
+
+    if req.field not in result:
+        if req.field == "description" and any(k in result for k in ("text", "details", "desc", "title")):
+            pass
+        elif req.field == "title" and any(k in result for k in ("step_title", "name", "description")):
+            pass
+        else:
+            raise HTTPException(status_code=500, detail="Patch agent failed to return updated content. Please try again.")
 
     # Sanitize any personal names
     name_tokens = build_name_patterns(profile, req.current_position)
-    new_value = result[req.field]
-    if name_tokens:
-        new_value = recursive_sanitize(new_value, name_tokens)
 
     updated_step = json.loads(json.dumps(req.current_step or {}))
-    if req.field in MARKETPLACE_VIEW_KEY_TO_SECTION:
+
+    if req.field in ("description", "title"):
+        raw_desc = result.get("description") or result.get("details") or result.get("desc") or result.get("text") or (result.get(req.field) if req.field == "description" else "")
+        raw_title = result.get("title") or result.get("step_title") or result.get("name") or (result.get(req.field) if req.field == "title" else "")
+
+        if name_tokens:
+            if isinstance(raw_desc, str):
+                raw_desc = recursive_sanitize(raw_desc, name_tokens)
+            if isinstance(raw_title, str):
+                raw_title = recursive_sanitize(raw_title, name_tokens)
+
+        # Synchronize BOTH the main heading (title) and corresponding lower content (description) together
+        if raw_title and isinstance(raw_title, str) and raw_title.strip():
+            updated_step["title"] = raw_title.strip()
+            if "name" in updated_step:
+                updated_step["name"] = raw_title.strip()
+
+        if raw_desc and isinstance(raw_desc, str) and raw_desc.strip():
+            updated_step["description"] = raw_desc.strip()
+            if "desc" in updated_step:
+                updated_step["desc"] = raw_desc.strip()
+            if "details" in updated_step:
+                updated_step["details"] = raw_desc.strip()
+
+        # Synchronize contextual views from the same response with alias tolerance & rich synthetic fallback
+        view_aliases = {
+            "macro_view": ("macro_view", "macro", "strategic_view", "overview"),
+            "micro_view": ("micro_view", "micro", "execution_view", "tasks", "action_items"),
+            "nano_view": ("nano_view", "nano", "diagnostic_view", "audit_view", "review"),
+        }
+        for view_k, aliases in view_aliases.items():
+            v_text = None
+            for alias in aliases:
+                val = result.get(alias)
+                if val and isinstance(val, str) and val.strip():
+                    v_text = val.strip()
+                    break
+                elif val and isinstance(val, dict) and val.get("description"):
+                    v_text = str(val["description"]).strip()
+                    break
+
+            if name_tokens and isinstance(v_text, str):
+                v_text = recursive_sanitize(v_text, name_tokens)
+
+            existing_v = updated_step.get(view_k)
+            if isinstance(existing_v, dict):
+                if v_text:
+                    existing_v["description"] = v_text
+                elif not existing_v.get("description") and raw_desc:
+                    if view_k == "macro_view":
+                        existing_v["description"] = f"Strategic milestone overview: {raw_desc[:180]}..."
+                    elif view_k == "micro_view":
+                        existing_v["description"] = f"Tactical execution roadmap: {raw_desc[:180]}..."
+                    elif view_k == "nano_view":
+                        existing_v["description"] = f"Diagnostic audit and quality review: {raw_desc[:180]}..."
+                updated_step[view_k] = existing_v
+            else:
+                desc_to_set = v_text or (
+                    f"Strategic milestone overview: {raw_desc[:180]}..." if view_k == "macro_view" else (
+                        f"Tactical execution roadmap: {raw_desc[:180]}..." if view_k == "micro_view" else (
+                            f"Diagnostic audit and quality review: {raw_desc[:180]}..."
+                        )
+                    )
+                )
+                updated_step[view_k] = {
+                    "description": desc_to_set,
+                    "marketplace": empty_marketplace_categories(),
+                }
+
+        new_value = raw_desc if req.field == "description" else (raw_title or updated_step.get("title"))
+    elif req.field in MARKETPLACE_VIEW_KEY_TO_SECTION:
+        new_value = result[req.field]
+        if name_tokens:
+            new_value = recursive_sanitize(new_value, name_tokens)
         view_value = updated_step.get(req.field)
         if isinstance(view_value, dict):
             view_value["description"] = new_value
@@ -10867,10 +12640,28 @@ async def patch_step(req: StepPatchRequest):
             }
             new_value = updated_step[req.field]
     else:
+        new_value = result[req.field]
+        if name_tokens:
+            new_value = recursive_sanitize(new_value, name_tokens)
         updated_step[req.field] = new_value
+
     updated_step = normalize_step_marketplaces(updated_step)
 
-    print(f"[Patch Agent] Successfully patched step {req.step_id} field '{req.field}'.")
+    try:
+        step_title_display = updated_step.get("title") or f"Step {req.step_id}"
+        notif_sid = email or "cbse_pcm_student"
+        await notification_service.create_notification(
+            student_id=notif_sid,
+            type=NotificationType.ROUTE_UPDATED,
+            severity=NotificationSeverity.INFO,
+            title=f"Milestone Regenerated: Step {req.step_id}",
+            message=f"Step {req.step_id} ('{step_title_display}') was regenerated with updated strategic actions.",
+            action_url=f"/dashboard?step={req.step_id}"
+        )
+    except Exception as patch_notif_err:
+        print(f"[Patch Step Notification Notice] {patch_notif_err}")
+
+    print(f"[Patch Agent] Successfully patched step {req.step_id} field '{req.field}' (synchronized title: '{updated_step.get('title')}').")
     return {
         "step_id": req.step_id,
         "field": req.field,

@@ -96,8 +96,8 @@ export default function StudentProgressDashboard({
   destinationName = "",
   studentEmail = "",
   profile = null,
-  onOpenReplanModal = () => {},
-  onActivityStatusUpdate = () => {}
+  onOpenReplanModal = () => { },
+  onActivityStatusUpdate = () => { }
 }) {
   const [progressData, setProgressData] = useState(null);
   const [nextActionRec, setNextActionRec] = useState(null);

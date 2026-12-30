@@ -231,6 +231,7 @@ export default function PartnerExclusiveDashboard() {
   const [feedbackView, setFeedbackView] = useState("cards"); // 'cards' or 'table'
   const [currentPartner, setCurrentPartner] = useState(partner);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [exportLoading, setExportLoading] = useState(false);
 
   useEffect(() => {
     setMobileMenuOpen(false);
@@ -316,13 +317,37 @@ export default function PartnerExclusiveDashboard() {
   }, [partner, currentPartner?.partnerId, currentPartner?.email]);
 
   useEffect(() => {
-    fetchStats(false);
+    let mounted = true;
+    const verifyAndStart = async () => {
+      if (!partner || (!partner.email && !partner.partnerId)) {
+        navigate("/login", { replace: true });
+        return;
+      }
+      if (partner.creationSource !== "admin_created" && partner.email) {
+        let liveStatus = partner.approvalStatus || "pending";
+        try {
+          const res = await axios.get(`${BASE_URL}/api/approvals/status?email=${encodeURIComponent(partner.email)}&role=Partner`);
+          if (res.data?.data?.status) liveStatus = res.data.data.status;
+        } catch (_) {}
+        if (liveStatus !== "approved") {
+          navigate("/dashboard/accountants/home", { replace: true });
+          return;
+        }
+      }
+      if (mounted) fetchStats(false);
+    };
+    verifyAndStart();
     // Auto-refresh stats every 10 seconds so newly added fields/transactions reflect automatically
     const intervalId = setInterval(() => {
-      fetchStats(true);
+      if (partner?.approvalStatus === "approved" || partner?.creationSource === "admin_created") {
+        fetchStats(true);
+      }
     }, 10000);
-    return () => clearInterval(intervalId);
-  }, [fetchStats]);
+    return () => {
+      mounted = false;
+      clearInterval(intervalId);
+    };
+  }, [fetchStats, partner, navigate]);
 
 
   const handleLogout = () => {
@@ -330,24 +355,38 @@ export default function PartnerExclusiveDashboard() {
       triggerLogout(() => {
     localStorage.removeItem("partner");
     localStorage.removeItem("loginEmail");
+    localStorage.removeItem("authToken");
+    localStorage.removeItem("userType");
     navigate("/login");
 });
     });  };
 
   const handleExportExcel = () => {
-    if (!stats?.allTransactions?.length) return;
-    const ws = XLSX.utils.json_to_sheet(stats.allTransactions.map(tx => ({
-      "Student Email": tx.studentEmail,
-      "Service/Product": tx.service,
-      "Amount (INR)": tx.amount,
-      "Status": tx.status,
-      "Method": tx.type,
-      "Date": new Date(tx.date).toLocaleDateString(),
-      "Feedback": tx.feedback
-    })));
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Transactions");
-    XLSX.writeFile(wb, `${currentPartner?.partnerId || partner?.partnerId || "partner"}_Transactions.xlsx`);
+    if (!stats?.allTransactions?.length || exportLoading) return;
+    setExportLoading(true);
+
+    setTimeout(() => {
+      try {
+        const ws = XLSX.utils.json_to_sheet(stats.allTransactions.map(tx => ({
+          "Student Email": tx.studentEmail,
+          "Service/Product": tx.service,
+          "Amount (INR)": tx.amount,
+          "Status": tx.status,
+          "Method": tx.type,
+          "Date": new Date(tx.date).toLocaleDateString(),
+          "Feedback": tx.feedback
+        })));
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Transactions");
+        XLSX.writeFile(wb, `${currentPartner?.partnerId || partner?.partnerId || "partner"}_Transactions.xlsx`);
+      } catch (err) {
+        console.error("Export error:", err);
+      } finally {
+        setTimeout(() => {
+          setExportLoading(false);
+        }, 500);
+      }
+    }, 450);
   };
 
   const handleTicketSubmit = () => {
@@ -706,8 +745,23 @@ export default function PartnerExclusiveDashboard() {
                           ]}
                         />
                       </div>
-                      <button className="px-export-btn" onClick={handleExportExcel} disabled={!stats?.allTransactions?.length}>
-                        <Icon.Download /> Export
+                      <button
+                        className={`px-export-btn ${exportLoading ? "loading" : ""}`}
+                        onClick={handleExportExcel}
+                        disabled={exportLoading || !stats?.allTransactions?.length}
+                        title={exportLoading ? "Exporting data..." : "Export transactions to Excel"}
+                      >
+                        {exportLoading ? (
+                          <>
+                            <span className="px-btn-spinner" />
+                            <span>Exporting...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Icon.Download />
+                            <span>Export</span>
+                          </>
+                        )}
                       </button>
                     </div>
 

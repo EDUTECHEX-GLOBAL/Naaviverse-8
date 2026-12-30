@@ -13,6 +13,9 @@ import { Loginservice, GoogleLoginservice } from "../../services/loginapis";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { SvgCheck, SvgCheckCircle, SvgClose, SvgWarning, SvgStarFilled } from "../../utils/SvgIcons";
+import { validateEmail } from "../../utils/emailValidator";
+import tickMark from "../Registration/tick.svg";
+import tickMarkValid from "../Registration/tickMarkValid.svg";
 
 
 const BASE_URL = process.env.REACT_APP_API_BASE_URL;
@@ -92,6 +95,73 @@ const GoogleIcon = () => (
     </svg>
 );
 
+const checkPasswordRequirements = (pwd) => {
+    const password = pwd || "";
+    const capitalLetter = /[A-Z]/.test(password);
+    const specialCharacter = /[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(password);
+    const tenCharacters = password.length >= 10;
+    const oneNumber = /[0-9]/.test(password);
+    return {
+        capitalLetter,
+        specialCharacter,
+        tenCharacters,
+        oneNumber,
+        isValid: capitalLetter && specialCharacter && tenCharacters && oneNumber,
+    };
+};
+
+const PasswordRequirementsCard = ({ password, showToggle = true }) => {
+    const [showReqs, setShowReqs] = useState(true);
+    const reqs = checkPasswordRequirements(password);
+
+    return (
+        <div style={{ width: "100%", margin: "8px 0 16px 0" }}>
+            {showToggle && (
+                <div
+                    onClick={() => setShowReqs(!showReqs)}
+                    style={{
+                        fontSize: "12.5px",
+                        marginBottom: "8px",
+                        cursor: "pointer",
+                        color: "#2c7cb2",
+                        fontWeight: "500",
+                        display: "inline-block",
+                        userSelect: "none"
+                    }}
+                >
+                    {showReqs ? "Hide" : "View"} Password Requirements
+                </div>
+            )}
+            {showReqs && (
+                <div style={{
+                    background: "#e8f1f8",
+                    border: "1px solid rgba(44, 124, 178, 0.2)",
+                    padding: "10px 16px",
+                    borderRadius: "10px",
+                    animation: "fadeIn 0.3s ease"
+                }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "9px", padding: "4px 0", fontSize: "12.5px", color: reqs.capitalLetter ? "#1e293b" : "#64748b", fontWeight: reqs.capitalLetter ? "600" : "400" }}>
+                        <img src={reqs.capitalLetter ? tickMarkValid : tickMark} alt={reqs.capitalLetter ? "Valid" : "Pending"} style={{ width: "16px", height: "16px" }} />
+                        One Capital Letter
+                    </div>
+                    <div style={{ display: "flex", alignItems: "center", gap: "9px", padding: "4px 0", fontSize: "12.5px", color: reqs.specialCharacter ? "#1e293b" : "#64748b", fontWeight: reqs.specialCharacter ? "600" : "400" }}>
+                        <img src={reqs.specialCharacter ? tickMarkValid : tickMark} alt={reqs.specialCharacter ? "Valid" : "Pending"} style={{ width: "16px", height: "16px" }} />
+                        One Special Character
+                    </div>
+                    <div style={{ display: "flex", alignItems: "center", gap: "9px", padding: "4px 0", fontSize: "12.5px", color: reqs.tenCharacters ? "#1e293b" : "#64748b", fontWeight: reqs.tenCharacters ? "600" : "400" }}>
+                        <img src={reqs.tenCharacters ? tickMarkValid : tickMark} alt={reqs.tenCharacters ? "Valid" : "Pending"} style={{ width: "16px", height: "16px" }} />
+                        Ten Characters
+                    </div>
+                    <div style={{ display: "flex", alignItems: "center", gap: "9px", padding: "4px 0", fontSize: "12.5px", color: reqs.oneNumber ? "#1e293b" : "#64748b", fontWeight: reqs.oneNumber ? "600" : "400" }}>
+                        <img src={reqs.oneNumber ? tickMarkValid : tickMark} alt={reqs.oneNumber ? "Valid" : "Pending"} style={{ width: "16px", height: "16px" }} />
+                        One Number
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+};
+
 const Loginpage = ({ initialType }) => {
     const navigate = useNavigate();
     const { loginType, setLoginType } = useStore();
@@ -112,6 +182,23 @@ const Loginpage = ({ initialType }) => {
     const [forgotEye2, setForgotEye2] = useState(false);
     const [passwordResetMsg, setPasswordResetMsg] = useState("");
     const [loading, setLoading] = useState(false);
+    const [forgotCountdown, setForgotCountdown] = useState(60);
+    const [forgotResendLoading, setForgotResendLoading] = useState(false);
+    const [forgotResendSuccess, setForgotResendSuccess] = useState("");
+    const [forgotOtpError, setForgotOtpError] = useState("");
+    const [forgotOtpLoading, setForgotOtpLoading] = useState(false);
+    const [resetPasswordError, setResetPasswordError] = useState("");
+
+    // Countdown timer for Forgot Password OTP
+    useEffect(() => {
+        let timer;
+        if (forgotPassword && forgotPasswordStep === 2 && forgotCountdown > 0) {
+            timer = setInterval(() => {
+                setForgotCountdown((prev) => (prev > 0 ? prev - 1 : 0));
+            }, 1000);
+        }
+        return () => clearInterval(timer);
+    }, [forgotPassword, forgotPasswordStep, forgotCountdown]);
 
     // Force Password Update States (when mustChangePassword is true)
     const [mustChangePasswordMode, setMustChangePasswordMode] = useState(false);
@@ -178,16 +265,21 @@ const Loginpage = ({ initialType }) => {
         const urlParams = new URLSearchParams(window.location.search);
         const role = urlParams.get("role");
         const type = urlParams.get("type");
+        const hash = window.location.hash;
+        const isGoogleAuth = hash && hash.includes("access_token");
+        const storedGoogleRole = isGoogleAuth ? localStorage.getItem("googleAuthRole") : null;
 
         if (
             initialType === "Partner" ||
             window.location.pathname.includes("/partner/login") ||
             type === "partner" ||
             role === "Accountants" ||
-            role === "partner"
+            role === "partner" ||
+            storedGoogleRole === "Accountants" ||
+            storedGoogleRole === "partner"
         ) {
             setLoginType("Accountants");
-        } else if (role === "Users" || role === "user" || type === "user") {
+        } else if (role === "Users" || role === "user" || type === "user" || storedGoogleRole === "Users" || storedGoogleRole === "user") {
             setLoginType("Users");
         }
 
@@ -205,6 +297,10 @@ const Loginpage = ({ initialType }) => {
 
         const handleGoogleCallback = async () => {
             setIsLoading(true);
+            const storedRole = localStorage.getItem("googleAuthRole") || (initialType === "Partner" ? "Accountants" : loginType) || "Users";
+            const targetRole = (storedRole === "Accountants" || storedRole === "partner") ? "Accountants" : "Users";
+            setLoginType(targetRole);
+
             try {
                 // Parse access_token from hash
                 const hashParams = new URLSearchParams(hash.substring(1));
@@ -225,9 +321,6 @@ const Loginpage = ({ initialType }) => {
 
                 const googleUser = googleRes.data;
                 console.log("[check] Google user fetched:", googleUser?.email);
-
-                const storedRole = localStorage.getItem("googleAuthRole") || loginType || "Users";
-                const targetRole = (storedRole === "Accountants" || storedRole === "partner") ? "Accountants" : "Users";
 
                 // Authenticate with backend
                 const res = await GoogleLoginservice({
@@ -250,8 +343,9 @@ const Loginpage = ({ initialType }) => {
                 }
 
                 localStorage.setItem("authToken", result.token);
-                const isUserAuth = result.userType === "user" || targetRole === "Users";
+                const isUserAuth = result.userType === "user" || (!result.partner && Boolean(result.user));
                 localStorage.setItem("userType", isUserAuth ? "user" : "partner");
+                setLoginType(isUserAuth ? "Users" : "Accountants");
 
                 if (result.user) {
                     const userObj = {
@@ -312,73 +406,118 @@ const Loginpage = ({ initialType }) => {
                         );
                         const profileData = profileRes.data?.data;
                         if (profileData) {
-                            isComplete =
+                            isComplete = Boolean(
+                                profileRes.data?.isProfileCompleted === true ||
                                 profileData.isProfileCompleted === true ||
-                                Boolean(
+                                (profileData.user_level >= 3 && profileData.personality) ||
+                                (
                                     profileData.name &&
-                                    profileData.username &&
-                                    profileData.phoneNumber &&
+                                    profileData.country &&
+                                    profileData.city &&
                                     profileData.school &&
+                                    profileData.grade &&
                                     profileData.personality
-                                );
+                                )
+                            );
                         }
                     } catch (e) {
                         console.warn("Could not check user profile completion:", e?.message);
                     }
 
-                    if (!isComplete) {
+                    // Check live approval status before routing
+                    let approvalStatus = result?.user?.approvalStatus || result?.approvalStatus || "pending";
+                    let rejectionReason = result?.user?.rejectionReason || "";
+                    try {
+                        const approvalRes = await axios.get(
+                            `${BASE_URL}/api/approvals/status?email=${result.user.email}&role=User`
+                        );
+                        if (approvalRes.data?.data?.status) {
+                            approvalStatus = approvalRes.data.data.status;
+                        }
+                        if (approvalRes.data?.data?.reason !== undefined) {
+                            rejectionReason = approvalRes.data.data.reason || "";
+                        }
+                    } catch (e) {
+                        console.warn("Could not check approval status:", e?.message);
+                    }
+
+                    const currentUser = JSON.parse(localStorage.getItem("user") || "{}");
+                    localStorage.setItem("user", JSON.stringify({
+                        ...currentUser,
+                        approvalStatus,
+                        rejectionReason,
+                        isProfileCompleted: isComplete,
+                    }));
+
+                    if (approvalStatus === "rejected" || approvalStatus === "deactivated") {
+                        navigate("/dashboard/users/home", { replace: true });
+                    } else if (!isComplete) {
                         navigate("/dashboard/users/profile", { replace: true });
+                    } else if (approvalStatus === "approved") {
+                        navigate("/dashboard/users/home", { replace: true });
                     } else {
-                        // Check live approval status before routing to home
-                        let approvalStatus = "pending";
-                        try {
-                            const approvalRes = await axios.get(
-                                `${BASE_URL}/api/approvals/status?email=${result.user.email}&role=User`
-                            );
-                            approvalStatus = approvalRes.data?.data?.status || "pending";
-                        } catch (e) {
-                            console.warn("Could not check approval status:", e?.message);
-                        }
-
-                        const currentUser = JSON.parse(localStorage.getItem("user") || "{}");
-                        localStorage.setItem("user", JSON.stringify({
-                            ...currentUser,
-                            approvalStatus,
-                        }));
-
-                        if (approvalStatus === "approved") {
-                            navigate("/dashboard/users/home", { replace: true });
-                        } else {
-                            navigate("/dashboard/users/profile", { replace: true });
-                        }
+                        navigate("/dashboard/users/home", { replace: true });
                     }
                 } else {
                     const partnerData = result.partner || {};
-                    let isProfileComplete = false;
+                    const isInternalPartner = partnerData.creationSource === "admin_created";
+                    let isProfileComplete = Boolean(partnerData.profileCreated);
+                    let currentApprovalStatus = isInternalPartner
+                        ? "approved"
+                        : (partnerData.approvalStatus || "pending");
+                    let rejectionReason = partnerData.rejectionReason || "";
+
+                    if (!isInternalPartner) {
+                        try {
+                            const approvalRes = await axios.get(
+                                `${BASE_URL}/api/approvals/status?email=${emailToStore}&role=Partner`
+                            );
+                            if (approvalRes.data?.data?.status) {
+                                currentApprovalStatus = approvalRes.data.data.status;
+                            }
+                            if (approvalRes.data?.data?.reason !== undefined) {
+                                rejectionReason = approvalRes.data.data.reason || "";
+                            }
+                        } catch (approvalErr) {
+                            console.warn("Could not fetch partner approval status at Google login:", approvalErr?.message);
+                        }
+                    }
+
                     try {
                         const profileRes = await axios.get(
                             `${BASE_URL}/api/partner/get?email=${emailToStore}`
                         );
                         const raw = profileRes.data?.data || {};
-                        const isIncomplete = profileRes.data?.profileIncomplete === true;
-                        isProfileComplete = !isIncomplete && Boolean(
-                            raw.businessName &&
-                            raw.website &&
-                            (raw.street || raw.city || raw.firstName)
-                        );
+                        const hasRealPartnerProfile =
+                            profileRes.data?.profileIncomplete === false ||
+                            Boolean(
+                                raw.businessName &&
+                                String(raw.businessName).trim() !== "" &&
+                                Boolean(raw.firstName || raw.city || raw.street || raw.website || raw.phone || raw.phoneNumber)
+                            );
+                        isProfileComplete = Boolean(currentApprovalStatus === "approved" || hasRealPartnerProfile);
+                        if (raw.approvalStatus && !isInternalPartner) {
+                            currentApprovalStatus = raw.approvalStatus;
+                        }
                     } catch (profileErr) {
                         console.warn("Could not fetch partner profile at login:", profileErr?.message);
                     }
 
                     const enrichedPartner = {
                         ...partnerData,
-                        creationSource: partnerData.creationSource || "self_registered",
-                        approvalStatus: partnerData.approvalStatus || (isProfileComplete ? "pending" : "not_submitted"),
+                        creationSource: partnerData.creationSource || (isInternalPartner ? "admin_created" : "self_registered"),
+                        approvalStatus: currentApprovalStatus,
+                        rejectionReason,
+                        profileCreated: isProfileComplete,
                         mustChangePassword: false,
                     };
                     localStorage.setItem("partner", JSON.stringify(enrichedPartner));
 
-                    if (!isProfileComplete) {
+                    if (isInternalPartner || currentApprovalStatus === "approved") {
+                        navigate("/dashboard/accountants/home", { replace: true });
+                    } else if (currentApprovalStatus === "rejected" || currentApprovalStatus === "deactivated") {
+                        navigate("/dashboard/accountants/home", { replace: true });
+                    } else if (!isProfileComplete) {
                         navigate("/dashboard/accountants/profile", { replace: true });
                     } else {
                         navigate("/dashboard/accountants/home", { replace: true });
@@ -416,6 +555,7 @@ const Loginpage = ({ initialType }) => {
                         actionType: "switch_role",
                     });
                 } else {
+                    setLoginType(targetRole);
                     setLoginError({
                         type: "error",
                         title: "Google Sign-In Failed",
@@ -456,14 +596,16 @@ const Loginpage = ({ initialType }) => {
         }
     };
 
-    const handleLogin = async () => {
+    const handleLogin = async (overrideRole) => {
         setIsLoading(true);
         setLoginError(null);
         setiserror(false);
-        const obj = { email, password };
+        const currentRole = overrideRole || loginType;
+        const cleanEmail = (email || "").trim();
+        const obj = { email: cleanEmail, password };
 
         try {
-            const response = await Loginservice(obj, loginType);
+            const response = await Loginservice(obj, currentRole);
             const result = response.data;
 
             console.log("[fire] FULL LOGIN RESPONSE:", result);
@@ -483,32 +625,40 @@ const Loginpage = ({ initialType }) => {
             localStorage.setItem("authToken", result.token);
 
             if (result.user) {
-                localStorage.setItem("user", JSON.stringify(result.user));
+                const fullUser = {
+                    ...result.user,
+                    user: result.user,
+                    approvalStatus: result.user.approvalStatus || "pending",
+                };
+                localStorage.setItem("user", JSON.stringify(fullUser));
             }
 
-            localStorage.setItem("userType", loginType === "Users" ? "user" : "partner");
+            localStorage.setItem("userType", currentRole === "Users" ? "user" : "partner");
 
             const emailToStore =
                 result?.user?.email ||
                 result?.partner?.email ||
-                obj.email ||
-                email ||
+                cleanEmail ||
                 "";
 
             localStorage.setItem("loginEmail", emailToStore);
 
             console.log("[fire] STORED EMAIL:", emailToStore);
 
-            if (loginType === "Users") {
+            if (currentRole === "Users") {
                 if (result.user) {
-                    let userObj = { ...result.user };
+                    let userObj = {
+                        ...result.user,
+                        user: result.user,
+                        approvalStatus: result.user.approvalStatus || "pending",
+                    };
                     localStorage.setItem("user", JSON.stringify(userObj));
 
                     if (result.user.profilePicture) {
                         localStorage.setItem("userProfilePic", result.user.profilePicture);
                     }
 
-                    let isComplete = false;
+                    let isComplete = Boolean(result.user.isProfileCompleted || (result.user.user_level >= 3 && result.user.personality));
                     try {
                         const profileRes = await axios.get(
                             `${BASE_URL}/api/users/get/${result.user.email}`
@@ -516,6 +666,19 @@ const Loginpage = ({ initialType }) => {
                         const profileData = profileRes.data?.data;
                         if (profileData) {
                             localStorage.setItem("userProfile", JSON.stringify(profileData));
+                            isComplete = Boolean(
+                                profileRes.data?.isProfileCompleted === true ||
+                                profileData.isProfileCompleted === true ||
+                                (profileData.user_level >= 3 && profileData.personality) ||
+                                (
+                                    profileData.name &&
+                                    profileData.country &&
+                                    profileData.city &&
+                                    profileData.school &&
+                                    profileData.grade &&
+                                    profileData.personality
+                                )
+                            );
                             if (profileData.name) {
                                 localStorage.setItem("userName", profileData.name);
                                 userObj.name = profileData.name;
@@ -523,37 +686,36 @@ const Loginpage = ({ initialType }) => {
                             if (profileData.profilePicture) {
                                 localStorage.setItem("userProfilePic", profileData.profilePicture);
                             }
-                            isComplete =
-                                profileData.isProfileCompleted === true ||
-                                Boolean(
-                                    profileData.name &&
-                                    profileData.username &&
-                                    profileData.phoneNumber &&
-                                    profileData.school &&
-                                    profileData.personality
-                                );
                         }
                     } catch (e) {
                         console.warn("Could not fetch profile at login:", e?.message);
                     }
 
                     // Check live approval status
-                    let approvalStatus = "pending";
+                    let approvalStatus = result.user.approvalStatus || "pending";
+                    let rejectionReason = result.user.rejectionReason || "";
                     try {
                         const approvalRes = await axios.get(
                             `${BASE_URL}/api/approvals/status?email=${result.user.email}&role=User`
                         );
-                        approvalStatus = approvalRes.data?.data?.status || "pending";
+                        if (approvalRes.data?.data?.status) {
+                            approvalStatus = approvalRes.data.data.status;
+                        }
+                        if (approvalRes.data?.data?.reason !== undefined) {
+                            rejectionReason = approvalRes.data.data.reason || "";
+                        }
                     } catch (e) {
                         console.warn("Could not fetch approval status at login:", e?.message);
                     }
 
                     userObj.approvalStatus = approvalStatus;
+                    userObj.rejectionReason = rejectionReason;
+                    userObj.isProfileCompleted = isComplete;
                     localStorage.setItem("user", JSON.stringify(userObj));
 
-                    // Clear any path data from a previous user or session, or if unapproved
+                    // Clear path data ONLY if switching to a different user account
                     const prevPathOwner = localStorage.getItem("selectedPathOwner");
-                    if ((prevPathOwner && prevPathOwner.toLowerCase() !== result.user.email.toLowerCase()) || approvalStatus !== "approved") {
+                    if (prevPathOwner && prevPathOwner.toLowerCase() !== result.user.email.toLowerCase()) {
                         [
                             "selectedPathId", "selectedPathName", "selectedPathSteps",
                             "selectedPathCountry", "selectedPathUniversity", "selectedPathPathway",
@@ -561,10 +723,34 @@ const Loginpage = ({ initialType }) => {
                         ].forEach((k) => localStorage.removeItem(k));
                     }
 
-                    if (approvalStatus === "approved" && isComplete) {
+                    // Restore user's selected path from database ONLY when approved
+                    if (approvalStatus === "approved") {
+                        if (result.user.selectedPath) {
+                            localStorage.setItem("selectedPathId", String(result.user.selectedPath));
+                            localStorage.setItem("selectedPathOwner", result.user.email.toLowerCase());
+                        } else if (!localStorage.getItem("selectedPathId")) {
+                            try {
+                                const selRes = await axios.get(`${BASE_URL}/api/userpaths/selected?email=${result.user.email}`);
+                                if (selRes.data?.pathId) {
+                                    localStorage.setItem("selectedPathId", String(selRes.data.pathId));
+                                    localStorage.setItem("selectedPathOwner", result.user.email.toLowerCase());
+                                }
+                            } catch (_) {}
+                        }
+                    }
+
+                    try {
+                        window.dispatchEvent(new Event("naavi:login"));
+                    } catch (_) {}
+
+                    if (approvalStatus === "rejected" || approvalStatus === "deactivated") {
+                        navigate("/dashboard/users/home");
+                    } else if (!isComplete) {
+                        navigate("/dashboard/users/profile");
+                    } else if (approvalStatus === "approved") {
                         navigate("/dashboard/users/home");
                     } else {
-                        navigate("/dashboard/users/profile");
+                        navigate("/dashboard/users/home");
                     }
                 }
 
@@ -573,30 +759,30 @@ const Loginpage = ({ initialType }) => {
 
                 const isInternal = partnerData.creationSource === "admin_created";
 
-                let approvalStatus = partnerData.approvalStatus || (isInternal ? "approved" : "");
+                let approvalStatus = isInternal ? "approved" : (partnerData.approvalStatus || "pending");
+                let rejectionReason = partnerData.rejectionReason || "";
 
-                if (isInternal) {
-                    approvalStatus = "approved";
-                } else {
+                if (!isInternal) {
                     try {
                         const approvalRes = await axios.get(
-                            `${BASE_URL}/api/approvals/status?email=${emailToStore}`
+                            `${BASE_URL}/api/approvals/status?email=${emailToStore}&role=Partner`
                         );
                         const liveStatus = approvalRes.data?.data?.status;
                         if (liveStatus) {
                             approvalStatus = liveStatus;
                             console.log("[check] Approval status fetched at login:", liveStatus);
-                        } else if (!approvalStatus) {
-                            approvalStatus = "not_submitted";
+                        }
+                        if (approvalRes.data?.data?.reason !== undefined) {
+                            rejectionReason = approvalRes.data.data.reason || "";
                         }
                     } catch (approvalErr) {
                         console.warn("Could not fetch approval status at login:", approvalErr?.message);
-                        if (!approvalStatus) approvalStatus = "not_submitted";
                     }
                 }
 
                 let profileData = {};
                 let rawMustChange = false;
+                let hasRealPartnerProfile = Boolean(partnerData.profileCreated);
                 try {
                     const profileRes = await axios.get(
                         `${BASE_URL}/api/partner/get?email=${emailToStore}`
@@ -611,6 +797,13 @@ const Loginpage = ({ initialType }) => {
                             website: raw.website,
                             mustChangePassword: rawMustChange,
                         };
+                        hasRealPartnerProfile =
+                            profileRes.data?.profileIncomplete === false ||
+                            Boolean(
+                                raw.businessName &&
+                                String(raw.businessName).trim() !== "" &&
+                                Boolean(raw.firstName || raw.city || raw.street || raw.website || raw.phone || raw.phoneNumber)
+                            );
                         console.log("[check] Partner profile fetched at login:", profileData.businessName);
                     }
                 } catch (profileErr) {
@@ -626,11 +819,15 @@ const Loginpage = ({ initialType }) => {
                     result?.mustChangePassword === "true" ||
                     rawMustChange;
 
+                const isProfileComplete = Boolean(isInternal || approvalStatus === "approved" || hasRealPartnerProfile);
+
                 const enrichedPartner = {
                     ...partnerData,
                     creationSource: partnerData.creationSource || (isInternal ? "admin_created" : "self_registered"),
                     approvalStatus,
+                    rejectionReason,
                     ...profileData,
+                    profileCreated: isProfileComplete,
                     mustChangePassword: mustChange,
                 };
                 localStorage.setItem("partner", JSON.stringify(enrichedPartner));
@@ -650,17 +847,14 @@ const Loginpage = ({ initialType }) => {
                     return;
                 }
 
-                const isProfileComplete = Boolean(profileData?.businessName && profileData?.website);
-
-                if (isInternal) {
-                    // Internal partner created by Admin -> direct home access
+                if (isInternal || approvalStatus === "approved") {
                     navigate("/dashboard/accountants/home");
-                } else if (approvalStatus === "approved" && isProfileComplete) {
-                    // Approved external partner with complete profile -> home access
+                } else if (approvalStatus === "rejected" || approvalStatus === "deactivated") {
                     navigate("/dashboard/accountants/home");
-                } else {
-                    // New external partner -> directly navigate to profile onboarding
+                } else if (!isProfileComplete) {
                     navigate("/dashboard/accountants/profile");
+                } else {
+                    navigate("/dashboard/accountants/home");
                 }
             }
 
@@ -675,35 +869,49 @@ const Loginpage = ({ initialType }) => {
             const msg = errData?.message;
             const registeredRole = errData?.registeredRole;
 
-            if (code === "REGISTERED_AS_PARTNER" || (loginType === "Users" && registeredRole === "Partner")) {
+            if ((code === "REGISTERED_AS_PARTNER" || registeredRole === "Partner") && currentRole === "Users") {
+                setLoginType("Accountants");
+                if (password) {
+                    return handleLogin("Accountants");
+                }
                 setLoginError({
                     type: "toggle_warning",
                     targetRole: "Accountants",
                     targetRoleLabel: "Partner",
                     title: "Registered as Partner",
                     message: "This email is registered as a Partner account.",
-                    detail: "You are currently on the User login tab. Would you like to switch to Partner login?",
+                    detail: "Switched to Partner login. Please enter your password to continue.",
                     actionText: "Switch to Partner Login",
                     actionType: "switch_role",
                 });
-                toast.warning("This email is registered as a Partner account. Switch to Partner login to continue.", {
+                toast.info("Switched to Partner login. Please enter your password to continue.", {
                     position: "top-right",
-                    autoClose: 5000,
+                    autoClose: 4000,
                 });
-            } else if (code === "REGISTERED_AS_USER" || (loginType === "Accountants" && registeredRole === "User")) {
+            } else if ((code === "REGISTERED_AS_USER" || registeredRole === "User") && currentRole === "Accountants") {
+                setLoginType("Users");
+                if (password) {
+                    return handleLogin("Users");
+                }
                 setLoginError({
                     type: "toggle_warning",
                     targetRole: "Users",
                     targetRoleLabel: "User",
                     title: "Registered as User",
                     message: "This email is registered as a User account.",
-                    detail: "You are currently on the Partner login tab. Would you like to switch to User login?",
+                    detail: "Switched to User login. Please enter your password to continue.",
                     actionText: "Switch to User Login",
                     actionType: "switch_role",
                 });
-                toast.warning("This email is registered as a User account. Switch to User login to continue.", {
+                toast.info("Switched to User login. Please enter your password to continue.", {
                     position: "top-right",
-                    autoClose: 5000,
+                    autoClose: 4000,
+                });
+            } else if (error.response?.status === 403) {
+                setLoginError({
+                    type: "error",
+                    title: "Account Inactive",
+                    message: msg || "Your account is currently inactive. Please contact the administrator.",
                 });
             } else if (code === "USER_NOT_FOUND" || code === "PARTNER_NOT_FOUND" || error.response?.status === 404) {
                 setLoginError({
@@ -731,6 +939,12 @@ const Loginpage = ({ initialType }) => {
                     title: "Email Verification Required",
                     message: msg || "Please verify your email via OTP before logging in.",
                 });
+            } else if (!error.response || error.code === "ERR_NETWORK" || error.message?.includes("Network Error")) {
+                setLoginError({
+                    type: "error",
+                    title: "Server Connection Error",
+                    message: "Unable to reach the backend server on port 4545. Please ensure the server is active.",
+                });
             } else {
                 setLoginError({
                     type: "error",
@@ -745,17 +959,20 @@ const Loginpage = ({ initialType }) => {
     };
 
     const handleGoogleAuth = () => {
-        const isUser = loginType === "Users";
+        const effectiveType = (initialType === "Partner" || window.location.pathname.includes("/partner/login"))
+            ? "Accountants"
+            : loginType;
+        const isUser = effectiveType === "Users";
         const role = isUser ? "user" : "partner";
         localStorage.setItem("userType", role);
-        localStorage.setItem("googleAuthRole", loginType);
+        localStorage.setItem("googleAuthRole", effectiveType);
 
         const clientId = process.env.REACT_APP_GOOGLE_CLIENT_ID;
         const redirectUri = encodeURIComponent(`${window.location.origin}/login`);
 
         if (!clientId) {
-            alert(
-                "Google Client ID is missing.\n\nPlease add REACT_APP_GOOGLE_CLIENT_ID=<your-google-client-id> to your .env file."
+            toast.error(
+                "Google Client ID is missing. Please add REACT_APP_GOOGLE_CLIENT_ID to your .env file."
             );
             return;
         }
@@ -771,8 +988,9 @@ const Loginpage = ({ initialType }) => {
             setForcePasswordError("Please enter and confirm your new password.");
             return;
         }
-        if (forceNewPassword.length < 6) {
-            setForcePasswordError("Password must be at least 6 characters long.");
+        const forceReqs = checkPasswordRequirements(forceNewPassword);
+        if (!forceReqs.isValid) {
+            setForcePasswordError("Password must be at least 10 characters and contain a capital letter, number, and special character.");
             return;
         }
         if (forceNewPassword !== forceConfirmPassword) {
@@ -815,29 +1033,139 @@ const Loginpage = ({ initialType }) => {
     };
 
     const initiateForgotPassword = async () => {
-        if (!email) return;
+        const cleanEmail = (email || "").trim();
+        if (!cleanEmail) {
+            toast.error("Please enter your email address.");
+            return;
+        }
+
+        const emailValidation = validateEmail(cleanEmail);
+        if (!emailValidation.isValid) {
+            toast.error(emailValidation.message || "Please enter a valid email address.");
+            return;
+        }
 
         setLoading(true);
         try {
             const response = await axios.post(
                 `${BASE_URL}/${loginType === "Users" ? "api/auth" : "api/partner"}/forgotPassword`,
-                { email }
+                { email: cleanEmail.toLowerCase() }
             );
 
             const result = response.data;
 
             if (result?.success) {
                 setForgotPasswordStep(2);
-                console.log("OTP sent successfully");
+                setForgotCountdown(60);
+                setForgotResendSuccess("");
+                toast.success("Verification code sent to your email!");
             } else {
-                console.error("Forgot password failed:", result?.message);
-                alert(result?.message || "Something went wrong. Please try again.");
+                toast.error(result?.message || "Failed to send reset code. Please check your email.");
             }
         } catch (error) {
             console.error("Error in initiateForgotPassword:", error);
-            alert("Failed to send reset email. Please check the backend connection.");
+            const errMsg = error.response?.data?.message || "Failed to send reset email. Please enter a registered email.";
+            toast.error(errMsg);
         } finally {
             setLoading(false);
+        }
+    };
+
+    const handleResendForgotOtp = async () => {
+        if (forgotCountdown > 0 || forgotResendLoading || !email) return;
+        const cleanEmail = (email || "").trim();
+        const emailValidation = validateEmail(cleanEmail);
+        if (!emailValidation.isValid) {
+            toast.error(emailValidation.message || "Please enter a valid email address.");
+            return;
+        }
+
+        setForgotResendLoading(true);
+        setForgotResendSuccess("");
+        setForgotOtpError("");
+        try {
+            const response = await axios.post(
+                `${BASE_URL}/${loginType === "Users" ? "api/auth" : "api/partner"}/forgotPassword`,
+                { email: cleanEmail.toLowerCase() }
+            );
+            if (response.data?.success) {
+                setForgotCountdown(60);
+                setCode("");
+                setForgotOtpError("");
+                setForgotResendSuccess("A new code has been sent to your email.");
+                toast.success("New verification code sent to your email!");
+                setTimeout(() => setForgotResendSuccess(""), 4000);
+            } else {
+                toast.error(response.data?.message || "Failed to resend code.");
+            }
+        } catch (err) {
+            const errMsg = err.response?.data?.message || "Failed to resend code. Please try again.";
+            toast.error(errMsg);
+        } finally {
+            setForgotResendLoading(false);
+        }
+    };
+
+    const handleVerifyForgotOtp = async (e) => {
+        if (e) e.preventDefault();
+        const cleanCode = (code || "").trim();
+        if (!cleanCode || cleanCode.length !== 6) {
+            const msg = "Please enter the 6-digit verification code.";
+            setForgotOtpError(msg);
+            toast.error(msg);
+            return;
+        }
+
+        const cleanEmail = (email || "").trim().toLowerCase();
+        if (!cleanEmail) {
+            const msg = "Email address is missing. Please restart the reset process.";
+            setForgotOtpError(msg);
+            toast.error(msg);
+            return;
+        }
+
+        setForgotOtpLoading(true);
+        setForgotOtpError("");
+        try {
+            const url = `${BASE_URL}/${loginType === "Users" ? "api/auth" : "api/partner"}/verifyotp`;
+            const response = await axios.post(url, {
+                email: cleanEmail,
+                otp: cleanCode,
+                purpose: "forgot_password",
+                type: "forgot_password",
+            });
+
+            if (response.data?.success) {
+                setForgotOtpError("");
+                toast.success("OTP verified successfully!");
+                setForgotPasswordStep(3);
+            } else {
+                const msg = response.data?.message || "Invalid OTP. Please enter the correct OTP.";
+                setForgotOtpError(msg);
+                toast.error(msg);
+            }
+        } catch (error) {
+            console.error("Error verifying OTP:", error);
+            const serverMsg = error.response?.data?.message;
+            let displayMsg = "Invalid OTP. Please enter the correct OTP.";
+            if (serverMsg) {
+                if (serverMsg.toLowerCase().includes("expired")) {
+                    displayMsg = "OTP expired. Please request a new verification code.";
+                } else if (
+                    serverMsg.toLowerCase().includes("invalid") ||
+                    serverMsg.toLowerCase().includes("match") ||
+                    serverMsg.toLowerCase().includes("incorrect") ||
+                    serverMsg.toLowerCase().includes("wrong")
+                ) {
+                    displayMsg = "Invalid OTP. Please enter the correct OTP.";
+                } else {
+                    displayMsg = serverMsg;
+                }
+            }
+            setForgotOtpError(displayMsg);
+            toast.error(displayMsg);
+        } finally {
+            setForgotOtpLoading(false);
         }
     };
 
@@ -845,12 +1173,14 @@ const Loginpage = ({ initialType }) => {
         if (!code || !newPassword2) return;
 
         const obj = {
-            email,
+            email: (email || "").trim().toLowerCase(),
             code,
             newPassword: newPassword2,
         };
 
         try {
+            setLoading(true);
+            setResetPasswordError("");
             const response = await axios.post(
                 `${BASE_URL}/${loginType === "Users" ? "api/auth" : "api/partner"}/updatepassword`,
                 obj
@@ -858,6 +1188,7 @@ const Loginpage = ({ initialType }) => {
 
             const result = response.data;
             if (result?.success) {
+                toast.success("Password updated successfully! Please log in with your new password.");
                 setPasswordResetMsg("Password reset successfully");
                 setForgotPassword(false);
                 setForgotPasswordStep(1);
@@ -865,13 +1196,35 @@ const Loginpage = ({ initialType }) => {
                 setCode("");
                 setNewPassword1("");
                 setNewPassword2("");
+                setForgotOtpError("");
+                setResetPasswordError("");
             } else {
-                console.error("Submit forgot password failed:", result?.message);
-                alert(result?.message || "Password reset failed. Try again.");
+                const msg = result?.message || "Password reset failed. Please try again.";
+                setResetPasswordError(msg);
+                toast.error(msg);
             }
         } catch (error) {
-            console.error("Error in submitForgotPassword:", error);
-            alert("Error submitting password reset. Please try again.");
+            const serverMsg = error.response?.data?.message;
+            const errMsg = serverMsg || "Error submitting password reset. Please try again.";
+
+            const isOtpError =
+                errMsg.toLowerCase().includes("otp") ||
+                errMsg.toLowerCase().includes("code") ||
+                errMsg.toLowerCase().includes("verification");
+
+            if (isOtpError) {
+                const otpErrMsg = "Invalid OTP. Please enter the correct OTP.";
+                setForgotOtpError(otpErrMsg);
+                toast.error(otpErrMsg);
+                // Redirect user back to Step 2 so they can enter the correct OTP
+                setCode("");
+                setForgotPasswordStep(2);
+            } else {
+                setResetPasswordError(errMsg);
+                toast.error(errMsg);
+            }
+        } finally {
+            setLoading(false);
         }
     };
 
@@ -978,6 +1331,9 @@ const Loginpage = ({ initialType }) => {
                                 setForgotPassword(false);
                                 setForgotPasswordStep(1);
                                 setemail("");
+                                setCode("");
+                                setForgotOtpError("");
+                                setResetPasswordError("");
                                 setLoading(false);
                             }}
                         >
@@ -1000,32 +1356,79 @@ const Loginpage = ({ initialType }) => {
                         <div className="welcome-subtitle">We've sent a 6-digit verification code to your email. Please enter it below.</div>
                     </div>
                     <form
-                        onSubmit={(e) => {
-                            e.preventDefault();
-                            if (code?.length === 6) setForgotPasswordStep(3);
-                        }}
+                        onSubmit={handleVerifyForgotOtp}
                         style={{ width: "100%" }}
                     >
-                        <div className="input-box otp-box">
+                        {forgotOtpError && (
+                            <div className="prompt-div" style={{ marginBottom: "12px" }}>
+                                <SvgWarning size={16} color="#ef4444" style={{ flexShrink: 0, marginTop: "2px" }} />
+                                <span>{forgotOtpError}</span>
+                            </div>
+                        )}
+                        <div className={`input-box otp-box ${forgotOtpError ? "input-error" : ""}`}>
                             <OtpIcon />
                             <input
                                 className="input-inp"
                                 type="text"
                                 placeholder="Enter 6-digit code"
                                 value={code}
-                                onInput={(e) => setCode(e.target.value.replace(/[^0-9]/g, ""))}
+                                onPaste={(e) => {
+                                    e.preventDefault();
+                                    const pasted = (e.clipboardData || window.clipboardData)?.getData("text") || "";
+                                    const cleanDigits = pasted.replace(/[^0-9]/g, "").slice(0, 6);
+                                    setCode(cleanDigits);
+                                    setForgotOtpError("");
+                                }}
+                                onChange={(e) => {
+                                    const cleanDigits = e.target.value.replace(/[^0-9]/g, "").slice(0, 6);
+                                    setCode(cleanDigits);
+                                    setForgotOtpError("");
+                                }}
+                                onInput={(e) => {
+                                    const cleanDigits = e.target.value.replace(/[^0-9]/g, "").slice(0, 6);
+                                    setCode(cleanDigits);
+                                    setForgotOtpError("");
+                                }}
                                 maxLength={6}
                                 inputMode="numeric"
                                 pattern="[0-9]*"
                                 autoComplete="one-time-code"
                             />
                         </div>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "10px", marginBottom: "16px", fontSize: "13px" }}>
+                            {forgotResendSuccess ? (
+                                <span style={{ color: "#16a34a", fontSize: "12px", fontWeight: "600" }}>{forgotResendSuccess}</span>
+                            ) : <span></span>}
+                            {forgotCountdown > 0 ? (
+                                <span style={{ color: "#64748b", fontSize: "12.5px" }}>
+                                    Resend code in <strong style={{ color: "#0d9488" }}>00:{forgotCountdown < 10 ? `0${forgotCountdown}` : forgotCountdown}</strong>
+                                </span>
+                            ) : (
+                                <button
+                                    type="button"
+                                    onClick={handleResendForgotOtp}
+                                    disabled={forgotResendLoading}
+                                    style={{
+                                        background: "none",
+                                        border: "none",
+                                        color: "#0d9488",
+                                        fontWeight: "600",
+                                        cursor: "pointer",
+                                        padding: "0",
+                                        textDecoration: "underline",
+                                        fontSize: "12.5px"
+                                    }}
+                                >
+                                    {forgotResendLoading ? "Sending..." : "Didn't receive code? Resend OTP"}
+                                </button>
+                            )}
+                        </div>
                         <button
                             type="submit"
-                            className={`login-btn ${code?.length === 6 ? "" : "disabled"}`}
-                            disabled={code?.length !== 6}
+                            className={`login-btn ${code?.length === 6 && !forgotOtpLoading ? "" : "disabled"}`}
+                            disabled={code?.length !== 6 || forgotOtpLoading}
                         >
-                            Verify Code
+                            {forgotOtpLoading ? "Verifying..." : "Verify Code"}
                         </button>
                     </form>
                     <div className="login-footer-link" style={{ marginTop: "20px" }}>
@@ -1034,6 +1437,7 @@ const Loginpage = ({ initialType }) => {
                             onClick={() => {
                                 setForgotPasswordStep(1);
                                 setCode("");
+                                setForgotOtpError("");
                             }}
                         >
                             ← Back to Email
@@ -1044,7 +1448,7 @@ const Loginpage = ({ initialType }) => {
         }
 
         if (forgotPasswordStep === 3) {
-            const isMinLength = (newPassword1 || "").length >= 6;
+            const reqs = checkPasswordRequirements(newPassword1);
 
             return (
                 <div className="login-box">
@@ -1054,12 +1458,12 @@ const Loginpage = ({ initialType }) => {
                     <div className="login-welcome">
                         <div className="auth-step-pill">Step 3 of 4</div>
                         <div className="welcome-title">New Password</div>
-                        <div className="welcome-subtitle">Create a strong password for your account (at least 6 characters).</div>
+                        <div className="welcome-subtitle">Create a strong password for your account (minimum 10 characters).</div>
                     </div>
                     <form
                         onSubmit={(e) => {
                             e.preventDefault();
-                            if (isMinLength) setForgotPasswordStep(4);
+                            if (reqs.isValid) setForgotPasswordStep(4);
                         }}
                         style={{ width: "100%" }}
                     >
@@ -1068,7 +1472,7 @@ const Loginpage = ({ initialType }) => {
                             <input
                                 className="input-inp"
                                 type={forgotEye1 ? "text" : "password"}
-                                placeholder="New password"
+                                placeholder="Create new password"
                                 value={newPassword1}
                                 onInput={(e) => setNewPassword1(e.target.value)}
                             />
@@ -1077,30 +1481,12 @@ const Loginpage = ({ initialType }) => {
                             </div>
                         </div>
 
-                        {newPassword1?.length > 0 && (
-                            <div style={{
-                                fontSize: "0.8rem",
-                                fontWeight: "500",
-                                marginTop: "-4px",
-                                marginBottom: "14px",
-                                paddingLeft: "4px",
-                                display: "flex",
-                                alignItems: "center",
-                                gap: "6px",
-                                color: isMinLength ? "#16a34a" : "#dc2626"
-                            }}>
-                                {isMinLength ? (
-                                    <><span><SvgCheck size={14} /></span> Password meets minimum length (6+ characters)</>
-                                ) : (
-                                    <><span><SvgClose size={14} /></span> Password must be at least 6 characters</>
-                                )}
-                            </div>
-                        )}
+                        <PasswordRequirementsCard password={newPassword1} />
 
                         <button
                             type="submit"
-                            className={`login-btn ${isMinLength ? "" : "disabled"}`}
-                            disabled={!isMinLength}
+                            className={`login-btn ${reqs.isValid ? "" : "disabled"}`}
+                            disabled={!reqs.isValid}
                         >
                             Continue
                         </button>
@@ -1121,9 +1507,9 @@ const Loginpage = ({ initialType }) => {
         }
 
         if (forgotPasswordStep === 4) {
-            const isMinLength = (newPassword2 || "").length >= 6;
-            const isMatching = newPassword2 === newPassword1 && newPassword2.length > 0;
-            const isValid = isMinLength && isMatching;
+            const reqs = checkPasswordRequirements(newPassword1);
+            const isMatching = (newPassword2 || "").length > 0 && newPassword2 === newPassword1;
+            const isValid = reqs.isValid && isMatching;
 
             return (
                 <div className="login-box">
@@ -1144,14 +1530,23 @@ const Loginpage = ({ initialType }) => {
                         }}
                         style={{ width: "100%" }}
                     >
-                        <div className="input-box password-box">
+                        {resetPasswordError && (
+                            <div className="prompt-div" style={{ marginBottom: "12px" }}>
+                                <SvgWarning size={16} color="#ef4444" style={{ flexShrink: 0, marginTop: "2px" }} />
+                                <span>{resetPasswordError}</span>
+                            </div>
+                        )}
+                        <div className={`input-box password-box ${resetPasswordError ? "input-error" : ""}`}>
                             <LockIcon />
                             <input
                                 className="input-inp"
                                 type={forgotEye2 ? "text" : "password"}
                                 placeholder="Confirm password"
                                 value={newPassword2}
-                                onInput={(e) => setNewPassword2(e.target.value)}
+                                onInput={(e) => {
+                                    setNewPassword2(e.target.value);
+                                    setResetPasswordError("");
+                                }}
                             />
                             <div className="eye-icon" onClick={() => setForgotEye2(!forgotEye2)}>
                                 <EyeIcon open={forgotEye2} />
@@ -1162,7 +1557,7 @@ const Loginpage = ({ initialType }) => {
                             <div style={{
                                 fontSize: "0.8rem",
                                 fontWeight: "500",
-                                marginTop: "-4px",
+                                marginTop: "6px",
                                 marginBottom: "14px",
                                 paddingLeft: "4px",
                                 display: "flex",
@@ -1192,6 +1587,7 @@ const Loginpage = ({ initialType }) => {
                             onClick={() => {
                                 setForgotPasswordStep(3);
                                 setNewPassword2("");
+                                setResetPasswordError("");
                             }}
                         >
                             ← Back to New Password
@@ -1206,9 +1602,9 @@ const Loginpage = ({ initialType }) => {
 
     // ── RENDER: FORCE PASSWORD CHANGE FORM (Internal Partner First Login) ──
     const renderForcePasswordChange = () => {
-        const isMinLength = forceNewPassword.length >= 6;
+        const reqs = checkPasswordRequirements(forceNewPassword);
         const isMatching = forceConfirmPassword.length > 0 && forceNewPassword === forceConfirmPassword;
-        const isPasswordValid = isMinLength && forceNewPassword === forceConfirmPassword;
+        const isPasswordValid = reqs.isValid && isMatching;
 
         return (
             <div className="login-box">
@@ -1221,13 +1617,13 @@ const Loginpage = ({ initialType }) => {
                         <span>Set Permanent Password</span>
                     </div>
                     <div className="welcome-subtitle">
-                        You are logging in with a temporary password. Please set your new permanent password to secure your partner account.
+                        You are logging in with a temporary password. Please set your new permanent password to secure your partner account (minimum 10 characters).
                     </div>
                 </div>
 
                 {forcePasswordError && (
                     <div className="prompt-div" style={{ background: "#fef2f2", border: "1px solid #fecaca", color: "#dc2626", padding: "10px 14px", borderRadius: "8px", fontSize: "0.82rem", marginBottom: "14px", display: "flex", alignItems: "center", gap: "8px" }}>
-                        <span><SvgWarning size={14} />️ {forcePasswordError}</span>
+                        <span><SvgWarning size={14} /> {forcePasswordError}</span>
                     </div>
                 )}
 
@@ -1245,7 +1641,7 @@ const Loginpage = ({ initialType }) => {
                         <input
                             className="input-inp"
                             type={forceEye1 ? "text" : "password"}
-                            placeholder="New Password (min. 6 characters)"
+                            placeholder="New Password (min. 10 characters)"
                             value={forceNewPassword}
                             onChange={(e) => {
                                 setForcePasswordError("");
@@ -1256,11 +1652,8 @@ const Loginpage = ({ initialType }) => {
                             <EyeIcon open={forceEye1} />
                         </div>
                     </div>
-                    {forceNewPassword.length > 0 && forceNewPassword.length < 6 && (
-                        <div style={{ fontSize: "0.78rem", color: "#dc2626", marginTop: "4px", paddingLeft: "4px" }}>
-                            Password must be at least 6 characters
-                        </div>
-                    )}
+
+                    <PasswordRequirementsCard password={forceNewPassword} />
 
                     <div className="input-box password-box" style={{ marginTop: "12px" }}>
                         <LockIcon />
@@ -1288,12 +1681,12 @@ const Loginpage = ({ initialType }) => {
                             display: "flex",
                             alignItems: "center",
                             gap: "6px",
-                            color: isMatching && isMinLength ? "#16a34a" : "#dc2626"
+                            color: isMatching && reqs.isValid ? "#16a34a" : "#dc2626"
                         }}>
-                            {isMatching && isMinLength ? (
+                            {isMatching && reqs.isValid ? (
                                 <><span><SvgCheck size={14} /></span> Passwords match</>
-                            ) : !isMinLength ? (
-                                <><span><SvgClose size={14} /></span> Password must be at least 6 characters</>
+                            ) : !reqs.isValid ? (
+                                <><span><SvgClose size={14} /></span> Password does not meet all requirements</>
                             ) : (
                                 <><span><SvgClose size={14} /></span> Passwords do not match</>
                             )}
@@ -1527,7 +1920,7 @@ const Loginpage = ({ initialType }) => {
             {/* ── LEFT HERO PANEL (Logo above image in both desktop and mobile) ── */}
             <div className="login-hero-panel">
                 <div className="auth-hero-header">
-                    <img src={logo} alt="SkillNaav" className="auth-hero-logo" onClick={() => navigate("/")} />
+                    <img src={logo} alt="Naaviverse" className="auth-hero-logo" onClick={() => navigate("/")} />
                 </div>
                 <div className="hero-visual-area">
                     <img src={loginHero} alt="Platform visual" className="hero-bg" />

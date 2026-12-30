@@ -23,6 +23,7 @@
     opacity: 0;
     transform: translateY(-6px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -34,8 +35,13 @@
 }
 
 @keyframes obsSpinAnim {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* ── TOP ACTION BAR ── */
@@ -311,16 +317,19 @@
     color: #15803d;
     border: 1px solid #bbf7d0;
   }
+
   &.approved_with_warnings {
     background: #dbeafe;
     color: #1d4ed8;
     border: 1px solid #bfdbfe;
   }
+
   &.requires_correction {
     background: #fef3c7;
     color: #b45309;
     border: 1px solid #fde68a;
   }
+
   &.rejected {
     background: #fee2e2;
     color: #b91c1c;
@@ -338,10 +347,12 @@
     background: #dcfce7;
     color: #15803d;
   }
+
   &.moderate {
     background: #fef3c7;
     color: #b45309;
   }
+
   &.divergent {
     background: #fee2e2;
     color: #b91c1c;
@@ -590,12 +601,15 @@
   &.high {
     background: #16a34a;
   }
+
   &.mid {
     background: #2563eb;
   }
+
   &.warning {
     background: #d97706;
   }
+
   &.low {
     background: #dc2626;
   }
@@ -807,19 +821,23 @@
     background: #fef2f2;
     color: #dc2626;
   }
+
   &.high {
     background: #fff7ed;
     color: #ea580c;
   }
+
   &.medium {
     background: #eff6ff;
     color: #2563eb;
   }
+
   &.low {
     background: #f8fafc;
     color: #64748b;
     border: 1px solid #e2e8f0;
   }
+
   &.fixed {
     background: #dcfce7;
     color: #15803d;
@@ -1073,6 +1091,7 @@
     opacity: 0;
     transform: scale(0.96);
   }
+
   to {
     opacity: 1;
     transform: scale(1);
@@ -1317,12 +1336,14 @@
   text-transform: uppercase;
   letter-spacing: 0.3px;
 
-  &.passed, &.repaired {
+  &.passed,
+  &.repaired {
     background: #dcfce7;
     color: #15803d;
   }
 
-  &.needs_repair, &.needs_review {
+  &.needs_repair,
+  &.needs_review {
     background: #fef3c7;
     color: #b45309;
   }
@@ -1453,7 +1474,8 @@
   color: #0f172a;
 }
 
-.obs-u-col-desc, .obs-u-col-meta {
+.obs-u-col-desc,
+.obs-u-col-meta {
   font-size: 11px;
   color: #64748b;
 }

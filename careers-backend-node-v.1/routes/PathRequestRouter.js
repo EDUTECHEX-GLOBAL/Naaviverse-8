@@ -10,9 +10,11 @@ const {
   deletePathRequest,
 } = require("../controllers/PathRequestController");
 
+const { requireApprovedUser } = require("../middlewares/authJwt");
+
 // User routes
-router.post("/create", createPathRequest);
-router.get("/my-requests", getMyPathRequests);
+router.post("/create", requireApprovedUser, createPathRequest);
+router.get("/my-requests", requireApprovedUser, getMyPathRequests);
 
 // Super Admin / Management routes
 router.get("/all", getAllPathRequests);

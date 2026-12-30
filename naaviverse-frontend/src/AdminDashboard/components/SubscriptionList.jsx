@@ -2,9 +2,10 @@ import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import * as XLSX from 'xlsx';
 import { saveAs } from 'file-saver';
-import { DatePicker, Button, Pagination, Input } from 'antd';
+import { Button, Pagination, Input } from 'antd';
 import 'antd/dist/reset.css';
 import dayjs from 'dayjs';
+import ResponsiveDatePicker from '../../components/ResponsiveDatePicker/ResponsiveDatePicker';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import isSameOrAfter from 'dayjs/plugin/isSameOrAfter';
 import isSameOrBefore from 'dayjs/plugin/isSameOrBefore';
@@ -25,6 +26,7 @@ const SubscriptionList = () => {
   const [endDate, setEndDate] = useState(null);
   const [searchEmail, setSearchEmail] = useState('');
   const [isLoading, setIsLoading] = useState(true);
+  const [isExporting, setIsExporting] = useState(false);
   const [stats, setStats] = useState({ total: 0, recent: 0, uniqueDomains: 0 });
 
   const subscriptionsPerPage = 10;
@@ -70,6 +72,16 @@ const SubscriptionList = () => {
         return created.isAfter(dayjs(startDate).subtract(1, 'day')) &&
                created.isBefore(dayjs(endDate).add(1, 'day'));
       });
+    } else if (startDate) {
+      filtered = filtered.filter(sub => {
+        const created = dayjs(sub.createdAt);
+        return created.isAfter(dayjs(startDate).subtract(1, 'day'));
+      });
+    } else if (endDate) {
+      filtered = filtered.filter(sub => {
+        const created = dayjs(sub.createdAt);
+        return created.isBefore(dayjs(endDate).add(1, 'day'));
+      });
     }
 
     if (searchEmail.trim()) {
@@ -88,18 +100,29 @@ const SubscriptionList = () => {
   const indexOfFirst = indexOfLast - subscriptionsPerPage;
   const currentSubscriptions = filteredSubscriptions.slice(indexOfFirst, indexOfLast);
 
-  const exportData = () => {
-    const data = filteredSubscriptions.map((sub, i) => ({
-      SNo: i + 1,
-      Email: sub.email,
-      SubscribedOn: dayjs(sub.createdAt).format('MMM DD, YYYY hh:mm A'),
-    }));
-    const worksheet = XLSX.utils.json_to_sheet(data);
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, "Subscriptions");
-    const excelBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
-    const fileData = new Blob([excelBuffer], { type: 'application/octet-stream' });
-    saveAs(fileData, `Subscriptions_${dayjs().format('YYYY-MM-DD')}.xlsx`);
+  const exportData = async () => {
+    if (isExporting) return;
+    try {
+      setIsExporting(true);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      const data = filteredSubscriptions.map((sub, i) => ({
+        SNo: i + 1,
+        Email: sub.email,
+        SubscribedOn: dayjs(sub.createdAt).format('MMM DD, YYYY hh:mm A'),
+      }));
+      const worksheet = XLSX.utils.json_to_sheet(data);
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, "Subscriptions");
+      const excelBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
+      const fileData = new Blob([excelBuffer], { type: 'application/octet-stream' });
+      saveAs(fileData, `Subscriptions_${dayjs().format('YYYY-MM-DD')}.xlsx`);
+    } catch (err) {
+      console.error("Export error:", err);
+    } finally {
+      setTimeout(() => {
+        setIsExporting(false);
+      }, 500);
+    }
   };
 
   const clearFilters = () => {
@@ -124,13 +147,16 @@ const SubscriptionList = () => {
           <p className="subscription-list__subtitle">Manage and analyze subscriber data</p>
         </div>
         <div className="subscription-list__actions">
-          {hasFilters && (
-            <Button size="small" onClick={clearFilters} icon={<FiFilter size={12} />} className="btn-outline">
-              Clear
-            </Button>
-          )}
-          <Button size="small" onClick={exportData} icon={<FiDownload size={12} />} type="primary" className="btn-primary">
-            Export
+          <Button
+            size="small"
+            onClick={exportData}
+            icon={!isExporting ? <FiDownload size={11} /> : null}
+            loading={isExporting}
+            disabled={isExporting}
+            type="primary"
+            className={`btn-primary ${isExporting ? 'btn-exporting' : ''}`}
+          >
+            {isExporting ? 'Exporting...' : 'Export'}
           </Button>
         </div>
       </div>
@@ -158,26 +184,26 @@ const SubscriptionList = () => {
       <div className="subscription-list__filters">
         <div className="filter-item">
           <div className="filter-label"><FiCalendar /> Start</div>
-          <DatePicker
-            size="small"
+          <ResponsiveDatePicker
             value={startDate}
-            onChange={setStartDate}
+            onChange={(e) => setStartDate(e?.target ? e.target.value : (e || null))}
             format="MMM DD, YYYY"
             placeholder="Start date"
             className="filter-date"
             allowClear
+            showToday
           />
         </div>
         <div className="filter-item">
           <div className="filter-label"><FiCalendar /> End</div>
-          <DatePicker
-            size="small"
+          <ResponsiveDatePicker
             value={endDate}
-            onChange={setEndDate}
+            onChange={(e) => setEndDate(e?.target ? e.target.value : (e || null))}
             format="MMM DD, YYYY"
             placeholder="End date"
             className="filter-date"
             allowClear
+            showToday
           />
         </div>
         <div className="filter-item">
@@ -191,6 +217,19 @@ const SubscriptionList = () => {
             allowClear
           />
         </div>
+        {hasFilters && (
+          <div className="filter-item filter-item--clear">
+            <div className="filter-label filter-label--empty">&nbsp;</div>
+            <Button
+              size="small"
+              onClick={clearFilters}
+              icon={<FiFilter size={11} />}
+              className="btn-outline filter-clear-btn"
+            >
+              Clear
+            </Button>
+          </div>
+        )}
       </div>
 
       {/* Stats bar */}

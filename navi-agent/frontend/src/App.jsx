@@ -105,7 +105,7 @@ function safeSetStorage(key, value) {
     }
     localStorage.setItem(key, value);
     return;
-  } catch {}
+  } catch { }
 
   // Attempt 2: Minimal representation (strip heavy reports, preserve step id, title, description, and views)
   try {
@@ -175,7 +175,7 @@ function safeSetStorage(key, value) {
       localStorage.setItem(key, JSON.stringify(pointer));
       return;
     }
-  } catch {}
+  } catch { }
 
   // Final fallback: do nothing, leave state in React memory
   console.info("[Naavi App] Large pathway preserved safely in React memory state & MongoDB source of truth.");
@@ -261,11 +261,11 @@ export default function App() {
     : null;
   const resolvedStep = routeStep && activeStep && Number(String(routeStep.id || routeStep.step_id).replace("step_", "")) === Number(String(activeStep.id || activeStep.step_id).replace("step_", ""))
     ? {
-        ...routeStep,
-        ...activeStep,
-        description: activeStep.description || routeStep.description || activeStep.desc || routeStep.desc || activeStep.details || routeStep.details || "",
-        marketplace: activeStep.marketplace || routeStep.marketplace || {}
-      }
+      ...routeStep,
+      ...activeStep,
+      description: activeStep.description || routeStep.description || activeStep.desc || routeStep.desc || activeStep.details || routeStep.details || "",
+      marketplace: activeStep.marketplace || routeStep.marketplace || {}
+    }
     : (routeStep || activeStep);
   const defaultStep = activePath?.steps?.[0] || null;
   const currentStep = resolvedStep || defaultStep;
@@ -479,7 +479,7 @@ export default function App() {
     }
   };
 
-  const handlePathGenerated = (data, input) => {
+  const handlePathGenerated = (data, input, preserveAltIdx = false) => {
     console.log("[Naavi App] Path generated/updated. Data:", data, "Input:", input);
     setPathData(data);
     const checkedInput = input || { current: "", goal: "" };
@@ -489,7 +489,7 @@ export default function App() {
     if (activeEmail) {
       const inputHash = computeInputHash(checkedInput, profile);
       safeSetStorage(`nv_path_data_${activeEmail.toLowerCase()}_${inputHash}`, JSON.stringify(data));
-      try { localStorage.setItem(`nv_user_input_${activeEmail.toLowerCase()}`, JSON.stringify(checkedInput)); } catch {}
+      try { localStorage.setItem(`nv_user_input_${activeEmail.toLowerCase()}`, JSON.stringify(checkedInput)); } catch { }
     }
   };
 
@@ -612,6 +612,21 @@ export default function App() {
             {/* <span className="logo-name">Naavi</span>
             <span className="logo-tag">AI Path Engine</span> */}
           </div>
+          <button
+            type="button"
+            className="sidebar-mobile-close-btn"
+            onClick={(e) => {
+              e.stopPropagation();
+              setSidebarOpen(false);
+            }}
+            aria-label="Close navigation menu"
+            title="Close menu"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
         </div>
 
         <nav className="sidebar-nav">
@@ -682,9 +697,9 @@ export default function App() {
               <strong style={{ color: !pathData ? "#94a3b8" : "inherit" }}>
                 {pathData
                   ? `${(pathData?.alternatives
-                      ? pathData.alternatives[selectedAltIdx] || pathData.alternatives[0]
-                      : pathData
-                    )?.steps?.length || 0} steps`
+                    ? pathData.alternatives[selectedAltIdx] || pathData.alternatives[0]
+                    : pathData
+                  )?.steps?.length || 0} steps`
                   : "Please select"}
               </strong>
             </div>

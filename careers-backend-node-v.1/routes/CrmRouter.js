@@ -19,7 +19,7 @@ const router = express.Router();
 /* ---------------------------------------
    ADD CLIENT (Manual)
 ---------------------------------------- */
-router.post("/clients/add", async (req, res) => {
+router.post("/clients/add", requireApprovedPartner, async (req, res) => {
   try {
     if (req.body.name !== undefined) {
       const nameVal = validatePersonName(req.body.name, "Client name");
@@ -49,7 +49,7 @@ router.post("/clients/add", async (req, res) => {
    - Selected path titles & progress
    - Real marketplace purchases & spending
 ---------------------------------------- */
-router.get("/clients", async (req, res) => {
+router.get("/clients", requireApprovedPartner, async (req, res) => {
   try {
     const creatorEmail = req.query.creatoremail;
 
@@ -234,31 +234,31 @@ router.get("/clients", async (req, res) => {
           const orderedSteps = pDoc ? (orderedStepsByPathId[String(pDoc._id)] || []) : [];
           const sjte = pDoc
             ? buildSjteFlightMetrics({
-                pDoc,
-                orderedSteps,
-                completedIdsSet: new Set(),
-                currentStepId: "",
-                enrolledAt: lu.createdAt,
-              })
+              pDoc,
+              orderedSteps,
+              completedIdsSet: new Set(),
+              currentStepId: "",
+              enrolledAt: lu.createdAt,
+            })
             : null;
           enrolledUserMap[em] = {
             email: lu.email,
             paths: pDoc
               ? [
-                  {
-                    pathId: pDoc._id,
-                    nameOfPath: pDoc.nameOfPath || pDoc.name || "Career Path",
-                    destination: pDoc.program || pDoc.nameOfPath || pDoc.name || "Target Goal",
-                    category: pDoc.path_cat || "General",
-                    type: pDoc.path_type || "career",
-                    enrolledAt: lu.createdAt,
-                    completedStepsCount: 0,
-                    totalSteps: orderedSteps.length || pDoc.total_steps || pDoc.the_ids?.length || 5,
-                    currentStep: "",
-                    status: "active",
-                    sjte,
-                  },
-                ]
+                {
+                  pathId: pDoc._id,
+                  nameOfPath: pDoc.nameOfPath || pDoc.name || "Career Path",
+                  destination: pDoc.program || pDoc.nameOfPath || pDoc.name || "Target Goal",
+                  category: pDoc.path_cat || "General",
+                  type: pDoc.path_type || "career",
+                  enrolledAt: lu.createdAt,
+                  completedStepsCount: 0,
+                  totalSteps: orderedSteps.length || pDoc.total_steps || pDoc.the_ids?.length || 5,
+                  currentStep: "",
+                  status: "active",
+                  sjte,
+                },
+              ]
               : [],
             earliestDate: lu.createdAt || new Date(),
           };
@@ -369,7 +369,7 @@ router.get("/clients", async (req, res) => {
 /* ---------------------------------------
    ADD PURCHASE
 ---------------------------------------- */
-router.post("/purchases/add", async (req, res) => {
+router.post("/purchases/add", requireApprovedPartner, async (req, res) => {
   try {
     const purchase = await Purchase.create(req.body);
 
@@ -400,7 +400,7 @@ router.post("/purchases/add", async (req, res) => {
    - Buyer details (name, email, phone, country)
    - Marketplace item title, category & layer
 ---------------------------------------- */
-router.get("/purchases", async (req, res) => {
+router.get("/purchases", requireApprovedPartner, async (req, res) => {
   try {
     const creatorEmail = req.query.creatoremail;
 
@@ -451,12 +451,12 @@ router.get("/purchases", async (req, res) => {
 
     const users = buyerEmails.length
       ? await User.find({
-          email: {
-            $in: buyerEmails.map((e) => new RegExp("^" + e.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "$", "i")),
-          },
-        })
-          .select("email username name phone phoneNumber country profilePicture")
-          .lean()
+        email: {
+          $in: buyerEmails.map((e) => new RegExp("^" + e.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "$", "i")),
+        },
+      })
+        .select("email username name phone phoneNumber country profilePicture")
+        .lean()
       : [];
 
     const userLookup = {};
@@ -654,7 +654,7 @@ router.get("/all-journeys", async (req, res) => {
     });
 
     // Keep Python Academic SJTE (localhost:5173 Student Monitoring) synced in background
-    syncAllActiveUserPathsToSjte().catch(() => {});
+    syncAllActiveUserPathsToSjte().catch(() => { });
 
     return res.json({ status: true, total: journeys.length, data: journeys });
   } catch (err) {

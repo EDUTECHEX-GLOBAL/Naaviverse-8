@@ -1,5 +1,5 @@
-// [check] CORRECTED App.js - Phase 6 Optimized with React.lazy and Code-Splitting
-import React, { Fragment, useEffect, Suspense, lazy } from "react";
+// [check] CORRECTED App.js
+import React, { Fragment, useEffect, useRef, lazy, Suspense } from "react";
 import { Helmet } from "react-helmet-async";
 import AOS from "aos";
 import "aos/dist/aos.css";
@@ -12,6 +12,12 @@ import MapsPage from "./pages/MapsPage";
 import Loginpage from "./pages/login/loginpage";
 import NewHomePage from "./pages/Registration/Home";
 import Dashboard from "./pages/dashboard/dashboard";
+import PurchaseSuccess from "./pages/PurchaseSuccess";
+import RoutePage from "./pages/RoutePage/routepage";
+import NaaviExclusivePage from "./pages/NaaviExclusive/NaaviExclusivePage";
+import PartnerExclusiveDashboard from "./pages/NaaviExclusive/PartnerExclusiveDashboard";
+import Chatbot from "./components/Chatbot/Chatbot";
+import PartnerChatbot from "./components/Chatbot/PartnerChatbot";
 
 /* ================= LAZY-LOADED CHUNKS FOR CODE SPLITTING ================= */
 /* User Subpages */
@@ -41,15 +47,8 @@ const ContactList = lazy(() => import("./AdminDashboard/components/ContactList")
 const SubscriptionList = lazy(() => import("./AdminDashboard/components/SubscriptionList"));
 const VisitorsList = lazy(() => import("./AdminDashboard/components/VisitorsList"));
 const MarketplaceAssistance = lazy(() => import("./AdminDashboard/components/MarketplaceAssistance"));
-const ObserverQualityDashboard = lazy(() => import("./AdminDashboard/components/ObserverQualityDashboard"));
-const AdminNaliIntelligencePanel = lazy(() => import("./components/AdminNaliIntelligencePanel"));
-const MarketplaceGovernance = lazy(() => import("./AdminDashboard/components/MarketplaceGovernance"));
 
-/* Partner & Purchase */
-const PurchaseSuccess = lazy(() => import("./pages/PurchaseSuccess"));
-const RoutePage = lazy(() => import("./pages/RoutePage/routepage"));
-const NaaviExclusivePage = lazy(() => import("./pages/NaaviExclusive/NaaviExclusivePage"));
-const PartnerExclusiveDashboard = lazy(() => import("./pages/NaaviExclusive/PartnerExclusiveDashboard"));
+/* Template Router */
 const AppRouter = lazy(() => import("./router/AppRouter"));
 
 const BASE_URL = process.env.REACT_APP_API_BASE_URL;
@@ -62,6 +61,7 @@ const RouteSuspenseFallback = () => (
 
 function VisitorLogger() {
   const location = useLocation();
+  const loggedRef = useRef(false);
 
   useEffect(() => {
     const isAdminRoute =
@@ -71,9 +71,38 @@ function VisitorLogger() {
 
     if (isAdminRoute) return;
 
-    axios
-      .post(`${BASE_URL}/api/admin-visitors/admin-visitor`)
-      .catch(() => { });
+    // Ignore automated headless browsers (e.g. Puppeteer, Selenium, web crawlers)
+    if (typeof navigator !== "undefined" && navigator.webdriver) return;
+
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const sessionKey = "naavi_vl_" + todayStr;
+    if (sessionStorage.getItem(sessionKey) || loggedRef.current) return;
+    loggedRef.current = true;
+
+    const logVisit = async () => {
+      let clientIp = null;
+      try {
+        const ipRes = await axios.get("https://api.ipify.org?format=json", {
+          timeout: 3000,
+        });
+        if (ipRes.data && ipRes.data.ip) {
+          clientIp = ipRes.data.ip;
+        }
+      } catch (e) {
+        // Fallback: backend will use proxy headers
+      }
+
+      try {
+        await axios.post(`${BASE_URL}/api/admin-visitors/admin-visitor`, {
+          clientIp,
+        });
+        sessionStorage.setItem(sessionKey, "1");
+      } catch (err) {
+        loggedRef.current = false;
+      }
+    };
+
+    logVisit();
   }, [location.pathname]);
 
   return null;
@@ -96,6 +125,8 @@ function App() {
       <BrowserRouter>
         <VisitorLogger />
         <ScrollToTop />
+        <Chatbot />
+        <PartnerChatbot />
         <Suspense fallback={<RouteSuspenseFallback />}>
           <Routes>
 
@@ -171,9 +202,6 @@ function App() {
               <Route path="admin-subscribe" element={<SubscriptionList />} />
               <Route path="admin-visitors" element={<VisitorsList />} />
               <Route path="admin-marketplace-assistance" element={<MarketplaceAssistance />} />
-              <Route path="admin-observer-quality" element={<ObserverQualityDashboard />} />
-              <Route path="admin-nali-intelligence" element={<AdminNaliIntelligencePanel />} />
-              <Route path="admin-marketplace" element={<MarketplaceGovernance />} />
             </Route>
 
             {/* ================= PURCHASE ================= */}

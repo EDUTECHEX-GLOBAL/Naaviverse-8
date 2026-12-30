@@ -69,8 +69,9 @@ $sidebar-width: 240px;
   padding: 0;
 
   // Ensure no border or outline
-  border: none;
-  outline: none;
+  body:has(.user-dashboard-sidebar.collapsed) & {
+    left: 64px;
+  }
 
   @media (max-width: 768px) {
     left: 0 !important;
@@ -84,6 +85,10 @@ $sidebar-width: 240px;
   left: calc(var(--sidebar-width, #{$sidebar-width}) + (100vw - var(--sidebar-width, #{$sidebar-width})) / 2);
   transform: translate(-50%, -50%);
   transition: left 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+
+  body:has(.user-dashboard-sidebar.collapsed) & {
+    left: calc(64px + (100vw - 64px) / 2);
+  }
   width: 90%;
   max-width: 440px;
   background: $bg-card;
@@ -98,14 +103,21 @@ $sidebar-width: 240px;
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  text-transform: none !important;
 
   p {
     margin-top: 0 !important;
+    text-transform: none !important;
   }
 
   &--wide {
     max-width: 560px;
     width: 92%;
+    padding: 20px 24px 22px;
+
+    @media (max-width: 768px) {
+      padding: 16px 16px 18px;
+    }
   }
 
   &--fit {
@@ -220,14 +232,58 @@ $sidebar-width: 240px;
 &--success { display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, $success, #55efc4); }
 }
 
-.pfm-explore-header {
+.pfm-top-bar {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-bottom: 12px;
+  flex-shrink: 0;
+
+  .pfm-back-btn {
+    position: static;
+    top: auto;
+    left: auto;
+    padding: 6px 12px;
+    margin: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.82rem;
+    font-weight: 600;
+  }
+
+  .pfm-close {
+    position: static;
+    top: auto;
+    right: auto;
+    margin-left: auto;
+  }
+}
+
+.pfm-explore-header {
+  display: flex;
+  align-items: flex-start;
   gap: 12px;
   margin-bottom: 14px;
   text-align: left;
-  padding-top: 10px;
+  padding-top: 0;
   flex-shrink: 0;
+  width: 100%;
+
+  .pfm-icon--sm {
+    margin-top: 2px;
+    flex-shrink: 0;
+  }
+
+  &__text {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
 
 .pfm-title {
@@ -236,11 +292,16 @@ $sidebar-width: 240px;
   color: $text-dark;
   margin: 0 0 8px;
   line-height: 1.35;
+  word-break: break-word;
+  overflow-wrap: break-word;
 
   &--left {
     text-align: left;
-    margin: 0;
-    font-size: 0.9rem;
+    margin: 0 0 6px;
+    font-size: 0.95rem;
+    word-break: break-word;
+    overflow-wrap: break-word;
+    max-width: 100%;
   }
 
   &--success {
@@ -394,6 +455,10 @@ $sidebar-width: 240px;
 .pfm-step-body {
   flex: 1;
   min-width: 0;
+
+  @media (max-width: 1024px) {
+    text-align: left;
+  }
 }
 
 .pfm-step-name {
@@ -402,23 +467,48 @@ $sidebar-width: 240px;
   color: $text-dark;
   line-height: 1.35;
   margin-bottom: 3px;
+
+  @media (max-width: 1024px) {
+    text-align: left;
+  }
 }
 
 .pfm-step-desc {
   font-size: 0.74rem;
   color: $text-mid;
   line-height: 1.5;
+
+  @media (max-width: 1024px) {
+    text-align: left;
+  }
 }
 
 .pfm-step-dur {
-  display: inline-block;
-  margin-top: 5px;
-  font-size: 0.7rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 10px;
+  font-size: 0.95rem;
   font-weight: 600;
   color: $brand;
   background: $brand-soft;
-  border-radius: 6px;
-  padding: 2px 8px;
+  border: 1px solid rgba(108, 92, 231, 0.16);
+  border-radius: 10px;
+  padding: 8px 20px;
+  min-height: 36px;
+  letter-spacing: 0.2px;
+  box-shadow: 0 1px 4px rgba(108, 92, 231, 0.08);
+
+  @media (max-width: 1024px) {
+    text-align: left;
+  }
+}
+
+@media (max-width: 1024px) {
+  .pfm-step-card {
+    text-align: left;
+  }
 }
 
 .pfm-btns {
@@ -516,20 +606,25 @@ $sidebar-width: 240px;
 }
 
 // ─── Coordinates Overlay ─────────────────────────────────────
-// CRITICAL: Starts EXACTLY at sidebar edge - NO GAP
+// CRITICAL: Starts EXACTLY at sidebar edge - NO GAP (adapts dynamically to collapsed sidebar)
 .coords-overlay {
   position: fixed;
   top: 0;
-  left: $sidebar-width;
+  left: var(--sidebar-width, #{$sidebar-width});
   right: 0;
   bottom: 0;
   background: rgba(0, 0, 0, 0.2);
   z-index: 300;
   animation: fadeIn 0.2s ease;
+  transition: left 0.22s cubic-bezier(0.4, 0, 0.2, 1);
   margin: 0;
   padding: 0;
   border: none;
   outline: none;
+
+  body:has(.user-dashboard-sidebar.collapsed) & {
+    left: 64px;
+  }
 
   @media (max-width: 768px) {
     left: 0;

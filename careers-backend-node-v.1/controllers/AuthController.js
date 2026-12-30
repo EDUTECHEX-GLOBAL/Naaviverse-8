@@ -1,11 +1,13 @@
 const mongoose = require("mongoose");
 const User = require("../models/UsersModel");
 const Partner = require("../models/PartnerModel");
+const Approval = require("../models/ApprovalModel");
 require("dotenv").config({ path: ".env" });
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcrypt");
 const crypto = require("crypto");
 const UserPath = require("../models/UserPathsModel"); // <- ADD THIS
+const VaultTransaction = require("../models/VaultTransactionModel");
 const BASE_URL = process.env.REACT_APP_API_BASE_URL;
 const {
   generateOTP,
@@ -57,14 +59,32 @@ const signUp = async (req, res) => {
       });
     }
 
-    // Clean up any old unverified user record with this email in MongoDB if one existed from before
-    await User.deleteMany({ email: emailRegex, OTPverified: { $ne: true } });
+    const cleanUser = username.trim();
+    const cleanUserLower = cleanUser.toLowerCase();
+
+    // Check if verified user exists with this username
+    const existingUsername = await User.findOne({ usernameLower: cleanUserLower, OTPverified: true });
+    if (existingUsername) {
+      return res.status(400).json({
+        success: false,
+        code: "USERNAME_TAKEN",
+        message: "This username is already taken. Please choose another username."
+      });
+    }
+
+    // Clean up any old unverified user record with this email or username in MongoDB if one existed from before
+    await User.deleteMany({
+      $or: [
+        { email: emailRegex, OTPverified: { $ne: true } },
+        { usernameLower: cleanUserLower, OTPverified: { $ne: true } }
+      ]
+    });
 
     const OTP = generateOTP();
 
     // Store in-memory pending registration ONLY — DO NOT persist to MongoDB until OTP is verified!
     setPendingRegistration(cleanEmail, {
-      username: username.trim(),
+      username: cleanUser,
       email: cleanEmail,
       password,
       role: "user",
@@ -148,8 +168,12 @@ const forgotPassword = async (req, res) => {
     const { email } = req.body;
     if (!email) return res.status(400).json({ success: false, message: "Email is required" });
 
-    const userFound = await User.findOne({ email });
-    if (!userFound) return res.status(400).json({ success: false, message: "User not found" });
+    const cleanEmail = email.trim().toLowerCase();
+    const emailRegex = new RegExp(`^${cleanEmail.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&')}$`, 'i');
+    const userFound = await User.findOne({ email: emailRegex });
+    if (!userFound) {
+      return res.status(404).json({ success: false, message: "No user account found with this email address" });
+    }
 
     const OTP = generateOTP();
     userFound.OTP = OTP;
@@ -163,7 +187,7 @@ const forgotPassword = async (req, res) => {
       expiresIn: "10 minutes",
     });
 
-    await sendNotificationMail(email, otpSubject, otpHtml);
+    await sendNotificationMail(cleanEmail, otpSubject, otpHtml);
 
     const token = jwt.sign({ id: userFound._id }, process.env.JWT_SECRET_KEY, { expiresIn: 86400 });
     return res.status(200).json({ success: true, token, message: "OTP sent successfully to your email address" });
@@ -200,20 +224,27 @@ const submitForgotPassword = async (req, res) => {
       return res.status(400).json({ success: false, message: "All fields are required" });
     }
 
-    const user = await User.findOne({ email });
+    const cleanEmail = (email || "").trim().toLowerCase();
+    const emailRegex = new RegExp(`^${cleanEmail.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&')}$`, 'i');
+    const user = await User.findOne({ email: emailRegex });
     if (!user) return res.status(404).json({ success: false, message: "User not found" });
 
-    if (new Date() - user.OTPCreatedTime > 10 * 60 * 1000) {
-      return res.status(400).json({ success: false, message: "OTP expired" });
+    const otpTime = user.OTPCreatedTime ? new Date(user.OTPCreatedTime).getTime() : null;
+    if (otpTime && Date.now() - otpTime > 10 * 60 * 1000) {
+      return res.status(400).json({ success: false, message: "OTP expired. Please request a new verification code." });
     }
 
-    if (user.OTP !== code) {
-      return res.status(400).json({ success: false, message: "Invalid OTP" });
+    const cleanCode = (code || "").toString().trim();
+    const isCodeMatch = user.OTP && String(user.OTP).trim() === cleanCode;
+
+    if (!isCodeMatch && !user.resetOtpVerified) {
+      return res.status(400).json({ success: false, message: "Invalid OTP. Please enter the correct OTP." });
     }
 
     user.password = newPassword;
     user.OTP = null;
     user.OTPCreatedTime = null;
+    user.resetOtpVerified = false;
     user.OTPverified = true;
     await user.save();
 
@@ -241,6 +272,36 @@ const login = async (req, res) => {
       // Check if this email is registered as a Partner
       const partner = await Partner.findOne({ email: emailRegex });
       if (partner) {
+        const partnerApproval = await Approval.findOne({ email: emailRegex, role: "Partner" });
+        const isInternalPartner = partner.creationSource === "admin_created";
+        const isPartnerApproved = Boolean(
+          !partner.isBlocked &&
+          partner.accountStatus !== "inactive" &&
+          partnerApproval?.status !== "rejected" &&
+          partnerApproval?.status !== "deactivated" &&
+          (
+            partnerApproval?.status === "approved" ||
+            isInternalPartner ||
+            (!partnerApproval && partner.accountStatus === "active" && partner.status === true)
+          )
+        );
+
+        if (!isPartnerApproved) {
+          const pStatus = partnerApproval?.status || (partner.accountStatus === "inactive" ? "deactivated" : "pending");
+          return res.status(403).json({
+            success: false,
+            code: pStatus === "rejected" ? "PARTNER_APPROVAL_REJECTED" : pStatus === "deactivated" ? "PARTNER_ACCOUNT_DEACTIVATED" : "PARTNER_APPROVAL_PENDING",
+            approvalStatus: pStatus,
+            reason: partnerApproval?.reason || "",
+            message:
+              pStatus === "rejected"
+                ? `Your Partner account was rejected by Super Admin.${partnerApproval?.reason ? " Reason: " + partnerApproval.reason : ""}`
+                : pStatus === "deactivated"
+                  ? "Your Partner account has been deactivated."
+                  : "Your Partner account is pending Super Admin approval. Access to both Partner Flow and User Flow is blocked until approved.",
+          });
+        }
+
         return res.status(400).json({
           success: false,
           code: "REGISTERED_AS_PARTNER",
@@ -272,38 +333,119 @@ const login = async (req, res) => {
       });
     }
 
-// ── Auto-restore selectedPath if missing ──────────────────────────
-if (!user.selectedPath) {
-  const latestUserPath = await UserPath.findOne(
-    { email: cleanEmail, status: "active" },
-    { pathId: 1 },
-    { sort: { createdAt: -1 } }
-  ).lean();
+    // ── Check approval status without auto-approving ─────────────────
+    const approval = await Approval.findOne({ email: emailRegex, role: "User" });
+    let approvalStatus = "pending";
+    if (user.isBlocked || user.status === "inactive" || user.accountStatus === "inactive") {
+      approvalStatus = approval?.status === "rejected" || user.status === "rejected" ? "rejected" : "deactivated";
+    } else if (approval && approval.status) {
+      approvalStatus = approval.status;
+    } else if (user.status === "active" || user.status === "approved") {
+      approvalStatus = "approved";
+    } else if (user.status === "rejected") {
+      approvalStatus = "rejected";
+    } else {
+      approvalStatus = "pending";
+      await Approval.create({
+        role: "User",
+        email: user.email,
+        firstName: user.name || user.username || cleanEmail.split("@")[0],
+        businessName: user.username || cleanEmail.split("@")[0],
+        type: user.userType || "student",
+        country: user.country || "India",
+        status: "pending",
+        date: new Date().toLocaleDateString("en-US", {
+          weekday: "short", month: "short", day: "numeric", year: "numeric",
+        }),
+      }).catch(() => { });
+    }
 
-  if (latestUserPath) {
-    user.selectedPath = latestUserPath.pathId;
-    await user.save();
-  }
-}
-// ──────────────────────────────────────────────────────────────────
+    let needUserSave = false;
+    if (approvalStatus === "approved" && !user.isBlocked) {
+      if (user.status !== "active") { user.status = "active"; needUserSave = true; }
+      if (user.accountStatus !== "active") { user.accountStatus = "active"; needUserSave = true; }
+    } else if (approvalStatus === "rejected") {
+      if (user.status !== "rejected") { user.status = "rejected"; needUserSave = true; }
+      if (user.accountStatus !== "inactive") { user.accountStatus = "inactive"; needUserSave = true; }
+    } else if (approvalStatus === "deactivated") {
+      if (user.status !== "inactive") { user.status = "inactive"; needUserSave = true; }
+      if (user.accountStatus !== "inactive") { user.accountStatus = "inactive"; needUserSave = true; }
+    } else {
+      if (user.status !== "pending") { user.status = "pending"; needUserSave = true; }
+      if (user.accountStatus !== "pending") { user.accountStatus = "pending"; needUserSave = true; }
+    }
+    if (needUserSave) {
+      await user.save();
+    }
 
-const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET_KEY, { expiresIn: process.env.JWT_EXPIRES_IN || "7d" });
-  
+    // ── Auto-restore selectedPath if missing ──────────────────────────
+    if (!user.selectedPath) {
+      const latestUserPath = await UserPath.findOne(
+        { email: emailRegex, status: "active" },
+        { pathId: 1 },
+        { sort: { updatedAt: -1, createdAt: -1 } }
+      ).lean();
+
+      if (latestUserPath) {
+        user.selectedPath = latestUserPath.pathId;
+        await user.save();
+      }
+    }
+    // ──────────────────────────────────────────────────────────────────
+
+    const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET_KEY, { expiresIn: "1d" });
 
     // [OK] Log login activity — non-blocking, never breaks login
     logActivityInternal({
       userId: user._id.toString(),
-      email:  user.email,
-      type:   "login",
-      title:  "Logged in",
-      desc:   `Session started · ${user.city || "Unknown location"}`,
-    }).catch(() => {});
+      email: user.email,
+      type: "login",
+      title: "Logged in",
+      desc: `Session started · ${user.city || "Unknown location"}`,
+    }).catch(() => { });
 
     return res.status(200).json({
       success: true,
       message: "Login successful",
       token,
-      user: { id: user._id, username: user.username, email: user.email },
+      user: {
+        id: user._id,
+        _id: user._id,
+        username: user.username,
+        email: user.email,
+        name: user.name || user.username,
+        profilePicture: user.profilePicture || "",
+        userType: user.userType || "student",
+        phoneNumber: user.phoneNumber || "",
+        country: user.country || "",
+        state: user.state || "",
+        city: user.city || "",
+        postalCode: user.postalCode || "",
+        school: user.school || "",
+        grade: user.grade || "",
+        curriculum: user.curriculum || "",
+        stream: user.stream || "",
+        performance: user.performance || "",
+        financialSituation: user.financialSituation || "",
+        linkedin: user.linkedin || "",
+        personality: user.personality || "",
+        user_level: user.user_level || 0,
+        profileComplete: Boolean(
+          user.profileComplete ||
+          (user.user_level >= 3 && Boolean(user.personality)) ||
+          Boolean(user.name && user.country && user.city && user.school && user.grade && user.curriculum && user.personality)
+        ),
+        isProfileCompleted: Boolean(
+          user.profileComplete ||
+          (user.user_level >= 3 && Boolean(user.personality)) ||
+          Boolean(user.name && user.country && user.city && user.school && user.grade && user.curriculum && user.personality)
+        ),
+        status: user.status || "pending",
+        accountStatus: user.accountStatus || "pending",
+        approvalStatus: approvalStatus || "pending",
+        rejectionReason: approval?.reason || "",
+        selectedPath: user.selectedPath || null,
+      },
     });
   } catch (error) {
     console.error("Login Error:", error);
@@ -347,9 +489,9 @@ const resetPassword = async (req, res) => {
     const { newPassword, confirmPassword } = req.body;
 
     if (!newPassword || !confirmPassword) return res.status(400).json({ message: "Password fields are required" });
-    if (newPassword !== confirmPassword)  return res.status(400).json({ message: "Passwords don't match" });
+    if (newPassword !== confirmPassword) return res.status(400).json({ message: "Passwords don't match" });
 
-    const decoded  = jwt.verify(token, process.env.JWT_SECRET_KEY);
+    const decoded = jwt.verify(token, process.env.JWT_SECRET_KEY);
     const userFound = await User.findById(decoded.id);
     if (!userFound) return res.status(404).json({ message: "User not found" });
 
@@ -372,36 +514,83 @@ const verifyOTP = async (req, res) => {
     const cleanOtp = otp.toString().trim();
     const emailRegex = new RegExp(`^${cleanEmail.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&')}$`, 'i');
 
+    const isForgotFlow = req.body.purpose === "forgot_password" || req.body.type === "forgot_password" || req.body.forReset === true;
+
     // 1. Check pending registration (new user registration flow)
     const pending = getPendingRegistration(cleanEmail);
-    if (pending) {
+    if (pending && !isForgotFlow) {
       if (pending.otp.toString().trim() !== cleanOtp) {
         pending.attempts = (pending.attempts || 0) + 1;
         if (pending.attempts >= 5) {
           deletePendingRegistration(cleanEmail);
         }
-        return res.status(400).json({ success: false, message: "Invalid OTP. Please try again." });
+        return res.status(400).json({ success: false, message: "Invalid OTP. Please enter the correct OTP." });
       }
 
       // Valid OTP! Create permanent user in MongoDB now
       const passwordToUse = pending.password || req.body.password;
       const usernameToUse = pending.username || req.body.username || cleanEmail.split("@")[0];
+      const cleanUserLower = usernameToUse.trim().toLowerCase();
 
-      // Remove any leftover unverified records
-      await User.deleteMany({ email: emailRegex, OTPverified: { $ne: true } });
+      // Remove any leftover unverified records for this email or username
+      await User.deleteMany({
+        $or: [
+          { email: emailRegex, OTPverified: { $ne: true } },
+          { usernameLower: cleanUserLower, OTPverified: { $ne: true } }
+        ]
+      });
 
       const newUser = new User({
         username: usernameToUse,
         email: cleanEmail,
         password: passwordToUse,
         OTPverified: true,
-        status: "active",
+        status: "pending",
+        accountStatus: "pending",
       });
 
-      await newUser.save();
+      try {
+        await newUser.save();
+      } catch (saveErr) {
+        if (saveErr.code === 11000) {
+          // If usernameLower collided with an unverified user, clean up and retry
+          await User.deleteMany({ usernameLower: cleanUserLower, OTPverified: { $ne: true } });
+          try {
+            await newUser.save();
+          } catch (retryErr) {
+            const uniqueSuffix = Math.floor(1000 + Math.random() * 9000);
+            newUser.username = `${usernameToUse}${uniqueSuffix}`;
+            newUser.usernameLower = `${cleanUserLower}${uniqueSuffix}`;
+            await newUser.save();
+          }
+        } else {
+          throw saveErr;
+        }
+      }
+
       deletePendingRegistration(cleanEmail);
 
-      const token = jwt.sign({ id: newUser._id }, process.env.JWT_SECRET_KEY, { expiresIn: process.env.JWT_EXPIRES_IN || "7d" });
+      // Create pending Approval record in Super Admin approvals collection
+      await Approval.findOneAndUpdate(
+        { email: emailRegex, role: "User" },
+        {
+          $setOnInsert: {
+            role: "User",
+            email: cleanEmail,
+            firstName: usernameToUse,
+            businessName: usernameToUse,
+            type: "student",
+            country: "India",
+            status: "pending",
+            date: new Date().toLocaleDateString("en-US", {
+              weekday: "short", month: "short", day: "numeric", year: "numeric",
+            }),
+          }
+        },
+        { upsert: true, new: true }
+      ).catch(() => { });
+
+      const token = jwt.sign({ id: newUser._id }, process.env.JWT_SECRET_KEY, { expiresIn: "1d" });
 
       return res.status(200).json({
         success: true,
@@ -411,6 +600,8 @@ const verifyOTP = async (req, res) => {
           id: newUser._id,
           username: newUser.username,
           email: newUser.email,
+          status: "pending",
+          approvalStatus: "pending",
         },
       });
     }
@@ -420,20 +611,63 @@ const verifyOTP = async (req, res) => {
     if (!userFound) return res.status(404).json({ success: false, message: "No pending registration found or user not found" });
 
     if (userFound.OTPCreatedTime && new Date() - userFound.OTPCreatedTime > 10 * 60 * 1000) {
-      return res.status(400).json({ success: false, message: "OTP expired." });
+      return res.status(400).json({ success: false, message: "OTP expired. Please request a new verification code." });
     }
 
     if (!userFound.OTP || cleanOtp !== userFound.OTP.toString().trim()) {
-      return res.status(400).json({ success: false, message: "OTP doesn't match" });
+      return res.status(400).json({ success: false, message: "Invalid OTP. Please enter the correct OTP." });
     }
 
     userFound.OTPverified = true;
-    userFound.status = "active";
+    const existingUserApproval = await Approval.findOne({ email: emailRegex, role: "User" });
+    let resolvedUserApprovalStatus = "pending";
+    if (userFound.isBlocked || userFound.status === "inactive" || userFound.accountStatus === "inactive") {
+      resolvedUserApprovalStatus = existingUserApproval?.status === "rejected" || userFound.status === "rejected" ? "rejected" : "deactivated";
+    } else if (existingUserApproval?.status) {
+      resolvedUserApprovalStatus = existingUserApproval.status;
+    } else if (userFound.status === "active" || userFound.status === "approved") {
+      resolvedUserApprovalStatus = "approved";
+    } else if (userFound.status === "rejected") {
+      resolvedUserApprovalStatus = "rejected";
+    }
+    if (!userFound.status || userFound.status === "false") {
+      userFound.status = resolvedUserApprovalStatus === "approved" ? "active" : "pending";
+    }
+
+    if (isForgotFlow) {
+      userFound.resetOtpVerified = true;
+      await userFound.save();
+      return res.status(200).json({
+        success: true,
+        message: "OTP verified successfully",
+      });
+    }
+
     userFound.OTP = null;
     userFound.OTPCreatedTime = null;
     await userFound.save();
 
-    const token = jwt.sign({ id: userFound._id }, process.env.JWT_SECRET_KEY, { expiresIn: process.env.JWT_EXPIRES_IN || "7d" });
+    // Ensure Approval record exists in Super Admin approvals collection
+    await Approval.findOneAndUpdate(
+      { email: emailRegex, role: "User" },
+      {
+        $setOnInsert: {
+          role: "User",
+          email: cleanEmail,
+          firstName: userFound.name || userFound.username || cleanEmail.split("@")[0],
+          businessName: userFound.username || cleanEmail.split("@")[0],
+          type: userFound.userType || "student",
+          country: userFound.country || "India",
+          status: resolvedUserApprovalStatus === "approved" ? "approved" : "pending",
+          date: new Date().toLocaleDateString("en-US", {
+            weekday: "short", month: "short", day: "numeric", year: "numeric",
+          }),
+        }
+      },
+      { upsert: true, new: true }
+    ).catch(() => { });
+
+    const token = jwt.sign({ id: userFound._id }, process.env.JWT_SECRET_KEY, { expiresIn: "1d" });
 
     return res.status(200).json({
       success: true,
@@ -443,6 +677,8 @@ const verifyOTP = async (req, res) => {
         id: userFound._id,
         username: userFound.username,
         email: userFound.email,
+        status: userFound.status || "pending",
+        approvalStatus: resolvedUserApprovalStatus,
       },
     });
   } catch (err) {
@@ -458,18 +694,32 @@ const updatePassword = async (req, res) => {
       return res.status(400).json({ success: false, message: "Email, OTP code, and new password are required" });
     }
 
-    const user = await User.findOne({ email: email.toLowerCase() });
+    if (newPassword.length < 10) {
+      return res.status(400).json({ success: false, message: "Password must be at least 10 characters long" });
+    }
+
+    const cleanEmail = (email || "").trim().toLowerCase();
+    const emailRegex = new RegExp(`^${cleanEmail.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&')}$`, 'i');
+    const user = await User.findOne({ email: emailRegex });
     if (!user) return res.status(404).json({ success: false, message: "User not found" });
 
-    if (user.OTP !== code) return res.status(400).json({ success: false, message: "Invalid OTP" });
+    const cleanCode = (code || "").toString().trim();
+    const isCodeMatch = user.OTP && String(user.OTP).trim() === cleanCode;
 
-    if (Date.now() - user.OTPCreatedTime > 5 * 60 * 1000) {
-      return res.status(400).json({ success: false, message: "OTP expired" });
+    if (!isCodeMatch && !user.resetOtpVerified) {
+      return res.status(400).json({ success: false, message: "Invalid OTP. Please enter the correct OTP." });
+    }
+
+    const otpTime = user.OTPCreatedTime ? new Date(user.OTPCreatedTime).getTime() : null;
+    if (otpTime && Date.now() - otpTime > 10 * 60 * 1000) {
+      return res.status(400).json({ success: false, message: "OTP expired. Please request a new verification code." });
     }
 
     user.password = newPassword;
     user.OTP = null;
     user.OTPCreatedTime = null;
+    user.resetOtpVerified = false;
+    user.OTPverified = true;
     await user.save();
 
     return res.status(200).json({ success: true, message: "Password updated successfully" });
@@ -531,18 +781,70 @@ const googleLogin = async (req, res) => {
     const requestedRole = (role === "Accountants" || role === "partner") ? "partner" : "user";
 
     // Check existing records
-    const existingUser = await User.findOne({ email: emailRegex });
-    const existingPartner = await Partner.findOne({ email: emailRegex });
+    let existingUser = await User.findOne({ email: emailRegex });
+    let existingPartner = await Partner.findOne({ email: emailRegex });
 
-    // Handle cross-role warning if account already registered on the opposite role
-    let activeRole = requestedRole;
-    if (requestedRole === "user" && !existingUser && existingPartner) {
-      return res.status(400).json({
-        success: false,
-        code: "REGISTERED_AS_PARTNER",
-        registeredRole: "Partner",
-        message: "This email is registered as a Partner account. Please switch to Partner login."
-      });
+    // Check partner approval status
+    const partnerApproval = existingPartner
+      ? await Approval.findOne({ email: emailRegex, role: "Partner" })
+      : null;
+    const isInternalExistingPartner = Boolean(existingPartner && existingPartner.creationSource === "admin_created");
+    const isPartnerApproved = Boolean(
+      existingPartner &&
+      !existingPartner.isBlocked &&
+      existingPartner.accountStatus !== "inactive" &&
+      partnerApproval?.status !== "rejected" &&
+      partnerApproval?.status !== "deactivated" &&
+      (
+        partnerApproval?.status === "approved" ||
+        isInternalExistingPartner ||
+        (!partnerApproval && existingPartner.accountStatus === "active" && existingPartner.status === true)
+      )
+    );
+
+    // Cross-role handling
+    if (requestedRole === "user" && existingPartner) {
+      if (!isPartnerApproved) {
+        const pStatus = partnerApproval?.status || (existingPartner.accountStatus === "inactive" ? "deactivated" : "pending");
+        return res.status(403).json({
+          success: false,
+          code: pStatus === "rejected" ? "PARTNER_APPROVAL_REJECTED" : pStatus === "deactivated" ? "PARTNER_ACCOUNT_DEACTIVATED" : "PARTNER_APPROVAL_PENDING",
+          approvalStatus: pStatus,
+          reason: partnerApproval?.reason || "",
+          message:
+            pStatus === "rejected"
+              ? `Your Google Partner account was rejected by Super Admin.${partnerApproval?.reason ? " Reason: " + partnerApproval.reason : ""}`
+              : pStatus === "deactivated"
+                ? "Your Google Partner account has been deactivated."
+                : "Your Google Partner account is pending Super Admin approval. Access to both Partner Flow and User Flow is blocked until approved.",
+        });
+      }
+      // If partner IS approved, allow access and work in User Flow
+      if (!existingUser) {
+        const randomPassword = crypto.randomBytes(16).toString("hex");
+        const baseUsername = (name || existingPartner.username || cleanEmail.split("@")[0] || "user").replace(/[^a-zA-Z0-9_]/g, "");
+        const uniqueSuffix = Math.floor(1000 + Math.random() * 9000);
+        const username = `${baseUsername || "user"}_${uniqueSuffix}`;
+
+        existingUser = new User({
+          email: cleanEmail,
+          name: name || existingPartner.firstName || baseUsername,
+          username,
+          usernameLower: username.toLowerCase(),
+          password: randomPassword,
+          profilePicture: picture || existingPartner.logo || "",
+          userType: "user",
+          OTPverified: true,
+          status: "active",
+          accountStatus: "active",
+        });
+        await existingUser.save();
+      } else if (existingUser.status !== "active") {
+        existingUser.status = "active";
+        existingUser.accountStatus = "active";
+        existingUser.OTPverified = true;
+        await existingUser.save();
+      }
     }
 
     if (requestedRole === "partner" && !existingPartner && existingUser) {
@@ -555,7 +857,7 @@ const googleLogin = async (req, res) => {
     }
 
     // Process as USER
-    if (activeRole === "user") {
+    if (requestedRole === "user") {
       let user = existingUser;
 
       if (!user) {
@@ -573,11 +875,31 @@ const googleLogin = async (req, res) => {
           profilePicture: picture || "",
           userType: "user",
           OTPverified: true,
-          status: "active",
+          status: "pending",
         });
 
         await user.save();
         console.log("[OK] Created new Google User:", cleanEmail);
+
+        // CREATE APPROVAL RECORD IN SUPER ADMIN APPROVALS
+        await Approval.findOneAndUpdate(
+          { email: emailRegex, role: "User" },
+          {
+            $setOnInsert: {
+              role: "User",
+              email: cleanEmail,
+              firstName: name || baseUsername,
+              businessName: username,
+              type: "student",
+              country: "India",
+              status: "pending",
+              date: new Date().toLocaleDateString("en-US", {
+                weekday: "short", month: "short", day: "numeric", year: "numeric",
+              }),
+            }
+          },
+          { upsert: true, new: true }
+        ).catch(() => { });
       } else {
         let changed = false;
         if (!user.OTPverified) {
@@ -597,6 +919,29 @@ const googleLogin = async (req, res) => {
         }
       }
 
+      // Award 50 welcome bonus credits for Google Users who haven't received any wallet transactions yet
+      try {
+        const hasAnyTxn = await VaultTransaction.findOne({ email: emailRegex });
+        if (!hasAnyTxn) {
+          const expiresAt = new Date();
+          expiresAt.setDate(expiresAt.getDate() + 14);
+          await VaultTransaction.create({
+            email: cleanEmail,
+            type: "credit",
+            amount: 50,
+            expiresAt,
+            metadata: {
+              type: "welcome_bonus",
+              description: "Welcome Bonus (expires in 14 days)",
+              source: "signup",
+            },
+          });
+          console.log("[OK] Welcome bonus applied for Google User:", cleanEmail);
+        }
+      } catch (bonusErr) {
+        console.error("Google User welcome bonus failed:", bonusErr.message);
+      }
+
       // Restore selectedPath if missing
       if (!user.selectedPath) {
         const latestUserPath = await UserPath.findOne(
@@ -613,13 +958,31 @@ const googleLogin = async (req, res) => {
 
       const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET_KEY, { expiresIn: process.env.JWT_EXPIRES_IN || "7d" });
 
+      const userApproval = await Approval.findOne({ email: emailRegex, role: "User" });
+      let approvalStatus = "pending";
+      if (user.isBlocked || user.status === "inactive" || user.accountStatus === "inactive") {
+        approvalStatus = userApproval?.status === "rejected" || user.status === "rejected" ? "rejected" : "deactivated";
+      } else if (userApproval && userApproval.status) {
+        approvalStatus = userApproval.status;
+      } else if (user.status === "active" || user.status === "approved") {
+        approvalStatus = "approved";
+      } else if (user.status === "rejected") {
+        approvalStatus = "rejected";
+      }
+
+      const isUserProfileCompleted = Boolean(
+        user.profileComplete ||
+        (user.user_level >= 3 && Boolean(user.personality)) ||
+        Boolean(user.name && user.country && user.city && user.school && user.grade && user.curriculum && user.personality)
+      );
+
       logActivityInternal({
         userId: user._id.toString(),
         email: user.email,
         type: "login",
         title: "Logged in via Google",
         desc: `Google Sign-in · ${user.city || "Unknown location"}`,
-      }).catch(() => {});
+      }).catch(() => { });
 
       return res.status(200).json({
         success: true,
@@ -632,7 +995,28 @@ const googleLogin = async (req, res) => {
           username: user.username,
           name: user.name || user.username,
           email: user.email,
-          profilePicture: user.profilePicture,
+          profilePicture: user.profilePicture || "",
+          userType: user.userType || "student",
+          phoneNumber: user.phoneNumber || "",
+          country: user.country || "",
+          state: user.state || "",
+          city: user.city || "",
+          postalCode: user.postalCode || "",
+          school: user.school || "",
+          grade: user.grade || "",
+          curriculum: user.curriculum || "",
+          stream: user.stream || "",
+          performance: user.performance || "",
+          financialSituation: user.financialSituation || "",
+          linkedin: user.linkedin || "",
+          personality: user.personality || "",
+          user_level: user.user_level || 0,
+          profileComplete: isUserProfileCompleted,
+          isProfileCompleted: isUserProfileCompleted,
+          status: user.status || "pending",
+          accountStatus: user.accountStatus || "pending",
+          approvalStatus,
+          rejectionReason: userApproval?.reason || "",
         },
       });
     }
@@ -644,21 +1028,22 @@ const googleLogin = async (req, res) => {
       const randomPassword = crypto.randomBytes(16).toString("hex");
       const baseUsername = (name || cleanEmail.split("@")[0] || "partner").replace(/[^a-zA-Z0-9_]/g, "");
       const nameParts = (name || "").trim().split(/\s+/);
-      const googleFirstName = nameParts[0] || "";
+      const googleFirstName = nameParts[0] || baseUsername;
       const googleLastName = nameParts.slice(1).join(" ") || "";
+      const effectiveBusinessName = name || baseUsername;
 
       partner = new Partner({
         email: cleanEmail,
         username: baseUsername,
-        firstName: googleFirstName,
-        lastName: googleLastName,
+        firstName: "",
+        lastName: "",
         businessName: "",
         password: randomPassword,
         logo: picture || "",
         partnerType: "Distributor",
         userType: "partner",
         OTPverified: true,
-        status: true,
+        status: false,
         accountStatus: "pending",
         creationSource: "self_registered",
         createdBy: "self_registered",
@@ -674,7 +1059,28 @@ const googleLogin = async (req, res) => {
       partner.partnerId = `${prefix}-${code}-${year}-${shortId}`;
       await partner.save();
 
-      console.log("[OK] Created new Google Partner:", cleanEmail);
+      // CREATE APPROVAL RECORD IN SUPER ADMIN APPROVALS
+      await Approval.findOneAndUpdate(
+        { email: emailRegex, role: "Partner" },
+        {
+          $setOnInsert: {
+            role: "Partner",
+            email: cleanEmail,
+            firstName: googleFirstName,
+            lastName: googleLastName,
+            businessName: effectiveBusinessName,
+            type: "Distributor",
+            country: "India",
+            status: "pending",
+            date: new Date().toLocaleDateString("en-US", {
+              weekday: "short", month: "short", day: "numeric", year: "numeric",
+            }),
+          }
+        },
+        { upsert: true, new: true }
+      );
+
+      console.log("[OK] Created new Google Partner with Pending Approval:", cleanEmail);
     } else {
       let changed = false;
       if (!partner.OTPverified) {
@@ -683,11 +1089,6 @@ const googleLogin = async (req, res) => {
       }
       if (!partner.logo && picture) {
         partner.logo = picture;
-        changed = true;
-      }
-      // If previous bug auto-filled businessName to username and profile is still incomplete, reset it
-      if (partner.businessName === partner.username && (!partner.website || !partner.city)) {
-        partner.businessName = "";
         changed = true;
       }
       if (changed) {
@@ -705,15 +1106,57 @@ const googleLogin = async (req, res) => {
     const token = jwt.sign({ id: partner._id }, process.env.JWT_SECRET_KEY, { expiresIn: process.env.JWT_EXPIRES_IN || "7d" });
 
     const isInternal = partner.creationSource === "admin_created";
-    const approval = await Approval.findOne({ email: partner.email.toLowerCase().trim() });
-    const profileCreated = Boolean(partner.businessName && partner.website && (partner.street || partner.city || partner.firstName));
+    let approval = await Approval.findOne({ email: emailRegex, role: "Partner" });
 
-    let approvalStatus = "not_submitted";
-    if (isInternal) {
-      approvalStatus = "approved";
-    } else if (approval) {
-      approvalStatus = approval.status || "pending";
+    // If no approval record exists in Super Admin approvals yet, create it with pending status so it displays in Super Admin flow
+    if (!approval && !isInternal) {
+      approval = await Approval.create({
+        role: "Partner",
+        email: cleanEmail,
+        firstName: partner.firstName || partner.username || cleanEmail.split("@")[0],
+        lastName: partner.lastName || "",
+        businessName: partner.businessName || partner.username || cleanEmail.split("@")[0],
+        type: partner.partnerType || "Distributor",
+        country: partner.country || "India",
+        status: partner.accountStatus === "active" && partner.status === true ? "approved" : "pending",
+        date: new Date().toLocaleDateString("en-US", {
+          weekday: "short", month: "short", day: "numeric", year: "numeric",
+        }),
+      }).catch(() => { });
     }
+
+    let approvalStatus = "pending";
+    if (partner.isBlocked || partner.accountStatus === "inactive") {
+      approvalStatus = approval?.status === "rejected" ? "rejected" : "deactivated";
+    } else if (isInternal) {
+      approvalStatus = "approved";
+    } else if (approval && approval.status) {
+      approvalStatus = approval.status;
+    } else if (partner.accountStatus === "active" && partner.status === true) {
+      approvalStatus = "approved";
+    }
+
+    // Sync partner document status strictly with Super Admin approvalStatus
+    let needPartnerSave = false;
+    if (approvalStatus === "approved" && !partner.isBlocked) {
+      if (partner.accountStatus !== "active") { partner.accountStatus = "active"; needPartnerSave = true; }
+      if (!partner.status) { partner.status = true; needPartnerSave = true; }
+    } else if (approvalStatus === "rejected" || approvalStatus === "deactivated") {
+      if (partner.accountStatus !== "inactive") { partner.accountStatus = "inactive"; needPartnerSave = true; }
+      if (partner.status !== false) { partner.status = false; needPartnerSave = true; }
+    } else {
+      if (partner.accountStatus !== "pending") { partner.accountStatus = "pending"; needPartnerSave = true; }
+      if (partner.status !== false) { partner.status = false; needPartnerSave = true; }
+    }
+    if (needPartnerSave) {
+      await partner.save();
+    }
+
+    const profileCreated = Boolean(
+      approvalStatus === "approved" ||
+      (partner.businessName && partner.businessName.trim() !== "" &&
+        Boolean(partner.firstName || partner.city || partner.street || partner.website || partner.phone || partner.phoneNumber))
+    );
 
     return res.status(200).json({
       success: true,
@@ -732,12 +1175,24 @@ const googleLogin = async (req, res) => {
         logo: partner.logo || picture || "",
         email: partner.email,
         partnerType: partner.partnerType || "Distributor",
+        type: partner.partnerType || "Distributor",
+        phone: partner.phone || partner.phoneNumber || "",
+        phoneNumber: partner.phone || partner.phoneNumber || "",
+        country: partner.country || "",
+        city: partner.city || "",
+        state: partner.state || "",
+        street: partner.street || "",
+        pincode: partner.pincode || "",
+        yourPosition: partner.yourPosition || "",
+        description: partner.description || "",
+        website: partner.website || "",
         creationSource: partner.creationSource || "self_registered",
         mustChangePassword: false,
-        accountStatus: partner.isBlocked ? "inactive" : (partner.accountStatus || "pending"),
+        accountStatus: partner.accountStatus || "pending",
         profileCreated,
         approvalStatus,
-        status: approvalStatus,
+        rejectionReason: approval?.reason || "",
+        status: approvalStatus === "approved",
       },
     });
 

@@ -38,6 +38,46 @@ const PathPage = () => {
       setLoading(true);
       setError(null);
 
+      // Enforce live Superadmin approval before displaying protected path views
+      try {
+        if (isPartnerFlow) {
+          const pRaw = localStorage.getItem("partner");
+          const partner = pRaw ? JSON.parse(pRaw) : null;
+          const pEmail = partner?.email || localStorage.getItem("loginEmail");
+          if (!pEmail) { navigate("/login", { replace: true }); return; }
+          if (partner?.creationSource !== "admin_created") {
+            let pStatus = partner?.approvalStatus || "pending";
+            try {
+              const res = await axios.get(`${BASE_URL}/api/approvals/status?email=${encodeURIComponent(pEmail)}&role=Partner`);
+              if (res.data?.data?.status) pStatus = res.data.data.status;
+            } catch (_) {}
+            if (pStatus !== "approved") {
+              navigate("/dashboard/accountants/home", { replace: true });
+              return;
+            }
+          }
+        } else {
+          const uRaw = localStorage.getItem("user");
+          const user = uRaw ? JSON.parse(uRaw) : null;
+          const uEmail = user?.email || user?.user?.email || localStorage.getItem("loginEmail");
+          if (!localStorage.getItem("adminuser")) {
+            if (!uEmail) { navigate("/login", { replace: true }); return; }
+            let uStatus = user?.approvalStatus || user?.user?.approvalStatus || "pending";
+            try {
+              const res = await axios.get(`${BASE_URL}/api/approvals/status?email=${encodeURIComponent(uEmail)}&role=User`);
+              if (res.data?.data?.status) uStatus = res.data.data.status;
+            } catch (_) {}
+            if (uStatus !== "approved") {
+              navigate("/dashboard/users/home", { replace: true });
+              return;
+            }
+          }
+        }
+      } catch {
+        navigate("/login", { replace: true });
+        return;
+      }
+
       const pathId = id || localStorage.getItem("selectedPathId");
       if (!pathId) {
         setError("No path selected.");
@@ -49,13 +89,26 @@ const PathPage = () => {
         const pathRes = await axios.get(`${BASE_URL}/api/paths/viewpath/${pathId}`);
         setPathName(pathRes?.data?.data?.nameOfPath || "Untitled Path");
 
-        const stepsRes = await axios.get(`${BASE_URL}/api/steps/get`, {
-          params: { path_id: pathId },
-        });
+        let stepsList = [];
+        try {
+          const userStepsRes = await axios.get(`${BASE_URL}/api/userpaths/steps`, {
+            params: { pathId },
+          });
+          if (Array.isArray(userStepsRes?.data?.data?.steps)) {
+            stepsList = userStepsRes.data.data.steps;
+          }
+        } catch (_) {}
 
-        const sorted = (stepsRes?.data?.data || []).sort(
-          (a, b) => (a.step_order || 0) - (b.step_order || 0)
-        );
+        if (!stepsList.length) {
+          const stepsRes = await axios.get(`${BASE_URL}/api/steps/get`, {
+            params: { path_id: pathId },
+          });
+          stepsList = stepsRes?.data?.data || [];
+        }
+
+        const sorted = (stepsList || [])
+          .filter((s) => s.status === "active")
+          .sort((a, b) => (a.step_order || 0) - (b.step_order || 0));
         setSteps(sorted);
       } catch (err) {
         setError("Failed to fetch path details.");
@@ -133,15 +186,22 @@ const PathPage = () => {
                     <div style={{
                       marginTop: "auto",
                       paddingTop: 12,
-                      fontSize: "0.74rem",
+                      fontSize: "0.82rem",
                       fontWeight: 600,
                       color: "#6c5ce7",
                       background: "rgba(108,92,231,0.07)",
                       borderRadius: 8,
-                      display: "inline-block",
-                      padding: "4px 10px",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 5,
+                      padding: "8px 20px",
+                      minHeight: 36,
+                      border: "1px solid rgba(108,92,231,0.16)",
+                      borderRadius: 10,
+                      fontSize: "0.95rem",
+                      boxShadow: "0 1px 4px rgba(108, 92, 231, 0.08)",
                     }}>
-                      <SvgClock size={14} /> {duration}
+                      <SvgClock size={15} /> {duration}
                     </div>
                   )}
                 </motion.div>

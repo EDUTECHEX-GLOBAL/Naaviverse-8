@@ -110,11 +110,11 @@ const sendNotificationMail = async (email, subject, message, attachments = []) =
 
   const defaultAttachments = attachments ? [...attachments] : [];
   if (message && message.includes("cid:naavi_logo") && !defaultAttachments.some(a => a.cid === "naavi_logo")) {
-    const logoPath = path.join(__dirname, "../utils/naavi_final_logo2.png");
-    if (fs.existsSync(logoPath)) {
+    const naaviLogo = path.join(__dirname, "../utils/naavi_final_logo2.png");
+    if (fs.existsSync(naaviLogo)) {
       defaultAttachments.push({
         filename: "naavi_logo.png",
-        path: logoPath,
+        path: naaviLogo,
         cid: "naavi_logo",
       });
     }

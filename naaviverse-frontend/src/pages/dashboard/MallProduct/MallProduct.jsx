@@ -1,5 +1,5 @@
-import React from "react";
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
+import axios from "axios";
 import "./malls.scss";
 import { useNavigate } from "react-router-dom";
 import CoinComponent from "./CoinComponent";
@@ -10,29 +10,53 @@ import searchic from "../../../static/images/dashboard/searchic.svg";
 import downarrow from "../../../static/images/dashboard/downarrow.svg";
 import profile from "../../../static/images/dashboard/profile.svg";
 
+const BASE_URL = process.env.REACT_APP_API_BASE_URL;
+
 const MallProduct = () => {
   let navigate = useNavigate();
   const { index, setIndex, buy, setBuy, mallCoindata, setfilteredcoins } =
     useStore();
   const [showDrop, setShowDrop] = useState(false);
   const [searchservice, setSearchservice] = useState("");
+  const [accessChecked, setAccessChecked] = useState(false);
 
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem("user");
-      const parsed = raw ? JSON.parse(raw) : null;
-      const status = parsed?.approvalStatus || parsed?.user?.approvalStatus;
-      if (status !== "approved") {
-        navigate("/dashboard/users/profile", { replace: true });
-        return;
+    let mounted = true;
+    const verifyAccess = async () => {
+      try {
+        const raw = localStorage.getItem("user");
+        const parsed = raw ? JSON.parse(raw) : null;
+        const email = parsed?.email || parsed?.user?.email || localStorage.getItem("loginEmail");
+        if (!parsed || !email) {
+          navigate("/login", { replace: true });
+          return;
+        }
+        let status = parsed?.approvalStatus || parsed?.user?.approvalStatus || "pending";
+        try {
+          const res = await axios.get(`${BASE_URL}/api/approvals/status?email=${encodeURIComponent(email)}&role=User`);
+          if (res.data?.data?.status) {
+            status = res.data.data.status;
+            localStorage.setItem("user", JSON.stringify({ ...parsed, approvalStatus: status }));
+          }
+        } catch (_) {}
+        if (status !== "approved") {
+          navigate("/dashboard/users/home", { replace: true });
+          return;
+        }
+        if (mounted) {
+          setAccessChecked(true);
+          let product = localStorage.getItem("product");
+          setIndex(JSON.parse(product));
+        }
+      } catch {
+        navigate("/login", { replace: true });
       }
-    } catch {
-      navigate("/dashboard/users/profile", { replace: true });
-      return;
-    }
-    let product = localStorage.getItem("product");
-    setIndex(JSON.parse(product));
+    };
+    verifyAccess();
+    return () => { mounted = false; };
   }, [setIndex, navigate]);
+
+  if (!accessChecked) return null;
 
   function filterItem(text) {
     let filterItem = mallCoindata?.filter((eachitem) => {

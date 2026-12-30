@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
 // import { useNavigate } from "react-router-dom";
 import axios from "axios";
+import { toast, ToastContainer } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
 import AccDashsidebar from "../../components/accDashsidebar/accDashsidebar";
 import "./ServicesListPage.scss";
 import { useNavigate, useLocation } from "react-router-dom";
@@ -19,13 +21,43 @@ const location = useLocation();
   const [deletingService, setDeletingService] = useState(null);
 
  useEffect(() => {
-  if (location.state?.attachedServices) {
-    setServices(location.state.attachedServices);
-    setLoading(false);
-  } else {
-    fetchServices();
-  }
-}, []);
+  let mounted = true;
+  const verifyAndLoad = async () => {
+    try {
+      const raw = localStorage.getItem("partner");
+      const partner = raw ? JSON.parse(raw) : null;
+      const email = partner?.email || localStorage.getItem("loginEmail");
+      if (!email) {
+        navigate("/login", { replace: true });
+        return;
+      }
+      if (partner?.creationSource !== "admin_created") {
+        let liveStatus = partner?.approvalStatus || "pending";
+        try {
+          const base = process.env.REACT_APP_API_BASE_URL || "";
+          const res = await axios.get(`${base}/api/approvals/status?email=${encodeURIComponent(email)}&role=Partner`);
+          if (res.data?.data?.status) liveStatus = res.data.data.status;
+        } catch (_) {}
+        if (liveStatus !== "approved") {
+          navigate("/dashboard/accountants/home", { replace: true });
+          return;
+        }
+      }
+    } catch {
+      navigate("/login", { replace: true });
+      return;
+    }
+    if (!mounted) return;
+    if (location.state?.attachedServices) {
+      setServices(location.state.attachedServices);
+      setLoading(false);
+    } else {
+      fetchServices();
+    }
+  };
+  verifyAndLoad();
+  return () => { mounted = false; };
+}, [navigate]);
 
   /* ================= FETCH SERVICES ================= */
 
@@ -81,7 +113,7 @@ const location = useLocation();
       );
     } catch (err) {
       console.error("Error removing service from step:", err);
-      alert("Failed to remove service from step");
+      toast.error("Failed to remove service from step");
     } finally {
       setRemovingStep(null);
     }
@@ -111,7 +143,7 @@ const location = useLocation();
       }
     } catch (err) {
       console.error("Error deleting service:", err);
-      alert("Failed to delete service");
+      toast.error("Failed to delete service");
     } finally {
       setDeletingService(null);
     }
@@ -121,10 +153,15 @@ const location = useLocation();
 
   const formatPrice = (service) => {
     if (!service.billing_cycle) return "Free";
+    const clean = (val) => {
+      if (!val && val !== 0) return "";
+      const s = String(val).trim().replace(/^\$+/, "").trim();
+      return s.startsWith("₹") ? s : `₹${s}`;
+    };
     if (service.billing_cycle.monthly?.price)
-      return `$${service.billing_cycle.monthly.price}/mo`;
+      return `${clean(service.billing_cycle.monthly.price)}/mo`;
     if (service.billing_cycle.lifetime?.price)
-      return `$${service.billing_cycle.lifetime.price}`;
+      return clean(service.billing_cycle.lifetime.price);
     return "Free";
   };
 

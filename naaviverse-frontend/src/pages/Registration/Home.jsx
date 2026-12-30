@@ -9,6 +9,8 @@ import tickMarkValid from "./tickMarkValid.svg";
 import { ApplyWelcomeBonus } from "../../views/inner-pages/pages/services/wallet";
 import { validateEmail } from "../../utils/emailValidator";
 import { SvgCheck } from "../../utils/SvgIcons";
+import { toast, ToastContainer } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
 
 const BASE_URL = process.env.REACT_APP_API_BASE_URL;
 
@@ -172,6 +174,9 @@ const NewHomePage = () => {
   const [loading, setLoading] = useState(false);
   const [signupRole, setSignupRole] = useState("");
   const [showPassReq, setShowPassReq] = useState(false);
+  const [resendCountdown, setResendCountdown] = useState(60);
+  const [resendLoading, setResendLoading] = useState(false);
+  const [resendSuccess, setResendSuccess] = useState("");
 
   const [validations, setValidations] = useState({
     capitalLetter: false,
@@ -244,6 +249,59 @@ const NewHomePage = () => {
     });
   };
 
+  // ── Resend OTP Countdown Timer ──
+  useEffect(() => {
+    let timer;
+    if (currentForm.showOtp && resendCountdown > 0) {
+      timer = setInterval(() => {
+        setResendCountdown((prev) => (prev > 0 ? prev - 1 : 0));
+      }, 1000);
+    }
+    return () => clearInterval(timer);
+  }, [currentForm.showOtp, resendCountdown]);
+
+  const handleResendRegistrationOtp = async () => {
+    if (resendCountdown > 0 || resendLoading) return;
+    setResendLoading(true);
+    setResendSuccess("");
+
+    const signupUrl = isUser
+      ? `${BASE_URL}/api/auth/signup`
+      : `${BASE_URL}/api/partner/signup`;
+
+    const cleanEmail = (currentForm.userEmail || "").trim().toLowerCase();
+    const cleanUser = (currentForm.userName || "").trim();
+
+    const payload = isUser
+      ? {
+        username: cleanUser,
+        email: cleanEmail,
+        password: currentForm.userPassword,
+      }
+      : {
+        username: cleanUser,
+        email: cleanEmail,
+        password: currentForm.userPassword,
+        partnerType: currentForm.partnerType,
+      };
+
+    try {
+      const { data } = await axios.post(signupUrl, payload);
+      setResendLoading(false);
+      if (data.success) {
+        setResendCountdown(60);
+        updateCurrentForm({ wrongOtp: false, userOtp: "" });
+        setResendSuccess("A new code has been sent to your email.");
+        setTimeout(() => setResendSuccess(""), 4000);
+      } else {
+        updateCurrentForm({ errorMessage: data?.message || "Failed to resend code." });
+      }
+    } catch (err) {
+      setResendLoading(false);
+      updateCurrentForm({ errorMessage: err.response?.data?.message || "Error resending code." });
+    }
+  };
+
   const handleCreateAccount = () => {
     const emailVal = validateEmail(currentForm.userEmail);
     if (!emailVal.isValid) {
@@ -252,7 +310,7 @@ const NewHomePage = () => {
     }
 
     if (isPartner && !currentForm.partnerType) {
-      alert("Please select a Partner Type.");
+      updateCurrentForm({ errorMessage: "Please select a Partner Type to continue." });
       return;
     }
 
@@ -354,6 +412,8 @@ const NewHomePage = () => {
       .then(({ data }) => {
         setLoading(false);
         if (data.success) {
+          setResendCountdown(60);
+          setResendSuccess("");
           updateCurrentForm({ showOtp: true, wrongOtp: false });
         } else {
           updateCurrentForm({ errorMessage: data?.message || "Signup failed." });
@@ -401,6 +461,7 @@ const NewHomePage = () => {
   };
 
   const confirmEmail = () => {
+    setLoading(true);
     const verifyOtpUrl = isUser
       ? `${BASE_URL}/api/auth/verifyotp`
       : `${BASE_URL}/api/partner/verifyotp`;
@@ -417,18 +478,73 @@ const NewHomePage = () => {
     })
       .then(({ data }) => {
         if (data.success) {
+          if (data.token) {
+            localStorage.setItem("authToken", data.token);
+          }
+          localStorage.setItem("loginEmail", cleanEmail);
+
           if (isUser) {
+            const userPayload = data.user || {
+              email: cleanEmail,
+              username: cleanUser,
+              status: "pending",
+              approvalStatus: "pending",
+            };
+            const fullUser = {
+              ...userPayload,
+              user: userPayload,
+              approvalStatus: userPayload.approvalStatus || "pending",
+              isProfileCompleted: false,
+              profileComplete: false,
+            };
+            localStorage.setItem("userType", "user");
+            localStorage.setItem("user", JSON.stringify(fullUser));
+            localStorage.removeItem("partner");
+            localStorage.removeItem("userProfile");
+            [
+              "selectedPathId", "selectedPathName", "selectedPathSteps",
+              "selectedPathCountry", "selectedPathUniversity", "selectedPathPathway",
+              "selectedPathCountryForId", "selectedPathOwner"
+            ].forEach((k) => localStorage.removeItem(k));
+
             ApplyWelcomeBonus(cleanEmail)
               .then(() => console.log("Welcome bonus applied"))
               .catch((err) => console.error("Welcome bonus failed:", err.message));
+
+            navigate("/dashboard/users/profile", { replace: true });
+          } else {
+            const partnerPayload = data.partner || {
+              email: cleanEmail,
+              username: cleanUser,
+              partnerType: currentForm.partnerType,
+              status: false,
+              accountStatus: "pending",
+              approvalStatus: "pending",
+            };
+            localStorage.setItem("userType", "partner");
+            localStorage.setItem("partner", JSON.stringify({
+              ...partnerPayload,
+              approvalStatus: partnerPayload.approvalStatus || "pending",
+              profileCreated: false,
+              mustChangePassword: false,
+            }));
+            localStorage.removeItem("user");
+            localStorage.removeItem("userProfile");
+
+            navigate("/dashboard/accountants/profile", { replace: true });
           }
-          navigate(`/login?role=${signupRole}`);
         } else {
+          setLoading(false);
           updateCurrentForm({ wrongOtp: true });
+          const msg = data?.message || "Invalid OTP. Please enter the correct OTP.";
+          toast.error(msg);
         }
       })
-      .catch(() => {
+      .catch((err) => {
+        setLoading(false);
         updateCurrentForm({ wrongOtp: true });
+        const errMsg = err.response?.data?.message || "Invalid OTP. Please enter the correct OTP.";
+        toast.error(errMsg);
       });
   };
 
@@ -483,9 +599,9 @@ const NewHomePage = () => {
     const redirectUri = encodeURIComponent(`${window.location.origin}/login`);
 
     if (!clientId) {
-      alert(
-        "Google Client ID is missing.\n\nPlease add REACT_APP_GOOGLE_CLIENT_ID=<your-google-client-id> to your .env file."
-      );
+      updateCurrentForm({
+        errorMessage: "Google Client ID is missing. Please add REACT_APP_GOOGLE_CLIENT_ID to your .env file."
+      });
       return;
     }
 
@@ -496,10 +612,11 @@ const NewHomePage = () => {
 
   return (
     <div className='regContainer'>
+      <ToastContainer position="top-right" autoClose={3000} />
       {/* ── LEFT HERO PANEL (Logo above image in both desktop and mobile) ── */}
       <div className='regleftside'>
         <div className="auth-hero-header">
-          <img src={logo} alt="SkillNaav" className="auth-hero-logo" onClick={() => navigate("/")} />
+          <img src={logo} alt="Naaviverse" className="auth-hero-logo" onClick={() => navigate("/")} />
         </div>
         <div className="hero-visual-area">
           <img src={signupHero} alt="Join Naaviverse" className="hero-bg" />
@@ -811,7 +928,7 @@ const NewHomePage = () => {
               {showPassReq ? "Hide" : "View"} Password Requirements
             </div>
 
-            {showPassReq && (
+            {(showPassReq || (currentForm.userPassword && currentForm.userPassword.length > 0)) && (
               <div className='passreqCard'>
                 <div>{validations.capitalLetter ? <img src={tickMarkValid} alt="Valid" /> : <img src={tickMark} alt="Pending" />} One Capital Letter</div>
                 <div>{validations.specialCharacter ? <img src={tickMarkValid} alt="Valid" /> : <img src={tickMark} alt="Pending" />} One Special Character</div>
@@ -824,7 +941,7 @@ const NewHomePage = () => {
               <>
                 <div className="otpHelperText">
                   {currentForm.wrongOtp
-                    ? <span className="otpError">Incorrect code. Please check and try again.</span>
+                    ? <span className="otpError">Invalid OTP. Please enter the correct OTP.</span>
                     : "We've sent a verification code to your email. Please enter it below."
                   }
                 </div>
@@ -834,9 +951,48 @@ const NewHomePage = () => {
                     type="text"
                     placeholder='Enter 6-digit code'
                     value={currentForm.userOtp}
-                    onChange={e => updateCurrentForm({ userOtp: e.target.value })}
+                    onPaste={(e) => {
+                      e.preventDefault();
+                      const pasted = (e.clipboardData || window.clipboardData)?.getData("text") || "";
+                      const cleanDigits = pasted.replace(/[^0-9]/g, "").slice(0, 6);
+                      updateCurrentForm({ userOtp: cleanDigits });
+                    }}
+                    onChange={e => {
+                      const cleanDigits = e.target.value.replace(/[^0-9]/g, "").slice(0, 6);
+                      updateCurrentForm({ userOtp: cleanDigits });
+                    }}
                     maxLength={6}
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
                   />
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "10px", marginBottom: "6px", fontSize: "13px" }}>
+                  {resendSuccess ? (
+                    <span style={{ color: "#16a34a", fontSize: "12px", fontWeight: "600" }}>{resendSuccess}</span>
+                  ) : <span></span>}
+                  {resendCountdown > 0 ? (
+                    <span style={{ color: "#64748b", fontSize: "12.5px" }}>
+                      Resend code in <strong style={{ color: "#0d9488" }}>00:{resendCountdown < 10 ? `0${resendCountdown}` : resendCountdown}</strong>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleResendRegistrationOtp}
+                      disabled={resendLoading}
+                      style={{
+                        background: "none",
+                        border: "none",
+                        color: "#0d9488",
+                        fontWeight: "600",
+                        cursor: "pointer",
+                        padding: "0",
+                        textDecoration: "underline",
+                        fontSize: "12.5px"
+                      }}
+                    >
+                      {resendLoading ? "Sending..." : "Didn't receive code? Resend OTP"}
+                    </button>
+                  )}
                 </div>
               </>
             )}
@@ -844,9 +1000,18 @@ const NewHomePage = () => {
             <button
               type="submit"
               disabled={currentForm.showOtp ? (!currentForm.userOtp || currentForm.userOtp.trim().length === 0 || loading) : (!isFormValid || loading)}
-              className={`nextStep ${(currentForm.showOtp ? (currentForm.userOtp && currentForm.userOtp.trim().length > 0 && !loading) : (isFormValid && !loading)) ? "" : "disabled"}`}
+              className={`nextStep ${(currentForm.showOtp ? (currentForm.userOtp && currentForm.userOtp.trim().length > 0 && !loading) : (isFormValid && !loading)) ? "" : "disabled"} ${loading ? "loading" : ""}`}
             >
-              {loading ? "Creating Account..." : currentForm.showOtp ? "Verify & Continue" : "Create Account"}
+              {loading ? (
+                <span className="btn-loading-content">
+                  <span className="btn-spinner" />
+                  <span>{currentForm.showOtp ? "Verifying..." : "Creating Account..."}</span>
+                </span>
+              ) : currentForm.showOtp ? (
+                "Verify & Continue"
+              ) : (
+                "Create Account"
+              )}
             </button>
           </form>
 

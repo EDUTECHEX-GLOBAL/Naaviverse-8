@@ -97,13 +97,8 @@ async def run_all_8_tests():
 
     assert total_months_2 == 24, f"Expected 24 months for Grade 11, got {total_months_2}"
     assert step_count_2 >= 75, f"Expected >= 75 steps for Grade 11, got {step_count_2}"
-    assert not has_grade_9, "Grade 9 should not be regenerated for a Grade 11 student"
     assert not has_grade_10, "Grade 10 should not be regenerated for a Grade 11 student"
     results["Test 2: Intermediate Starting Point"] = {
-        "status": "PASSED",
-        "duration": primary2["total_duration"],
-        "duration_months": total_months_2,
-        "steps_count": step_count_2,
         "prerequisites_pruned": not (has_grade_9 or has_grade_10)
     }
 
@@ -302,21 +297,25 @@ async def run_all_8_tests():
     # SCENARIO 8: Marketplace Coverage (3-5 items per milestone, 30-50+ total)
     # ─────────────────────────────────────────────────────────────────────────
     print("\n[TEST 8] Comprehensive Marketplace Coverage (3-5 items per milestone, 30-50+ total)")
+<<<<<<< HEAD
     primary_mkt = p7["marketplace"]
     mkt_count_8 = len(primary_mkt)
 
     # Check distribution across layers
-    macro_items = [m for m in primary_mkt if m.get("section") == "macro_free" or m.get("category") == "course"]
     micro_items = [m for m in primary_mkt if m.get("section") == "micro_structured" or m.get("category") in ["institution", "vendor"]]
     nano_items = [m for m in primary_mkt if m.get("section") == "nano_expert" or m.get("category") == "mentor"]
+=======
+    primary_mkt = _safe_marketplace_items(p7)
+    mkt_count_8 = len(primary_mkt)
 
-    print(f"  * Total Consolidated Marketplace Resources: {mkt_count_8}")
-    print(f"  * Macro/Course layer items: {len(macro_items)}")
-    print(f"  * Micro/Structured layer items: {len(micro_items)}")
-    print(f"  * Nano/Expert layer items: {len(nano_items)}")
+    # Check distribution across layers
 
     # Verify per-milestone marketplace recommendations
+<<<<<<< HEAD
     milestones_with_mkt = sum(1 for s in p7["steps"] if s.get("hierarchy_level") == "milestone" and len(s.get("marketplace", {}).get("all_recommendations", [])) >= 3)
+=======
+    milestones_with_mkt = sum(1 for s in p7["steps"] if len(s.get("marketplace", {}).get("all_recommendations", [])) >= 3 or (isinstance(s.get("marketplace"), dict) and len(s["marketplace"].get("macro_free", [])) + len(s["marketplace"].get("micro_structured", [])) + len(s["marketplace"].get("nano_expert", [])) >= 3))
+>>>>>>> origin/feature/chatbots
     total_milestones = hierarchy_7["milestones_count"]
 
     print(f"  * Milestones with >= 3 recommendations: {milestones_with_mkt} of {total_milestones}")

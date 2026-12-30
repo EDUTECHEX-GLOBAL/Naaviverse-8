@@ -48,16 +48,9 @@ try:
     from rapidfuzz import fuzz
 except ImportError:
     rapidfuzz = None
-    fuzz = None
 
 from task_registry import (
     GlobalTaskRegistry,
-    extract_action_and_topic,
-    normalize_text_fingerprint,
-)
-from uniqueness_models import (
-    CandidateDuplicatePair,
-    DescriptionDefect,
     DuplicateClassification,
     MarketplaceDuplicate,
     RecurrencePolicy,
@@ -231,10 +224,7 @@ class NearDuplicateDetector:
 
     # 2. Bi-Gram Sequence Overlap (n=2):
     #      Dice_2(A, B) = |BiGrams(A) cap BiGrams(B)| / |BiGrams(A) cup BiGrams(B)|
-    #    Captures contiguous phrasing and word order similarity.
-    @classmethod
-    def ngram_overlap(cls, text_a: str, text_b: str, n: int = 2) -> float:
-        words_a = cls.get_content_tokens(text_a)
+=======
         words_b = cls.get_content_tokens(text_b)
         if len(words_a) < n or len(words_b) < n:
             return cls.token_jaccard(text_a, text_b)
@@ -259,10 +249,7 @@ class NearDuplicateDetector:
 
     # 4. Composite Lexical Formula:
     #      Lexical_Sim = (0.45 * edit_ratio) + (0.35 * jaccard) + (0.20 * bigram_overlap)
-    #    Weights prioritize fuzzy character alignment (45%) and token sets (35%) over raw n-grams (20%).
-    @classmethod
-    def compute_similarity(cls, text_a: str, text_b: str) -> float:
-        """Composite lexical score combining content Jaccard, n-gram overlap, and fuzzy token-sort ratio."""
+=======
         # Fast disjoint filter: if no common tokens and length difference > 15 chars, cannot be duplicates
         set_a = cls.get_token_set(text_a)
         set_b = cls.get_token_set(text_b)
@@ -313,18 +300,28 @@ class SemanticSimilarityService:
                 self._st_model = None
         return self._st_model
 
+<<<<<<< HEAD
     def build_vector(self, text: str) -> np.ndarray:
+=======
+    def build_vector(self, text: str) -> Any:
         """Constructs a normalized dense/subword TF-IDF embedding vector."""
-        cache_key = normalize_text_fingerprint(text)
-        if cache_key in self._vector_cache:
-            return self._vector_cache[cache_key]
 
         st = self._get_st_model()
         if st is not None:
             try:
+<<<<<<< HEAD
                 vec = st.encode(text, convert_to_numpy=True)
                 norm = np.linalg.norm(vec)
                 vec = vec / norm if norm > 0 else vec
+=======
+                vec = st.encode(text, convert_to_numpy=(np is not None))
+                if np is not None and isinstance(vec, np.ndarray):
+                    norm = np.linalg.norm(vec)
+                    vec = vec / norm if norm > 0 else vec
+                else:
+                    norm = math.sqrt(sum(float(x) * float(x) for x in vec))
+                    vec = [float(x) / norm for x in vec] if norm > 0 else vec
+>>>>>>> origin/feature/chatbots
                 self._vector_cache[cache_key] = vec
                 return vec
             except Exception:
@@ -332,7 +329,14 @@ class SemanticSimilarityService:
 
         # High-precision subword + character n-gram hashing vectorizer (256-dim)
         DIM = 256
+<<<<<<< HEAD
         vec = np.zeros(DIM, dtype=np.float32)
+=======
+        if np is not None:
+            vec = np.zeros(DIM, dtype=np.float32)
+        else:
+            vec = [0.0] * DIM
+>>>>>>> origin/feature/chatbots
         words = cache_key.split()
 
         # Word unigrams and character 3-grams
@@ -346,9 +350,20 @@ class SemanticSimilarityService:
             idx = int(hashlib.md5(t.encode("utf-8")).hexdigest(), 16) % DIM
             vec[idx] += 1.0
 
+<<<<<<< HEAD
         norm = np.linalg.norm(vec)
         if norm > 0:
             vec = vec / norm
+=======
+        if np is not None and isinstance(vec, np.ndarray):
+            norm = np.linalg.norm(vec)
+            if norm > 0:
+                vec = vec / norm
+        else:
+            norm = math.sqrt(sum(x * x for x in vec))
+            if norm > 0:
+                vec = [x / norm for x in vec]
+>>>>>>> origin/feature/chatbots
         self._vector_cache[cache_key] = vec
         return vec
 
@@ -364,8 +379,16 @@ class SemanticSimilarityService:
         vec_a = self.build_vector(text_a)
         vec_b = self.build_vector(text_b)
 
+<<<<<<< HEAD
         sim = float(np.dot(vec_a, vec_b))
         return max(0.0, min(1.0, round(sim, 4)))
+=======
+        if np is not None and isinstance(vec_a, np.ndarray) and isinstance(vec_b, np.ndarray):
+            sim = float(np.dot(vec_a, vec_b))
+        else:
+            sim = sum(float(a) * float(b) for a, b in zip(vec_a, vec_b))
+        return max(0.0, min(1.0, round(float(sim), 4)))
+>>>>>>> origin/feature/chatbots
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -422,6 +445,7 @@ class TaskIdentityEvaluator:
 
         return False
 
+<<<<<<< HEAD
     # MATHEMATICAL STRUCTURED OVERLAP FORMULA:
     # -------------------------------------------------------------------------
     #   Structured_Overlap = (0.40 * topic_sim) + (0.25 * action_match) + (0.20 * deliv_sim) + (0.15 * level_match)
@@ -437,6 +461,8 @@ class TaskIdentityEvaluator:
     # different action ('Study' vs 'Solve', action_match=0.0), and different deliverables
     # (notes vs 50 problems, deliv_sim=0.20 -> 0.04) and same hierarchy level (0.15):
     #   Structured_Overlap = 0.40 + 0.00 + 0.04 + 0.15 = 0.59 (Classified as DISTINCT PROGRESSION, not duplicate).
+=======
+>>>>>>> origin/feature/chatbots
     @classmethod
     def evaluate_structured_overlap(cls, task_a: TaskIdentity, task_b: TaskIdentity) -> Tuple[float, List[str], List[str]]:
         """

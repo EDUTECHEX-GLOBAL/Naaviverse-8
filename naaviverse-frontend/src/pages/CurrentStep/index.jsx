@@ -14,7 +14,7 @@ import { SvgClose, SvgCheck } from "../../utils/SvgIcons";
 const BASE_URL = process.env.REACT_APP_API_BASE_URL;
 
 const LAYER_COST_FREEMIUM = { micro: 2, nano: 4 };
-const LAYER_COST_SUBSCRIBER = { micro: 5, nano: 10 };
+const LAYER_COST_SUBSCRIBER = { micro: 2, nano: 4 };
 
 const PLAN_META = {
   standard: { label: "Standard", credits: 100, monthlyPrice: "₹830", annualPrice: "₹9,960", monthlyAmt: 830, annualAmt: 9960 },
@@ -37,23 +37,23 @@ const PLAN_COLORS = {
 const PLAN_FEATS = {
   standard: [
     "Macro View — Always Free",
-    "Micro View — 5 Credits/Step",
-    "Nano View — 10 Credits/Step",
+    "Micro View — 2 Credits/Step",
+    "Nano View — 4 Credits/Step",
     "Full Marketplace Access",
     "Cancel Anytime",
   ],
   pro: [
     "Macro View — Always Free",
-    "Micro View — 5 Credits/Step",
-    "Nano View — 10 Credits/Step",
+    "Micro View — 2 Credits/Step",
+    "Nano View — 4 Credits/Step",
     "Priority Marketplace Access",
     "Progress Tracking",
     "Cancel Anytime",
   ],
   proplus: [
     "Macro View — Always Free",
-    "Micro View — 5 Credits/Step",
-    "Nano View — 10 Credits/Step",
+    "Micro View — 2 Credits/Step",
+    "Nano View — 4 Credits/Step",
     "Full Marketplace + Exclusive Content",
     "Priority Mentor Matching",
     "Dedicated Success Manager",
@@ -71,32 +71,35 @@ const FEEDBACK_ACTIONS = [
 
 const FeedbackStrip = ({ value = {}, onChange }) => {
   const [open, setOpen] = useState(false);
-  const [selected, setSelected] = useState(value.action || "");
-  const [commentText, setCommentText] = useState(value.comment || "");
+  const [selected, setSelected] = useState(
+    value?.action === "comment" && !value?.comment?.trim() ? "" : (value?.action || "")
+  );
+  const [commentText, setCommentText] = useState(value?.comment || "");
   const showComment = selected === "comment";
 
+  // Sync external value when prop changes (e.g. on step change or db sync)
   useEffect(() => {
-    if (value.action !== undefined) {
-      if (value.action === "comment" && selected === "comment_submitted") {
-        // Keep the submitted visual state intact
-      } else {
-        setSelected(value.action);
-      }
+    const act = value?.action || "";
+    const comm = value?.comment || "";
+    if (act === "comment" && !comm.trim()) {
+      setSelected("");
+      setCommentText("");
+    } else {
+      setSelected(act);
+      setCommentText(comm);
     }
-    if (value.comment !== undefined && selected !== "comment_submitted") {
-      setCommentText(value.comment);
-    }
-  }, [value.action, value.comment]);
+  }, [value?.action, value?.comment]);
 
   const handleAction = (action) => {
     if (action === "comment") {
       setSelected("comment");
+      setOpen(true);
     } else {
       setSelected(action);
       setOpen(false); // collapse after selection
       onChange({
         action,
-        comment: "",
+        comment: commentText, // preserve comment so switching back retains it
         skipped: action === "skip",
       });
     }
@@ -104,22 +107,61 @@ const FeedbackStrip = ({ value = {}, onChange }) => {
 
   const handleSubmitComment = (e) => {
     e.stopPropagation();
+    const finalComment = (commentText || "").trim();
+    if (!finalComment) return;
     onChange({
       action: "comment",
-      comment: commentText,
+      comment: finalComment,
       skipped: false,
     });
-    setSelected("comment_submitted");
+    setSelected("comment");
     setOpen(false); // collapse after submit
   };
 
+  const handleClearComment = (e) => {
+    e.stopPropagation();
+    setCommentText("");
+    onChange({
+      action: selected === "comment" ? "" : selected,
+      comment: "",
+      skipped: false,
+    });
+    setSelected("");
+    setOpen(false);
+  };
+
+  const handleClose = (e) => {
+    e?.stopPropagation();
+    // Revert unsubmitted selection and text back to saved value
+    const savedAction = value?.action || "";
+    const savedComment = value?.comment || "";
+    if (savedAction === "comment" && !savedComment.trim()) {
+      setSelected("");
+      setCommentText("");
+    } else {
+      setSelected(savedAction);
+      setCommentText(savedComment);
+    }
+    setOpen(false);
+  };
+
+  // A comment counts as submitted ONLY if actual non-empty comment text exists in saved value
+  const hasSubmittedComment =
+    (selected === "comment" || selected === "comment_submitted") &&
+    Boolean((value?.comment || "").trim());
+
   // Already submitted feedback — show compact badge
-  const hasResult = selected && selected !== "comment";
+  const hasResult = Boolean(
+    !open &&
+    selected &&
+    (selected !== "comment" || hasSubmittedComment)
+  );
+
   const resultLabel =
     selected === "helpful" ? "Helpful" :
     selected === "notRelevant" ? "Not Relevant" :
     selected === "skip" ? "Skipped" :
-    selected === "comment_submitted" ? "Comment Sent" : "";
+    hasSubmittedComment ? "Comment Sent" : selected;
 
   return (
     <div className="feedback-strip">
@@ -153,7 +195,7 @@ const FeedbackStrip = ({ value = {}, onChange }) => {
             <button
               type="button"
               className="feedback-expanded__close"
-              onClick={(e) => { e.stopPropagation(); setOpen(false); }}
+              onClick={handleClose}
             ><SvgClose size={14} /></button>
           </div>
           <div className="feedback-strip__actions">
@@ -179,13 +221,27 @@ const FeedbackStrip = ({ value = {}, onChange }) => {
                 value={commentText}
                 onChange={(e) => setCommentText(e.target.value)}
               />
-              <button
-                type="button"
-                className="feedback-submit-btn"
-                onClick={handleSubmitComment}
-              >
-                Submit
-              </button>
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "6px" }}>
+                {Boolean(commentText || value?.comment) && (
+                  <button
+                    type="button"
+                    className="feedback-submit-btn"
+                    style={{ background: "#f3f4f6", color: "#4b5563", border: "1px solid #d1d5db" }}
+                    onClick={handleClearComment}
+                  >
+                    Clear
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="feedback-submit-btn"
+                  disabled={!commentText.trim()}
+                  style={!commentText.trim() ? { opacity: 0.5, cursor: "not-allowed" } : {}}
+                  onClick={handleSubmitComment}
+                >
+                  Submit
+                </button>
+              </div>
             </div>
           )}
         </div>
@@ -283,12 +339,30 @@ const CreditUnlockOverlay = ({ type, balance, unlocking, onUnlock, onSeePlans, i
               <span className="cuo-confirm-balance">Balance after: {balance - cost} credits</span>
             </p>
             <div className="cuo-confirm-btns">
-              <button className="cuo-btn cuo-btn--confirm"
-                onClick={() => { onUnlock(); setShowConfirm(false); }} disabled={unlocking}>
-                {unlocking ? "Unlocking…" : "Yes, Unlock"}
+              <button
+                type="button"
+                className={`cuo-btn cuo-btn--confirm ${unlocking ? "loading" : ""}`}
+                onClick={onUnlock}
+                disabled={unlocking}
+              >
+                {unlocking ? (
+                  <>
+                    <svg className="cuo-spinner" width="13" height="13" viewBox="0 0 24 24" fill="none">
+                      <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" opacity="0.25" />
+                      <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+                    </svg>
+                    <span>Unlocking...</span>
+                  </>
+                ) : (
+                  <span>Yes, Unlock</span>
+                )}
               </button>
-              <button className="cuo-btn cuo-btn--cancel"
-                onClick={() => setShowConfirm(false)} disabled={unlocking}>
+              <button
+                type="button"
+                className="cuo-btn cuo-btn--cancel"
+                onClick={() => !unlocking && setShowConfirm(false)}
+                disabled={unlocking}
+              >
                 Cancel
               </button>
             </div>
@@ -300,7 +374,7 @@ const CreditUnlockOverlay = ({ type, balance, unlocking, onUnlock, onSeePlans, i
 };
 
 /* ─── Subscription Gate ─────────────────────────────────────────── */
-const SubscriptionGate = ({ onBack, onSubscribe, subscribing, initialTier = null }) => {
+const SubscriptionGate = ({ onBack, onSubscribe, subscribing, subscribingTier = null, initialTier = null }) => {
   const [selectedTier, setSelectedTier] = useState(initialTier || "standard");
   const [selectedBilling, setSelectedBilling] = useState("monthly");
 
@@ -373,7 +447,17 @@ const SubscriptionGate = ({ onBack, onSubscribe, subscribing, initialTier = null
                   }}
                   disabled={subscribing}
                 >
-                  {subscribing && selectedTier === p ? "Activating…" : "Subscribe Now"}
+                  {subscribing && (subscribingTier ? subscribingTier === p : selectedTier === p) ? (
+                    <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "6px" }}>
+                      <svg className="cuo-spinner" width="13" height="13" viewBox="0 0 24 24" fill="none">
+                        <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" opacity="0.25" />
+                        <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+                      </svg>
+                      <span>Activating…</span>
+                    </span>
+                  ) : (
+                    "Subscribe Now"
+                  )}
                 </button>
                 <hr className="spc-divider" />
                 <ul className="spc-feats">
@@ -456,6 +540,7 @@ const CurrentStep = ({ productDataArray, selectedPathId, showSelectedPath, selec
   const [subPlanTier, setSubPlanTier] = useState(() => localStorage.getItem(SUB_PLANTIER_KEY) || null);
   const [showSubGate, setShowSubGate] = useState(false);
   const [subscribing, setSubscribing] = useState(false);
+  const [subscribingTier, setSubscribingTier] = useState(null);
   const [subError, setSubError] = useState("");
   const [showSuccess, setShowSuccess] = useState(false);
   const [subscribedPlan, setSubscribedPlan] = useState("");
@@ -479,16 +564,6 @@ const CurrentStep = ({ productDataArray, selectedPathId, showSelectedPath, selec
   const [stepLoading, setStepLoading] = useState(true);
   const [viewsLoading, setViewsLoading] = useState(true);
 
-  const [totalStepsCount, setTotalStepsCount] = useState(null);
-  const [currentStepPageData, setCurrentStepPageData] = useState(null);
-  const [currentStepPagePathId, setCurrentStepPagePathId] = useState("");
-  const [popup, setPopup] = useState(false);
-  const [popupContent, setPopupContent] = useState("default");
-  const [popupDetails, setPopupDetails] = useState("");
-  const [selectedCard, setSelectedCard] = useState(0);
-  const [acceptOffer, setAcceptOffer] = useState(false);
-  const [stepFeedback, setStepFeedback] = useState({});
-
   const {
     currentStepData, setCurrentStepData,
     currentStepDataLength, setCurrentStepDataLength,
@@ -503,28 +578,173 @@ const CurrentStep = ({ productDataArray, selectedPathId, showSelectedPath, selec
     index, setIndex,
   } = useStore();
 
-  const updateStepFeedback = async (key, nextValue) => {
-    setStepFeedback(prev => ({
-      ...prev,
-      [key]: nextValue,
-    }));
+  const [totalStepsCount, setTotalStepsCount] = useState(null);
+  const [currentStepPageData, setCurrentStepPageData] = useState(null);
+  const [currentStepPagePathId, setCurrentStepPagePathId] = useState("");
+  const [popup, setPopup] = useState(false);
+  const [popupContent, setPopupContent] = useState("default");
+  const [popupDetails, setPopupDetails] = useState("");
+  const [selectedCard, setSelectedCard] = useState(0);
+  const [acceptOffer, setAcceptOffer] = useState(false);
+  const activeStepId = localStorage.getItem("selectedStepId") || currentStepData?._id || currentStepPageData?._id || "";
+
+  const loadStoredFeedback = useCallback((email, pathId, stepId) => {
+    const cleanMail = (email || userEmail || "guest@naaviverse.com").toLowerCase().trim();
+    const cleanPath = pathId || selectedPathId || localStorage.getItem("selectedPathId") || "default";
+    const cleanStep = stepId || localStorage.getItem("selectedStepId") || "default";
+
+    const primaryKey = `naavi_step_feedback_${cleanMail}_${cleanPath}_${cleanStep}`;
+    const legacyKey = `naavi_step_feedback_${cleanMail}_${cleanStep}`;
 
     try {
-      const raw = localStorage.getItem("user");
-      const user = raw ? JSON.parse(raw) : null;
-      const email = user?.email || userEmail || "guest@naaviverse.com";
+      const primaryRaw = localStorage.getItem(primaryKey);
+      if (primaryRaw) {
+        const parsed = JSON.parse(primaryRaw);
+        if (parsed && typeof parsed === "object") return parsed;
+      }
+      const legacyRaw = localStorage.getItem(legacyKey);
+      if (legacyRaw) {
+        const parsed = JSON.parse(legacyRaw);
+        if (parsed && typeof parsed === "object") return parsed;
+      }
+    } catch (e) {
+      console.warn("Could not load stored step feedback:", e);
+    }
+    return {};
+  }, [userEmail, selectedPathId]);
 
-      const pathId = selectedPathId || localStorage.getItem("selectedPathId") || "";
+  const saveStoredFeedback = useCallback((email, pathId, stepId, nextObj) => {
+    const cleanMail = (email || userEmail || "guest@naaviverse.com").toLowerCase().trim();
+    const cleanPath = pathId || selectedPathId || localStorage.getItem("selectedPathId") || "default";
+    const cleanStep = stepId || localStorage.getItem("selectedStepId") || "default";
+
+    const primaryKey = `naavi_step_feedback_${cleanMail}_${cleanPath}_${cleanStep}`;
+    const legacyKey = `naavi_step_feedback_${cleanMail}_${cleanStep}`;
+    try {
+      const serialized = JSON.stringify(nextObj);
+      localStorage.setItem(primaryKey, serialized);
+      localStorage.setItem(legacyKey, serialized);
+    } catch (e) {
+      console.warn("Could not save step feedback locally:", e);
+    }
+  }, [userEmail, selectedPathId]);
+
+  const [stepFeedback, setStepFeedback] = useState(() => {
+    try {
       const stepId = localStorage.getItem("selectedStepId") || "";
+      const pathId = localStorage.getItem("selectedPathId") || "";
+      const rawUser = localStorage.getItem("user");
+      const parsedUser = rawUser ? JSON.parse(rawUser) : null;
+      const email = (
+        parsedUser?.user?.email ||
+        parsedUser?.email ||
+        localStorage.getItem("loginEmail") ||
+        localStorage.getItem("userEmail") ||
+        "guest@naaviverse.com"
+      ).toLowerCase().trim();
+      const primaryKey = `naavi_step_feedback_${email}_${pathId || "default"}_${stepId || "default"}`;
+      const legacyKey = `naavi_step_feedback_${email}_${stepId || "default"}`;
+      const raw = localStorage.getItem(primaryKey) || localStorage.getItem(legacyKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") return parsed;
+      }
+    } catch (e) {
+      console.warn("Could not load initial step feedback:", e);
+    }
+    return {};
+  });
 
+  // Re-sync feedback when step, path, or user changes
+  useEffect(() => {
+    const stepId = activeStepId || localStorage.getItem("selectedStepId") || "";
+    const email = (userEmail && userEmail !== "guest" ? userEmail : "guest@naaviverse.com").toLowerCase().trim();
+    const pathId = selectedPathId || localStorage.getItem("selectedPathId") || "";
+
+    if (!stepId) {
+      setStepFeedback({});
+      return;
+    }
+
+    // 1. Immediately reset / load feedback for the active step so previous step's comments never leak
+    const stored = loadStoredFeedback(email, pathId, stepId);
+    setStepFeedback(stored || {});
+
+    // 2. Background reconciliation with backend /api/feedback/path/:pathId
+    if (pathId && stepId && email && email !== "guest@naaviverse.com") {
+      axios.get(`${BASE_URL}/api/feedback/path/${pathId}`)
+        .then((res) => {
+          if (res.data?.status && Array.isArray(res.data?.data)) {
+            const currentStepOid = currentStepPageData?._id ? String(currentStepPageData._id) : null;
+            const matches = res.data.data.filter(
+              (f) =>
+                f.studentEmail?.toLowerCase() === email.toLowerCase() &&
+                (String(f.stepId) === String(stepId) || (currentStepOid && String(f.stepId) === currentStepOid))
+            );
+            if (matches.length > 0) {
+              setStepFeedback((prev) => {
+                const next = { ...prev };
+                let changed = false;
+                const seenViews = new Set();
+                matches.forEach((m) => {
+                  if (m.viewType && !seenViews.has(m.viewType)) {
+                    seenViews.add(m.viewType);
+                    // Sync if local is empty or backend has newer comment
+                    if (!next[m.viewType] || !next[m.viewType].action || (m.comment && !next[m.viewType].comment)) {
+                      if (m.action !== "comment" || (m.comment && m.comment.trim())) {
+                        next[m.viewType] = {
+                          action: m.action,
+                          comment: m.comment || "",
+                          skipped: m.action === "skip",
+                        };
+                        changed = true;
+                      }
+                    }
+                  }
+                });
+                if (changed) {
+                  saveStoredFeedback(email, pathId, stepId, next);
+                  return next;
+                }
+                return prev;
+              });
+            }
+          }
+        })
+        .catch(() => {});
+    }
+  }, [activeStepId, userEmail, selectedPathId, loadStoredFeedback, saveStoredFeedback, currentStepPageData?._id]);
+
+  const updateStepFeedback = async (key, nextValue) => {
+    const stepId = activeStepId || localStorage.getItem("selectedStepId") || "";
+    const pathId = selectedPathId || localStorage.getItem("selectedPathId") || "";
+    const email = (userEmail && userEmail !== "guest" ? userEmail : "guest@naaviverse.com").toLowerCase().trim();
+
+    // 1. Immediately update in-memory state and save to user-specific localStorage
+    setStepFeedback((prev) => {
+      const next = { ...prev };
+      if (!nextValue || (!nextValue.action && !nextValue.comment) || (nextValue.action === "comment" && !nextValue.comment?.trim())) {
+        delete next[key];
+      } else {
+        next[key] = nextValue;
+      }
+      saveStoredFeedback(email, pathId, stepId, next);
+      return next;
+    });
+
+    // 2. Persist to backend
+    try {
+      const actionToSend = !nextValue || (!nextValue.action && !nextValue.comment) || (nextValue.action === "comment" && !nextValue.comment?.trim())
+        ? "delete"
+        : (nextValue.action || "comment");
       await axios.post(`${BASE_URL}/api/feedback`, {
         type: "step",
         studentEmail: email,
         pathId,
         stepId,
         viewType: key, // macro, micro, or nano
-        action: nextValue.action || "",
-        comment: nextValue.comment || "",
+        action: actionToSend,
+        comment: nextValue?.comment || "",
       });
       console.log(`Step feedback for ${key} view submitted successfully.`);
     } catch (err) {
@@ -559,11 +779,13 @@ const CurrentStep = ({ productDataArray, selectedPathId, showSelectedPath, selec
       setSubscribedPlanTier(basePlanTier);
       setSubscribedTier(actualTier);
       setSubscribing(false);
+      setSubscribingTier(null);
       setSubError("");
       setShowSuccess(true);
     },
     onError: (msg) => {
       setSubscribing(false);
+      setSubscribingTier(null);
       if (msg) setSubError(msg);
     },
   });
@@ -640,17 +862,31 @@ const CurrentStep = ({ productDataArray, selectedPathId, showSelectedPath, selec
   }, [userEmail, unlocking]);
 
   /* ── Subscription handlers ───────────────────────────────────── */
-  const handleSeePlans = (tier = null) => { setSubError(""); setSubGateInitialTier(tier); setShowSubGate(true); };
+  const handleSeePlans = (tier = null) => {
+    setSubError("");
+    setSubGateInitialTier(tier);
+    setSubscribing(false);
+    setSubscribingTier(null);
+    setShowSubGate(true);
+  };
   const handleSubscribe = async ({ tier, billing }) => {
     if (!userEmail || userEmail === "guest") { setSubError("Please log in to subscribe."); return; }
-    setSubscribing(true); setSubError("");
+    setSubscribing(true);
+    setSubscribingTier(tier);
+    setSubError("");
     await initiatePayment({ tier, billing });
   };
-  const handleBackFromGate = () => { setShowSubGate(false); setSubError(""); setSubGateInitialTier(null); };
+  const handleBackFromGate = () => {
+    setShowSubGate(false);
+    setSubError("");
+    setSubGateInitialTier(null);
+    setSubscribing(false);
+    setSubscribingTier(null);
+  };
 
   /* ── Step data fetch ─────────────────────────────────────────── */
   useEffect(() => {
-    const stepId = localStorage.getItem("selectedStepId");
+    const stepId = localStorage.getItem("selectedStepId") || activeStepId;
     const pathId = selectedPathId || localStorage.getItem("selectedPathId");
     if (!stepId || !pathId) { setStepLoading(false); return; }
     setStepLoading(true);
@@ -659,7 +895,7 @@ const CurrentStep = ({ productDataArray, selectedPathId, showSelectedPath, selec
         const steps = res?.data?.data?.steps || [];
         if (!Array.isArray(steps)) return;
         setTotalStepsCount(steps.length);
-        const step = steps.find((s) => s?._id === stepId || s?.step_id === stepId);
+        const step = steps.find((s) => String(s?._id) === String(stepId) || String(s?.step_id) === String(stepId));
         if (step) {
           setCurrentStepPageData(step);
           setCurrentStepPagePathId(pathId);
@@ -668,12 +904,12 @@ const CurrentStep = ({ productDataArray, selectedPathId, showSelectedPath, selec
       })
       .catch((err) => console.error("Error fetching path steps:", err))
       .finally(() => setStepLoading(false));
-  }, [selectedPathId]);
+  }, [selectedPathId, activeStepId]);
 
   /* ── Fetch AI step views ─────────────────────────────────────── */
   useEffect(() => {
     const loadStepViews = async () => {
-      const stepId = localStorage.getItem("selectedStepId");
+      const stepId = localStorage.getItem("selectedStepId") || activeStepId;
       const pathId = selectedPathId || localStorage.getItem("selectedPathId");
       if (!stepId || !pathId) { setViewsLoading(false); return; }
       setViewsLoading(true);
@@ -688,7 +924,7 @@ const CurrentStep = ({ productDataArray, selectedPathId, showSelectedPath, selec
       } finally { setViewsLoading(false); }
     };
     loadStepViews();
-  }, [selectedPathId]);
+  }, [selectedPathId, activeStepId]);
 
   /* ── User data ───────────────────────────────────────────────── */
   useEffect(() => {
@@ -812,14 +1048,32 @@ const CurrentStep = ({ productDataArray, selectedPathId, showSelectedPath, selec
   };
 
   /* ── Derived values ──────────────────────────────────────────── */
-  const stepName = currentStepData?.name || currentStepPageData?.name || null;
+  const stepNumber = currentStepPageData?.step_order || localStorage.getItem("selectedStepNumber") || null;
+  const rawStepName = currentStepData?.name || currentStepPageData?.name || null;
+  const macroCardName = (
+    currentStepPageData?.macro_name
+      ? currentStepPageData.macro_name.replace(/^step\s*\d+\s*:\s*/i, "").trim()
+      : (macroView?.name
+        ? macroView.name.replace(/^step\s*\d+\s*:\s*/i, "").trim()
+        : (currentStepPageData?.name ? currentStepPageData.name.replace(/^step\s*\d+\s*:\s*/i, "").trim() : "Overview"))
+  );
+
+  let stepName = rawStepName;
+  if (stepName && macroCardName) {
+    const cleanStep = stepName.replace(/^step\s*\d+\s*:\s*/i, "").trim().toLowerCase();
+    const cleanMacro = macroCardName.trim().toLowerCase();
+    if (cleanStep === cleanMacro) {
+      const stepNumStr = stepNumber ? `Step ${stepNumber}: ` : "";
+      stepName = `${stepNumStr}Foundation & ${macroCardName}`;
+    }
+  }
+
   const stepDesc = currentStepPageData?.macro_description || currentStepPageData?.description || null;
   const macroDesc = currentStepPageData?.macro_description || macroView?.description || macroView || null;
   const microDesc = currentStepPageData?.micro_description || getMicroText(microView) || null;
   const nanoDesc = nanoView?.description || null;
   const isPageLoading = stepLoading;
   const isViewsLoad = viewsLoading;
-  const stepNumber = currentStepPageData?.step_order || localStorage.getItem("selectedStepNumber") || null;
 
   /* ── Render: Success screen ──────────────────────────────────── */
   if (showSuccess) {
@@ -874,7 +1128,7 @@ const CurrentStep = ({ productDataArray, selectedPathId, showSelectedPath, selec
         <div className="sub-gate">
           <div className="sub-gate__inner">
             <button className="sub-gate__back"
-              onClick={() => { setShowNanoGate(false); setSubError(""); }}
+              onClick={() => { setShowNanoGate(false); setSubError(""); setSubscribing(false); setSubscribingTier(null); }}
               disabled={subscribing}>
               ← Back to Current Step
             </button>
@@ -905,11 +1159,22 @@ const CurrentStep = ({ productDataArray, selectedPathId, showSelectedPath, selec
                       disabled={subscribing}
                       onClick={() => {
                         setSubscribing(true);
+                        setSubscribingTier(p);
                         setSubError("");
                         initiatePayment({ tier: `${p}_nano`, billing: "monthly" });
                       }}
                     >
-                      {subscribing ? "Activating…" : "Upgrade to Nano"}
+                      {subscribing && subscribingTier === p ? (
+                        <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "6px" }}>
+                          <svg className="cuo-spinner" width="13" height="13" viewBox="0 0 24 24" fill="none">
+                            <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" opacity="0.25" />
+                            <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+                          </svg>
+                          <span>Activating…</span>
+                        </span>
+                      ) : (
+                        "Upgrade to Nano"
+                      )}
                     </button>
                     <hr className="spc-divider" />
                     <ul className="spc-feats">
@@ -957,6 +1222,7 @@ const CurrentStep = ({ productDataArray, selectedPathId, showSelectedPath, selec
           onBack={handleBackFromGate}
           onSubscribe={handleSubscribe}
           subscribing={subscribing}
+          subscribingTier={subscribingTier}
           initialTier={subGateInitialTier}
         />
       </div>
@@ -1039,13 +1305,14 @@ const CurrentStep = ({ productDataArray, selectedPathId, showSelectedPath, selec
                 <span className="vc-access-badge badge-free">Free</span>
               </div>
               <div className="vc-body">
-                {currentStepPageData?.name && <div className="vc-step-name">{currentStepPageData.name}</div>}
+                {macroCardName && <div className="vc-step-name">{macroCardName}</div>}
                 <div className="vc-title">Why This Step Matters</div>
                 {macroDesc
                   ? <div className="vc-desc">{macroDesc}</div>
                   : <div className="vc-desc vc-empty">No macro view available yet.</div>}
               </div>
               <FeedbackStrip
+                key={`${activeStepId}_macro`}
                 value={stepFeedback.macro}
                 onChange={(nextValue) => updateStepFeedback("macro", nextValue)}
               />
@@ -1106,6 +1373,7 @@ const CurrentStep = ({ productDataArray, selectedPathId, showSelectedPath, selec
                   </div>}
               </div>
               <FeedbackStrip
+                key={`${activeStepId}_micro`}
                 value={stepFeedback.micro}
                 onChange={(nextValue) => updateStepFeedback("micro", nextValue)}
               />
@@ -1141,7 +1409,7 @@ const CurrentStep = ({ productDataArray, selectedPathId, showSelectedPath, selec
                   balance={walletBalance}
                   unlocking={unlocking.nano}
                   onUnlock={() => handleCreditUnlock("nano")}
-                  onSeePlans={() => { setSubError(""); setShowNanoGate(true); }}
+                  onSeePlans={() => { setSubError(""); setSubscribing(false); setSubscribingTier(null); setShowNanoGate(true); }}
                   isSubscriber={isSubscriber}
                 />
               )}
@@ -1169,6 +1437,7 @@ const CurrentStep = ({ productDataArray, selectedPathId, showSelectedPath, selec
                   </div>}
               </div>
               <FeedbackStrip
+                key={`${activeStepId}_nano`}
                 value={stepFeedback.nano}
                 onChange={(nextValue) => updateStepFeedback("nano", nextValue)}
               />
@@ -1189,7 +1458,7 @@ const CurrentStep = ({ productDataArray, selectedPathId, showSelectedPath, selec
                     });
                   }}>Book a Session →</button>
                 ) : (
-                  <button className="vc-btn bLocked" onClick={() => { setSubError(""); setShowNanoGate(true); }}>
+                  <button className="vc-btn bLocked" onClick={() => { setSubError(""); setSubscribing(false); setSubscribingTier(null); setShowNanoGate(true); }}>
                     Unlock Required
                   </button>
                 )}

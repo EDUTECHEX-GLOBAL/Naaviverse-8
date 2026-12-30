@@ -13,6 +13,7 @@ import LevelThreeModal from "./LevelThreeModal";
 import lg1 from "../login/favicon3.png";
 import "./UserProfile.css";
 import { SvgCheckCircle, SvgCheck } from "../../utils/SvgIcons";
+import { PendingApprovalScreen } from "../dashboard/dashboard";
 
 const BASE_URL = process.env.REACT_APP_API_BASE_URL;
 
@@ -95,31 +96,41 @@ const UserProfile = () => {
         } catch {}
 
         const isComplete =
+          result?.isProfileCompleted === true ||
           data.isProfileCompleted === true ||
-          (Number(data.user_level) >= 3 &&
-           data.name && data.username && data.phoneNumber &&
-           data.school);
+          (Number(data.user_level) >= 3 && Boolean(data.personality)) ||
+          Boolean(
+            data.name &&
+            data.country &&
+            data.city &&
+            data.school &&
+            data.grade &&
+            data.personality
+          );
 
         setShowCreation(!isComplete);
-
-        if (isComplete) {
-          await checkApprovalStatus(email, data);
-        } else {
-          setApprovalStatus("");
-          setIsLoadingApproval(false);
-        }
+        await checkApprovalStatus(email, data);
       } else {
         setProfileData(null);
         setShowCreation(true);
-        setApprovalStatus("");
-        setIsLoadingApproval(false);
+        if (email) {
+          await checkApprovalStatus(email, {});
+        } else {
+          setApprovalStatus("pending");
+          setIsLoadingApproval(false);
+        }
       }
     } catch (error) {
       console.error("Error fetching profile:", error);
       setProfileData(null);
       setShowCreation(true);
-      setApprovalStatus("");
-      setIsLoadingApproval(false);
+      const email = userDetails?.email || getUserFromStorage()?.email;
+      if (email) {
+        await checkApprovalStatus(email, {});
+      } else {
+        setApprovalStatus("pending");
+        setIsLoadingApproval(false);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -128,16 +139,8 @@ const UserProfile = () => {
   const checkApprovalStatus = async (email, profile) => {
     setIsLoadingApproval(true);
     try {
-      const cached = getUserFromStorage()?.approvalStatus;
-      if (cached === "approved") {
-        setApprovalStatus("approved");
-        updateUserLocalStorage("approved");
-        setIsLoadingApproval(false);
-        return;
-      }
-
-      const res        = await axios.get(
-        `${BASE_URL}/api/approvals/status?email=${email}&role=User`
+      const res = await axios.get(
+        `${BASE_URL}/api/approvals/status?email=${encodeURIComponent(email)}&role=User`
       );
       const liveStatus = res.data?.data?.status;
       const reason     = res.data?.data?.reason
@@ -150,29 +153,22 @@ const UserProfile = () => {
         setRejectionReason(reason);
         setApprovalStatus("rejected");
         updateUserLocalStorage("rejected");
+      } else if (liveStatus === "deactivated") {
+        setRejectionReason(reason);
+        setApprovalStatus("deactivated");
+        updateUserLocalStorage("deactivated");
       } else if (liveStatus === "pending") {
         setApprovalStatus("pending");
         updateUserLocalStorage("pending");
       } else {
-        try {
-          await axios.post(`${BASE_URL}/api/approvals/create`, {
-            role:         "User",
-            email,
-            businessName: profile.name     || "",
-            firstName:    profile.name     || "",
-            country:      profile.country  || "",
-            type:         profile.userType || "Student",
-          });
-        } catch (e) {
-          console.warn("Could not auto-create approval:", e?.message);
-        }
         setApprovalStatus("pending");
         updateUserLocalStorage("pending");
       }
     } catch (err) {
       console.warn("Approval API error:", err?.message);
-      setApprovalStatus("pending");
-      updateUserLocalStorage("pending");
+      const cached = getUserFromStorage()?.approvalStatus || "pending";
+      setApprovalStatus(cached);
+      updateUserLocalStorage(cached);
     } finally {
       setIsLoadingApproval(false);
     }
@@ -212,7 +208,38 @@ const UserProfile = () => {
     );
   }
 
-  // ── Profile creation flow ────────────────────────────────────────────────
+  const renderBlockedScreen = () => {
+    const rawUser = getUserFromStorage() || {};
+    const userEmail = rawUser?.email || "";
+    return (
+      <PendingApprovalScreen
+        email={userEmail}
+        role="User"
+        status={approvalStatus || "pending"}
+        reason={rejectionReason}
+        onLogout={() => {
+          import('../../components/LogoutModal/LogoutManager').then(({ triggerLogout }) => {
+            triggerLogout(() => {
+              localStorage.removeItem("user");
+              localStorage.removeItem("userProfile");
+              localStorage.removeItem("userType");
+              localStorage.removeItem("loginEmail");
+              localStorage.removeItem("authToken");
+              localStorage.removeItem("token");
+              navigate("/login");
+            });
+          });
+        }}
+      />
+    );
+  };
+
+  // ── Rejected / Deactivated users are immediately blocked ─────────────────
+  if (approvalStatus === "rejected" || approvalStatus === "deactivated") {
+    return renderBlockedScreen();
+  }
+
+  // ── Mandatory Profile Creation Flow BEFORE Pending Approval Gate ──────────
   if (showCreation) {
     return (
       <div className="dashboard-main">
@@ -233,6 +260,11 @@ const UserProfile = () => {
         <ToastContainer position="bottom-right" />
       </div>
     );
+  }
+
+  // ── After profile submission, unapproved users must wait on Approval Screen ──
+  if (approvalStatus !== "approved") {
+    return renderBlockedScreen();
   }
 
   // ── Determine if read-only (pending or rejected) ─────────────────────────

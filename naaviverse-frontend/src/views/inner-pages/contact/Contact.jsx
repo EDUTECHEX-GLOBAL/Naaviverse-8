@@ -1,17 +1,102 @@
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useState, useMemo, useRef } from "react";
 import { useLocation } from "react-router-dom";
 import axios from "axios";
 import { Icon } from "@iconify/react";
 import { Helmet } from "react-helmet-async";
 import "./contact.scss";
 import Footer from '../../../components/footernew/index';
-import { validateEmail, validatePersonName } from "../../../utils/emailValidator";
+import {
+  validateEmail,
+  validatePersonName,
+  getDialCodeOptions,
+  sanitizePhoneInput,
+  isPhoneKeyAllowed,
+  validatePhoneDigits,
+} from "../../../utils/emailValidator";
 
 const BASE_URL = process.env.REACT_APP_API_BASE_URL;
 
+const INQUIRY_OPTIONS = [
+  { value: "WHAT_IS_NAAVI", desktop: "What is Naavi and how does it work?", mobile: "What is Naavi & how it works?" },
+  { value: "PATHWAY_ENGINE", desktop: "How does the AI Pathway Engine generate my path?", mobile: "How does AI Pathway Engine work?" },
+  { value: "SKILL_GAP", desktop: "How does Naavi help bridge my skill gap?", mobile: "How Naavi bridges skill gaps?" },
+  { value: "MENTOR_CONNECT", desktop: "How can I connect with mentors on Naavi?", mobile: "How to connect with mentors?" },
+  { value: "NAAVIVERSE", desktop: "What is the Naaviverse ecosystem?", mobile: "What is Naaviverse ecosystem?" },
+  { value: "CAREER_PATHS", desktop: "Can Naavi help me switch careers or industries?", mobile: "Can Naavi help switch careers?" },
+  { value: "INSTITUTIONS", desktop: "How can my institution partner with Naavi?", mobile: "How can institutions partner?" },
+  { value: "DEMO", desktop: "I'd like to request a product demo", mobile: "Request a product demo" },
+  { value: "PARTNERSHIP", desktop: "Explore a partnership opportunity", mobile: "Explore partnership opportunity" },
+  { value: "OTHER", desktop: "Something else", mobile: "Something else" },
+];
+
 export default function Contact() {
   const formRef = useRef(null);
+  const dropdownRef = useRef(null);
+  const phoneDropdownRef = useRef(null);
   const location = useLocation();
+  const [isMobile, setIsMobile] = useState(false);
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+
+  // Phone / country calling code state
+  const [selectedPhoneIso, setSelectedPhoneIso] = useState("IN");
+  const [phoneCodeDropdownOpen, setPhoneCodeDropdownOpen] = useState(false);
+  const [phoneCodeSearch, setPhoneCodeSearch] = useState("");
+  const dialCodeOptions = useMemo(() => getDialCodeOptions(), []);
+
+  const currentPhoneCountry = useMemo(() => {
+    return (
+      dialCodeOptions.find((c) => c.isoCode === selectedPhoneIso) ||
+      dialCodeOptions.find((c) => c.isoCode === "IN") ||
+      dialCodeOptions[0] ||
+      {
+        code: "+91",
+        isoCode: "IN",
+        name: "India",
+        lengths: [10],
+        minLength: 10,
+        maxLength: 10,
+        placeholder: "98765-43210",
+      }
+    );
+  }, [dialCodeOptions, selectedPhoneIso]);
+
+  const filteredDialCodes = useMemo(() => {
+    if (!phoneCodeSearch.trim()) return dialCodeOptions;
+    const q = phoneCodeSearch.toLowerCase();
+    return dialCodeOptions.filter(
+      (opt) =>
+        opt.name.toLowerCase().includes(q) ||
+        opt.code.includes(q) ||
+        opt.isoCode.toLowerCase().includes(q)
+    );
+  }, [dialCodeOptions, phoneCodeSearch]);
+
+  useEffect(() => {
+    const checkMobile = () => {
+      setIsMobile(typeof window !== "undefined" && window.innerWidth <= 1199);
+    };
+    checkMobile();
+    window.addEventListener("resize", checkMobile);
+    return () => window.removeEventListener("resize", checkMobile);
+  }, []);
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+        setIsDropdownOpen(false);
+      }
+      if (phoneDropdownRef.current && !phoneDropdownRef.current.contains(e.target)) {
+        setPhoneCodeDropdownOpen(false);
+        setPhoneCodeSearch("");
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("touchstart", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("touchstart", handleClickOutside);
+    };
+  }, []);
 
   useEffect(() => {
     if (formRef.current) {
@@ -21,6 +106,23 @@ export default function Contact() {
     }
   }, [location]);
 
+  useEffect(() => {
+    if (location.search) {
+      const params = new URLSearchParams(location.search);
+      const inq = params.get("inquiry") || params.get("product") || params.get("type");
+      if (inq) {
+        const match = INQUIRY_OPTIONS.find(
+          (o) =>
+            o.value.toLowerCase() === inq.toLowerCase() ||
+            o.desktop.toLowerCase().includes(inq.toLowerCase())
+        );
+        if (match) {
+          setProduct(match.value);
+        }
+      }
+    }
+  }, [location.search]);
+
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [product, setProduct] = useState("");
@@ -29,9 +131,13 @@ export default function Contact() {
   const [status, setStatus] = useState("");
   const [statusType, setStatusType] = useState("");
   const [toastVisible, setToastVisible] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const selectedOption = INQUIRY_OPTIONS.find((item) => item.value === product);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
 
     const nameVal = validatePersonName(fullName, "Full Name");
     if (!nameVal.isValid) {
@@ -64,9 +170,9 @@ export default function Contact() {
     }
     const cleanEmail = validation.cleanEmail;
 
-    const trimmedMobile = mobile.trim();
-    if (!trimmedMobile || !/^\d{10}$/.test(trimmedMobile)) {
-      setStatus("Please enter a valid 10-digit mobile number.");
+    const phoneVal = validatePhoneDigits(mobile, currentPhoneCountry, currentPhoneCountry.name, true);
+    if (!phoneVal.isValid) {
+      setStatus(phoneVal.message);
       setStatusType("error");
       setToastVisible(true);
       setTimeout(() => {
@@ -79,8 +185,20 @@ export default function Contact() {
       return;
     }
 
-    const contactData = { fullName: fullName.trim(), email: cleanEmail, product, mobile: trimmedMobile, message: message.trim() };
+    const formattedMobile = `${currentPhoneCountry.code} ${mobile.trim()}`;
+    const questionText = selectedOption ? (isMobile ? selectedOption.mobile : selectedOption.desktop) : (product || "General Inquiry");
+    const contactData = {
+      fullName: fullName.trim(),
+      email: cleanEmail,
+      product: product || "OTHER",
+      inquiryType: product || "OTHER",
+      question: questionText,
+      mobile: formattedMobile,
+      message: message.trim(),
+      source: "Landing Page Contact Us",
+    };
 
+    setIsSubmitting(true);
     try {
       await axios.post(`${BASE_URL}/api/admin-contact`, contactData);
       setStatus("Message sent successfully! We'll reach out to you soon.");
@@ -94,9 +212,12 @@ export default function Contact() {
       const errorMsg = error.response?.data?.message || "Error sending message. Please try again.";
       setStatus(errorMsg);
       setStatusType("error");
+    } finally {
+      setIsSubmitting(false);
     }
 
     setToastVisible(true);
+
 
     setTimeout(() => {
       setToastVisible(false);
@@ -235,37 +356,161 @@ export default function Contact() {
                 <div className="contact-form-row">
                   <div className="contact-form-group">
                     <label>Mobile Number *</label>
-                    <input
-                      type="tel"
-                      value={mobile}
-                      onChange={(e) => {
-                        const input = e.target.value;
-                        if (/^\d{0,10}$/.test(input)) setMobile(input);
-                      }}
-                      required
-                      maxLength="10"
-                      placeholder="9876543210"
-                    />
+                    <div
+                      className={`contact-phone-input-group ${phoneCodeDropdownOpen ? "focused" : ""}`}
+                      ref={phoneDropdownRef}
+                    >
+                      <div
+                        className="contact-phone-trigger"
+                        onClick={() => setPhoneCodeDropdownOpen((p) => !p)}
+                        role="button"
+                        tabIndex={0}
+                        title="Click to select country calling code"
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            setPhoneCodeDropdownOpen((p) => !p);
+                          }
+                        }}
+                      >
+                        <img
+                          src={`https://flagcdn.com/w40/${currentPhoneCountry.isoCode.toLowerCase()}.png`}
+                          alt={currentPhoneCountry.name}
+                          className="contact-phone-flag"
+                          onError={(e) => { e.target.style.display = "none"; }}
+                        />
+                        <span className="contact-phone-code">{currentPhoneCountry.code}</span>
+                        <span className={`contact-phone-arrow ${phoneCodeDropdownOpen ? "open" : ""}`}>▼</span>
+                      </div>
+                      <input
+                        type="tel"
+                        value={mobile}
+                        onChange={(e) => {
+                          const val = sanitizePhoneInput(e.target.value, currentPhoneCountry.maxLength);
+                          setMobile(val);
+                        }}
+                        onKeyDown={(e) => {
+                          if (!isPhoneKeyAllowed(e, mobile, currentPhoneCountry.maxLength)) {
+                            e.preventDefault();
+                          }
+                        }}
+                        onPaste={(e) => {
+                          e.preventDefault();
+                          const pasted = (e.clipboardData || window.clipboardData).getData("text") || "";
+                          const target = e.target;
+                          const start = target.selectionStart || 0;
+                          const end = target.selectionEnd || 0;
+                          const current = mobile || "";
+                          const merged = current.slice(0, start) + pasted + current.slice(end);
+                          setMobile(sanitizePhoneInput(merged, currentPhoneCountry.maxLength));
+                        }}
+                        required
+                        maxLength={currentPhoneCountry.maxLength + 8}
+                        placeholder={currentPhoneCountry.placeholder}
+                        className="contact-phone-input"
+                      />
+                      {phoneCodeDropdownOpen && (
+                        <div className="contact-phone-dropdown" onClick={(e) => e.stopPropagation()}>
+                          <div className="contact-phone-search-wrap">
+                            <input
+                              type="text"
+                              className="contact-phone-search-input"
+                              placeholder="Search country or code..."
+                              value={phoneCodeSearch}
+                              onChange={(e) => setPhoneCodeSearch(e.target.value)}
+                              autoFocus
+                            />
+                            {phoneCodeSearch && (
+                              <button
+                                type="button"
+                                className="contact-phone-search-clear"
+                                onClick={() => setPhoneCodeSearch("")}
+                              >
+                                ✕
+                              </button>
+                            )}
+                          </div>
+                          <div className="contact-phone-list" role="listbox">
+                            {filteredDialCodes.map((item) => (
+                              <div
+                                key={`${item.isoCode}-${item.code}`}
+                                className={`contact-phone-item ${item.isoCode === selectedPhoneIso ? "active" : ""}`}
+                                onClick={() => {
+                                  setSelectedPhoneIso(item.isoCode);
+                                  setMobile((prev) => sanitizePhoneInput(prev, item.maxLength));
+                                  setPhoneCodeDropdownOpen(false);
+                                  setPhoneCodeSearch("");
+                                }}
+                                role="option"
+                                aria-selected={item.isoCode === selectedPhoneIso}
+                              >
+                                <img
+                                  src={`https://flagcdn.com/w40/${item.isoCode.toLowerCase()}.png`}
+                                  alt={item.name}
+                                  className="contact-phone-item-flag"
+                                  onError={(e) => { e.target.style.display = "none"; }}
+                                />
+                                <span className="contact-phone-item-name">{item.name}</span>
+                                <span className="contact-phone-item-code">{item.code}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   </div>
                   <div className="contact-form-group">
                     <label>Inquiry Type *</label>
-                    <select
-                      value={product}
-                      onChange={(e) => setProduct(e.target.value)}
-                      required
-                    >
-                      <option value="">Select your question</option>
-                      <option value="WHAT_IS_NAAVI">What is Naavi and how does it work?</option>
-                      <option value="PATHWAY_ENGINE">How does the AI Pathway Engine generate my path?</option>
-                      <option value="SKILL_GAP">How does Naavi help bridge my skill gap?</option>
-                      <option value="MENTOR_CONNECT">How can I connect with mentors on Naavi?</option>
-                      <option value="NAAVIVERSE">What is the Naaviverse ecosystem?</option>
-                      <option value="CAREER_PATHS">Can Naavi help me switch careers or industries?</option>
-                      <option value="INSTITUTIONS">How can my institution partner with Naavi?</option>
-                      <option value="DEMO">I'd like to request a product demo</option>
-                      <option value="PARTNERSHIP">Explore a partnership opportunity</option>
-                      <option value="OTHER">Something else</option>
-                    </select>
+                    <div className="custom-dropdown-container" ref={dropdownRef}>
+                      <button
+                        type="button"
+                        className={`custom-dropdown-trigger ${isDropdownOpen ? 'active' : ''}`}
+                        onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+                        aria-haspopup="listbox"
+                        aria-expanded={isDropdownOpen}
+                      >
+                        <span className="custom-dropdown-label">
+                          {selectedOption
+                            ? (isMobile ? selectedOption.mobile : selectedOption.desktop)
+                            : "Select your question"}
+                        </span>
+                        <span className={`custom-dropdown-arrow ${isDropdownOpen ? 'open' : ''}`}>
+                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#6B7A8D" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <polyline points="6 9 12 15 18 9" />
+                          </svg>
+                        </span>
+                      </button>
+                      {isDropdownOpen && (
+                        <ul className="custom-dropdown-menu" role="listbox">
+                          <li
+                            className={`custom-dropdown-item ${product === "" ? 'selected' : ''}`}
+                            onClick={() => {
+                              setProduct("");
+                              setIsDropdownOpen(false);
+                            }}
+                            role="option"
+                            aria-selected={product === ""}
+                          >
+                            Select your question
+                          </li>
+                          {INQUIRY_OPTIONS.map((item) => (
+                            <li
+                              key={item.value}
+                              className={`custom-dropdown-item ${product === item.value ? 'selected' : ''}`}
+                              onClick={() => {
+                                setProduct(item.value);
+                                setIsDropdownOpen(false);
+                              }}
+                              role="option"
+                              aria-selected={product === item.value}
+                            >
+                              {isMobile ? item.mobile : item.desktop}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      <input type="hidden" name="product" value={product} />
+                    </div>
                   </div>
                 </div>
 
@@ -280,9 +525,22 @@ export default function Contact() {
                   />
                 </div>
 
-                <button type="submit" className="contact-submit-btn">
-                  Send Message
-                  <Icon icon="bi:arrow-right" />
+                <button
+                  type="submit"
+                  className={`contact-submit-btn ${isSubmitting ? "is-loading" : ""}`}
+                  disabled={isSubmitting}
+                >
+                  {isSubmitting ? (
+                    <>
+                      <span className="contact-btn-spinner" aria-hidden="true" />
+                      <span>Sending...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Send Message</span>
+                      <Icon icon="bi:arrow-right" />
+                    </>
+                  )}
                 </button>
 
                 {status && (

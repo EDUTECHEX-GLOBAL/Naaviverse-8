@@ -23,9 +23,9 @@ function IconShieldCheck({ size = 14 }) {
 export default function ReplanningPreviewModal({
   isOpen = false,
   proposal = null,
-  onClose = () => {},
-  onApproveSuccess = () => {},
-  onRejectSuccess = () => {}
+  onClose = () => { },
+  onApproveSuccess = () => { },
+  onRejectSuccess = () => { }
 }) {
   const [submitting, setSubmitting] = useState(false);
   const [decisionNotes, setDecisionNotes] = useState("Confirmed by student after reviewing detour metrics.");
@@ -144,7 +144,7 @@ export default function ReplanningPreviewModal({
           {/* Diff Summary */}
           <div className="rpm-diff-card">
             <div className="rpm-diff-title">What Changes on this Detour?</div>
-            
+
             <div className="rpm-diff-item preserved">
               <div className="rpm-diff-item-title" style={{ display: "flex", alignItems: "center", gap: 6 }}>
                 <Check size={14} /> <strong>{preservedCount} Completed Activities Preserved</strong>

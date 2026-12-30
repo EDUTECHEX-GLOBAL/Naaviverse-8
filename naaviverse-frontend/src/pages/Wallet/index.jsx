@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import axios from "axios";
 import { useStore } from "../../components/store/store.ts";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
@@ -95,20 +96,35 @@ const Wallet = () => {
     setSubscriptionCredits(remainingSub);
   };
 
-  // REPLACE your useEffect and both fetch functions
   useEffect(() => {
-    if (!email) { navigate("/login"); return; }
-    // Check approval status: unapproved users can only view profile
-    const raw = localStorage.getItem("user");
-    const parsed = raw ? JSON.parse(raw) : null;
-    const approvalStatus = parsed?.approvalStatus || parsed?.user?.approvalStatus;
-    if (approvalStatus !== "approved") {
-      navigate("/dashboard/users/profile", { replace: true });
-      return;
-    }
-    fetchBalanceThenTxns(); // <SvgCheckCircle size={14} /> chain the calls
-    const createdAt = userDetails?.createdAt;
-    setIsNewUser(!createdAt || moment().diff(moment(createdAt), "hours") < 24);
+    let mounted = true;
+    const verifyAndFetch = async () => {
+      if (!email) { navigate("/login"); return; }
+      const raw = localStorage.getItem("user");
+      const parsed = raw ? JSON.parse(raw) : null;
+      let approvalStatus = parsed?.approvalStatus || parsed?.user?.approvalStatus || "pending";
+      try {
+        const apiBase = process.env.REACT_APP_API_BASE_URL || "";
+        const res = await axios.get(`${apiBase}/api/approvals/status?email=${encodeURIComponent(email)}&role=User`);
+        if (res.data?.data?.status) {
+          approvalStatus = res.data.data.status;
+          if (parsed) {
+            localStorage.setItem("user", JSON.stringify({ ...parsed, approvalStatus }));
+          }
+        }
+      } catch (_) {}
+      if (approvalStatus !== "approved") {
+        navigate("/dashboard/users/home", { replace: true });
+        return;
+      }
+      if (mounted) {
+        fetchBalanceThenTxns();
+        const createdAt = userDetails?.createdAt;
+        setIsNewUser(!createdAt || moment().diff(moment(createdAt), "hours") < 24);
+      }
+    };
+    verifyAndFetch();
+    return () => { mounted = false; };
   }, [email]);
 
   const fetchBalanceThenTxns = () => {
@@ -233,14 +249,17 @@ const Wallet = () => {
                 {isCreditExpired && (
                   <div className="wallet-expired-banner">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{marginRight: 6, verticalAlign: "middle"}}>
-  <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
-  <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
-</svg>
-Your 50 welcome credits expired on{" "}
-                    {moment(creditExpiresAt).format("MMM D, YYYY")}.
-                    {subscriptionCredits > 0
-                      ? " Your subscription credits are still active."
-                      : " Subscribe to unlock full access."}
+                      <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+                      <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+                    </svg>
+                    <div className="wallet-expired-banner-text">
+                      <span>Your 50 welcome credits expired on {moment(creditExpiresAt).format("MMM D, YYYY")}. </span>
+                      <span>
+                        {subscriptionCredits > 0
+                          ? "Your subscription credits are still active."
+                          : "Subscribe to unlock full access."}
+                      </span>
+                    </div>
                   </div>
                 )}
 
@@ -284,12 +303,14 @@ Your 50 welcome credits expired on{" "}
 
                     {/* ── Expiry warning ONLY when bonus is close to expiring ── */}
                     {!isCreditExpired && daysLeft > 0 && daysLeft <= 4 && bonusCredits > 0 && (
-                      <div className="wallet-balance-sub wallet-balance-sub--warning" style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+                      <div className="wallet-balance-sub wallet-balance-sub--warning">
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                           <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
                           <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
                         </svg>
-                        Your {bonusCredits} welcome credits expire in {daysLeft} day{daysLeft !== 1 ? "s" : ""} — use them first!
+                        <span className="wallet-balance-sub-text">
+                          Your {bonusCredits} welcome credits expire in {daysLeft} day{daysLeft !== 1 ? "s" : ""} — use them first!
+                        </span>
                       </div>
                     )}
 

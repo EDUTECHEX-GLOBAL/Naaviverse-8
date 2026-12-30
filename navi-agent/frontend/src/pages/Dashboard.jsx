@@ -887,11 +887,11 @@ export default function Dashboard({ profile, pathData, userInput, initialCurrent
 
     let descTimeout;
     try {
-      // 1) Patch main step description first with generous timeout for LLM generation
+      // 1) Patch main step description + heading + views in one fast synchronized call
       const descCtrl = new AbortController();
       descTimeout = setTimeout(() => {
         descCtrl.abort(new DOMException("Step regeneration timed out", "AbortError"));
-      }, 90000);
+      }, 75000);
 
       const res = await fetch(`${API}/api/path/patch-step`, {
         method: "POST",
@@ -922,56 +922,63 @@ export default function Dashboard({ profile, pathData, userInput, initialCurrent
         if (onStepPatched) onStepPatched(step.id, "__step__", { ...updatedStep });
       }
 
-      // Reset button spinner immediately so user sees instant completion
+      setStepRegenError("");
       setRegeneratingStepId(null);
 
-      // 2) Patch views (macro_view, micro_view, nano_view) in background
-      const viewFields = ["macro_view", "micro_view", "nano_view"];
-      const viewPromises = viewFields.map(async (field) => {
-        let viewTimeout;
-        try {
-          const viewCtrl = new AbortController();
-          viewTimeout = setTimeout(() => {
-            viewCtrl.abort(new DOMException("View patch timed out", "AbortError"));
-          }, 90000);
+      // 2) Check if all views were already synchronized in the primary response
+      const hasAllViews =
+        Boolean(updatedStep?.macro_view?.description || (typeof updatedStep?.macro_view === "string" && updatedStep.macro_view)) &&
+        Boolean(updatedStep?.micro_view?.description || (typeof updatedStep?.micro_view === "string" && updatedStep.micro_view)) &&
+        Boolean(updatedStep?.nano_view?.description || (typeof updatedStep?.nano_view === "string" && updatedStep.nano_view));
 
-          const viewRes = await fetch(`${API}/api/path/patch-step`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            signal: viewCtrl.signal,
-            body: JSON.stringify({
-              step_id: step.id,
-              field,
-              instruction: `Regenerate a fresh, rich ${field.replace("_view", "")} view description for this step. Make it specific and actionable.`,
-              current_step: updatedStep,
-              current_position: userInput?.current || "",
-              target_goal: userInput?.goal || "",
-              profile: profile || {},
-              content_category: activeSegment,
-              sub_segment: activeSubSegment,
-            }),
-          });
+      if (!hasAllViews) {
+        const viewFields = ["macro_view", "micro_view", "nano_view"];
+        const viewPromises = viewFields.map(async (field) => {
+          let viewTimeout;
+          try {
+            const viewCtrl = new AbortController();
+            viewTimeout = setTimeout(() => {
+              viewCtrl.abort(new DOMException("View patch timed out", "AbortError"));
+            }, 45000);
 
-          if (viewRes.ok) {
-            const viewResult = await viewRes.json();
-            return viewResult?.updated_step || null;
+            const viewRes = await fetch(`${API}/api/path/patch-step`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              signal: viewCtrl.signal,
+              body: JSON.stringify({
+                step_id: step.id,
+                field,
+                instruction: `Regenerate a fresh, rich ${field.replace("_view", "")} view description for this step. Make it specific and actionable.`,
+                current_step: updatedStep,
+                current_position: userInput?.current || "",
+                target_goal: userInput?.goal || "",
+                profile: profile || {},
+                content_category: activeSegment,
+                sub_segment: activeSubSegment,
+              }),
+            });
+
+            if (viewRes.ok) {
+              const viewResult = await viewRes.json();
+              return viewResult?.updated_step || null;
+            }
+          } catch (vErr) {
+            console.warn(`[Step Patch] ${field} view patch skipped:`, vErr.message);
+          } finally {
+            if (viewTimeout) clearTimeout(viewTimeout);
           }
-        } catch (vErr) {
-          console.warn(`[Step Patch] ${field} view patch skipped or timed out:`, vErr.message);
-        } finally {
-          if (viewTimeout) clearTimeout(viewTimeout);
-        }
-        return null;
-      });
+          return null;
+        });
 
-      const viewResults = await Promise.allSettled(viewPromises);
-      viewResults.forEach((r) => {
-        if (r.status === "fulfilled" && r.value) {
-          updatedStep = { ...updatedStep, ...r.value };
-        }
-      });
+        const viewResults = await Promise.allSettled(viewPromises);
+        viewResults.forEach((r) => {
+          if (r.status === "fulfilled" && r.value) {
+            updatedStep = { ...updatedStep, ...r.value };
+          }
+        });
 
-      if (onStepPatched) onStepPatched(step.id, "__step__", { ...updatedStep });
+        if (onStepPatched) onStepPatched(step.id, "__step__", { ...updatedStep });
+      }
 
     } catch (err) {
       console.error("[Regenerate Step Error]:", err);

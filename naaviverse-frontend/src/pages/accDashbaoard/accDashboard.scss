@@ -2126,6 +2126,10 @@ select {
   z-index: 1;
 }
 
+body:has(.epm-overlay) .dashboard-body {
+  z-index: 10005 !important;
+}
+
 // TO THIS:
 .dashboard-sidebar {
   position: relative;
@@ -3516,26 +3520,92 @@ body:has(.step-popup-overlay) {
 
   .mobile-topbar {
     display: flex !important;
-    height: 34px !important;
-    padding: 0 12px !important;
+    position: fixed !important;
+    top: 8px !important;
+    left: 12px !important;
+    right: auto !important;
+    height: 38px !important;
+    padding: 0 !important;
     background: transparent !important;
     background-color: transparent !important;
     border: none !important;
     border-bottom: none !important;
     box-shadow: none !important;
     pointer-events: none !important;
+    z-index: 1000 !important;
+    align-items: center !important;
+
+    .mobile-topbar-left {
+      display: flex !important;
+      align-items: center !important;
+      pointer-events: auto !important;
+      gap: 8px !important;
+    }
 
     .hamburger-btn {
       pointer-events: auto !important;
-      min-width: 32px !important;
-      min-height: 32px !important;
-      padding: 4px !important;
+      background: #ffffff !important;
+      background-color: #ffffff !important;
+      border: 1px solid #e2e8f0 !important;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12) !important;
+      width: 36px !important;
+      height: 36px !important;
+      min-width: 36px !important;
+      min-height: 36px !important;
+      border-radius: 10px !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      padding: 0 !important;
+      color: #1f304f !important;
+      cursor: pointer !important;
+      transition: all 0.18s ease !important;
+
+      &:hover {
+        background: #f8fafc !important;
+        color: #2563eb !important;
+      }
+
+      &:active {
+        transform: scale(0.95) !important;
+      }
 
       svg {
         width: 20px !important;
         height: 20px !important;
+        display: block !important;
+        margin: auto !important;
       }
     }
+  }
+
+  // ── Hide mobile floating topbar & hamburger button when sub-sections, drawers, or modals are open ──
+  body:has(.draft-view) .mobile-topbar,
+  body:has(.draft-path-container) .mobile-topbar,
+  body:has(.path-header-box) .mobile-topbar,
+  body:has([class*="CreateNewPath"]) .mobile-topbar,
+  body:has([class*="CreateNewStep"]) .mobile-topbar,
+  body:has([class*="CreateNewService"]) .mobile-topbar,
+  body:has(.modal.active) .mobile-topbar,
+  body:has(.modal) .mobile-topbar,
+  body:has(.upr-modal-overlay) .mobile-topbar,
+  body:has(.partner-sidebar-overlay) .mobile-topbar,
+  body:has(.partner-dashboard-sidebar.open) .mobile-topbar,
+  body:has([class*="modal"]) .mobile-topbar,
+  body:has([class*="overlay"]) .mobile-topbar,
+  body:has([class*="drawer"]) .mobile-topbar,
+  .dashboard-main:has(.draft-view) ~ .mobile-topbar,
+  .dashboard-main:has(.draft-path-container) ~ .mobile-topbar,
+  .dashboard-screens:has(.draft-view) ~ .mobile-topbar,
+  .dashboard-screens:has(.draft-path-container) ~ .mobile-topbar,
+  .dashboard-body:has(.draft-view) ~ .mobile-topbar,
+  .dashboard-body:has([class*="CreateNewStep"]) ~ .mobile-topbar,
+  .dashboard-body:has([class*="CreateNewPath"]) ~ .mobile-topbar,
+  .dashboard-body:has([class*="CreateNewService"]) ~ .mobile-topbar {
+    display: none !important;
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
   }
 
   .dash-nav {
@@ -3577,7 +3647,7 @@ body:has(.step-popup-overlay) {
     overflow-x: hidden !important;
     height: auto !important;
     min-height: 100% !important;
-    padding-top: 36px !important;
+    padding-top: 50px !important;
     padding-bottom: 2.5rem !important;
     background: #e9f2fa !important;
     background-color: #e9f2fa !important;
@@ -3590,6 +3660,8 @@ body:has(.step-popup-overlay) {
   // Prevent double top-padding when .mypaths or .mp-root is inside .services-main / .services-main--mypaths, and ensure .uh-root has 0 top padding
   .services-main .mypaths,
   .services-main--mypaths .mypaths,
+  .services-main .mypaths-content,
+  .services-main--mypaths .mypaths-content,
   .services-main .mp-root,
   .dashboard-screens .services-main .mypaths,
   .services-main .uh-root,
@@ -3718,9 +3790,13 @@ body:has(.step-popup-overlay) {
   .acc-popular {
     width: calc(100vw - 32px) !important;
     max-width: calc(100vw - 32px) !important;
-    padding: 20px 18px !important;
-    top: calc(50% + 28px) !important;
+    height: auto !important;
+    min-height: auto !important;
     max-height: calc(100vh - 96px) !important;
+    padding: 20px 18px !important;
+    top: 50% !important;
+    left: 50% !important;
+    transform: translate(-50%, -50%) !important;
     overflow-y: auto !important;
     border-radius: 24px !important;
 
@@ -3731,6 +3807,10 @@ body:has(.step-popup-overlay) {
 
     .acc-popular-head {
       font-size: 20px !important;
+    }
+
+    .acc-step-box:last-child {
+      margin-bottom: 0 !important;
     }
   }
 
@@ -3791,6 +3871,7 @@ body:has(.step-popup-overlay) {
     >div:first-child {
       display: flex !important;
       gap: 6px !important;
+      margin-left: 40px !important;
       overflow-x: auto !important;
       -webkit-overflow-scrolling: touch !important;
     }
@@ -3806,32 +3887,51 @@ body:has(.step-popup-overlay) {
   // ── Partner Profile Creation Modal (Mobile Responsive Fix) ──
   .popularS.partner-create-modal {
     width: calc(100% - 24px) !important;
-    max-width: 100% !important;
-    height: 92vh !important;
-    max-height: 92vh !important;
-    padding: 1.2rem 1rem !important;
-    border-radius: 16px !important;
+    max-width: 440px !important;
+    height: min(90vh, calc(100dvh - 24px)) !important;
+    max-height: min(90vh, calc(100dvh - 24px)) !important;
+    padding: 16px 14px 12px 14px !important;
+    border-radius: 20px !important;
+    box-sizing: border-box !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
 
     .partner-modal-header {
-      padding-bottom: 0.75rem !important;
+      padding: 0 2px 10px 2px !important;
+      border-bottom: 1px solid #e2e8f0 !important;
+      margin: 0 0 4px 0 !important;
+      flex-shrink: 0 !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      width: 100% !important;
+      box-sizing: border-box !important;
 
       .partner-modal-header-text {
+        flex: 1 !important;
         padding-right: 8px !important;
 
         .partner-modal-title {
-          font-size: 1.2rem !important;
+          font-size: 1.15rem !important;
+          font-weight: 700 !important;
+          line-height: 1.3 !important;
+          color: #1e293b !important;
         }
         .partner-modal-subtitle {
-          font-size: 0.78rem !important;
+          font-size: 0.76rem !important;
+          line-height: 1.35 !important;
+          color: #64748b !important;
           margin-top: 2px !important;
         }
       }
 
       .close-div {
-        width: 38px !important;
-        height: 38px !important;
-        min-width: 38px !important;
-        min-height: 38px !important;
+        width: 36px !important;
+        height: 36px !important;
+        min-width: 36px !important;
+        min-height: 36px !important;
+        flex-shrink: 0 !important;
         border-radius: 50% !important;
         background: #f1f5f9 !important;
         display: flex !important;
@@ -3852,25 +3952,169 @@ body:has(.step-popup-overlay) {
 
         .partner-close-svg-mobile {
           display: block !important;
-          width: 18px !important;
-          height: 18px !important;
+          width: 16px !important;
+          height: 16px !important;
         }
       }
     }
 
     .overall-div {
-      padding: 8px 6px 14px 2px !important;
+      width: 100% !important;
+      max-width: 100% !important;
+      box-sizing: border-box !important;
+      padding: 10px 14px 28px 12px !important;
+      overflow-x: hidden !important;
+      overflow-y: auto !important;
+      -webkit-overflow-scrolling: touch !important;
+      scrollbar-width: thin !important;
+      scrollbar-color: #cbd5e1 transparent !important;
+
+      &::-webkit-scrollbar {
+        width: 5px !important;
+      }
+
+      &::-webkit-scrollbar-track {
+        background: transparent !important;
+      }
+
+      &::-webkit-scrollbar-thumb {
+        background: #cbd5e1 !important;
+        border-radius: 4px !important;
+      }
     }
 
     .partner-modal-grid-row {
-      grid-template-columns: 1fr !important;
-      gap: 10px !important;
-      margin-top: 10px !important;
+      display: grid !important;
+      grid-template-columns: minmax(0, 1fr) !important;
+      gap: 12px !important;
+      margin-top: 12px !important;
+      width: 100% !important;
+      max-width: 100% !important;
+      box-sizing: border-box !important;
+
+      > * {
+        min-width: 0 !important;
+        max-width: 100% !important;
+        width: 100% !important;
+        box-sizing: border-box !important;
+      }
     }
 
+    // Inputs, textareas, and wrappers
+    input, textarea {
+      width: 100% !important;
+      max-width: 100% !important;
+      box-sizing: border-box !important;
+      font-family: 'Poppins', sans-serif !important;
+    }
+
+    input:not([type="file"]) {
+      height: 44px !important;
+      min-height: 44px !important;
+      padding: 9px 12px !important;
+      font-size: 13.5px !important;
+      line-height: normal !important;
+      box-sizing: border-box !important;
+      border-radius: 10px !important;
+
+      &::placeholder {
+        color: #94a3b8 !important;
+        font-size: 12.5px !important;
+        line-height: normal !important;
+        opacity: 1 !important;
+      }
+    }
+
+    textarea {
+      height: 88px !important;
+      min-height: 88px !important;
+      padding: 10px 12px !important;
+      font-size: 13.5px !important;
+      line-height: 1.45 !important;
+      box-sizing: border-box !important;
+      resize: none !important;
+      overflow-y: auto !important;
+
+      &::placeholder {
+        color: #94a3b8 !important;
+        font-size: 12.8px !important;
+        line-height: 1.45 !important;
+        opacity: 1 !important;
+      }
+    }
+
+    div[class*="inputDivs"],
+    div[class*="inputHolder"] {
+      width: 100% !important;
+      max-width: 100% !important;
+      box-sizing: border-box !important;
+    }
+
+    // Logo container and circular preview
     .partner-logo-container {
       padding: 12px 14px !important;
-      gap: 12px !important;
+      gap: 14px !important;
+      width: 100% !important;
+      box-sizing: border-box !important;
+      display: flex !important;
+      align-items: center !important;
+      margin-top: 12px !important;
+
+      .imageUploadDiv {
+        width: 68px !important;
+        height: 68px !important;
+        min-width: 68px !important;
+        min-height: 68px !important;
+        max-width: 68px !important;
+        max-height: 68px !important;
+        flex-shrink: 0 !important;
+        border-radius: 50% !important;
+        border: 1.5px solid #2c7cb2 !important;
+        background: #ffffff !important;
+        overflow: hidden !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+
+        .uploadFileDiv {
+          width: 100% !important;
+          height: 100% !important;
+          margin-bottom: 0 !important;
+          display: flex !important;
+          align-items: center !important;
+          justify-content: center !important;
+        }
+
+        .imageDiv {
+          width: 100% !important;
+          height: 100% !important;
+          margin: 0 !important;
+        }
+
+        img {
+          border-radius: 50% !important;
+          object-fit: cover !important;
+        }
+
+        label div div img {
+          width: 24px !important;
+          height: 24px !important;
+          object-fit: contain !important;
+          border-radius: 0 !important;
+        }
+      }
+    }
+
+    // Submit button
+    button[type="submit"] {
+      width: 100% !important;
+      max-width: 100% !important;
+      box-sizing: border-box !important;
+      padding: 13px 16px !important;
+      font-size: 0.95rem !important;
+      margin-top: 14px !important;
+      margin-bottom: 8px !important;
+      border-radius: 12px !important;
     }
   }
 
@@ -3930,5 +4174,173 @@ body:has(.step-popup-overlay) {
         min-width: 170px !important;
       }
     }
+  }
+}
+
+// ============================================
+// TABLET & IPAD PRO 13 — Fix for modal extra space
+// ============================================
+@media only screen and (min-width: 769px) and (max-width: 1032px),
+       only screen and (min-width: 769px) and (max-width: 1376px) and (orientation: portrait),
+       only screen and (min-width: 1025px) and (max-width: 1376px) and (hover: none) and (pointer: coarse) {
+  .acc-popular {
+    height: auto !important;
+    min-height: auto !important;
+    max-height: 85vh !important;
+    overflow-y: auto !important;
+
+    .acc-step-box:last-child {
+      margin-bottom: 0 !important;
+    }
+  }
+}
+
+// ── Responsive Partner Profile View ──
+.profile-details-card {
+  background: #ffffff;
+  border-radius: 16px;
+  border: 1px solid #eef0f3;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.06);
+  margin: 0 0 24px 0;
+  overflow: hidden;
+  opacity: 0.95;
+}
+
+.profile-grid-4col {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border-bottom: 1px solid #f0f2f5;
+
+  @media (max-width: 900px) {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  @media (max-width: 520px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.profile-grid-5col {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  border-bottom: 1px solid #f0f2f5;
+
+  @media (max-width: 1024px) {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  @media (max-width: 680px) {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  @media (max-width: 480px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.profile-grid-2col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+
+  @media (max-width: 680px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.profile-cell {
+  padding: 16px 18px;
+  border-right: 1px solid #f0f2f5;
+  border-bottom: 1px solid #f0f2f5;
+  box-sizing: border-box;
+  min-width: 0;
+
+  &:last-child {
+    border-right: none;
+  }
+
+  @media (max-width: 680px) {
+    border-right: none;
+    padding: 12px 14px;
+  }
+}
+
+.profile-header-banner {
+  position: relative;
+  margin-bottom: 0;
+
+  .profile-cover {
+    height: 160px;
+    background: linear-gradient(135deg, #d1d5db 0%, #9ca3af 100%);
+    border-radius: 16px;
+    width: 100%;
+
+    @media (max-width: 600px) {
+      height: 110px;
+      border-radius: 12px;
+    }
+  }
+
+  .profile-avatar-wrapper {
+    position: absolute;
+    bottom: -44px;
+    left: 36px;
+    width: 88px;
+    height: 88px;
+    border-radius: 14px;
+    border: 3px solid #fff;
+    background: #fff;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+    overflow: hidden;
+
+    @media (max-width: 600px) {
+      bottom: -30px;
+      left: 16px;
+      width: 64px;
+      height: 64px;
+      border-radius: 12px;
+    }
+  }
+}
+
+.profile-header-info {
+  padding-left: 140px;
+  padding-right: 24px;
+  padding-top: 10px;
+  padding-bottom: 20px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+
+  @media (max-width: 600px) {
+    padding-left: 92px;
+    padding-right: 12px;
+    padding-top: 6px;
+    padding-bottom: 14px;
+    gap: 8px;
+  }
+
+  @media (max-width: 440px) {
+    padding-left: 12px;
+    padding-top: 38px;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+.profile-modern-container {
+  max-width: 100%;
+  width: 100%;
+  padding: 20px 28px;
+  box-sizing: border-box;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  @media (max-width: 768px) {
+    padding: 12px 10px !important;
   }
 }

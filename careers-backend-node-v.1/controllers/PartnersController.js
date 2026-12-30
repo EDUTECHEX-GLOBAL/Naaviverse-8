@@ -24,7 +24,7 @@ const { getOtpEmailContent } = require("../utils/otpEmailTemplate");
 
 // [OK] Unified activity — replaces the old partneractivity.controller import
 const { logEvent } = require("./ActivityController");
-const { validateEmail, validatePersonName } = require("../utils/emailValidator");
+const { validateEmail, validatePersonName, validateBusinessName, validatePostalCode } = require("../utils/emailValidator");
 
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -38,6 +38,14 @@ const signUp = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: "Email, username, password and partnerType are required",
+      });
+    }
+
+    if (String(partnerType).trim().toLowerCase() === "internal") {
+      return res.status(403).json({
+        success: false,
+        code: "INTERNAL_PARTNER_RESTRICTED",
+        message: "Internal partner accounts can only be created by Super Admin.",
       });
     }
 
@@ -156,23 +164,84 @@ const login = async (req, res) => {
       });
     }
 
+    const isInternal = partner.creationSource === "admin_created";
+
+    // ── Check Approval status for this partner without auto-approving ────────
+    const existingApproval = await Approval.findOne({
+      email: { $regex: new RegExp(`^${cleanEmail.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&')}$`, 'i') },
+      role: "Partner",
+    });
+
+    const hasRealProfile = Boolean(
+      partner.businessName &&
+      partner.businessName.trim() !== "" &&
+      Boolean(partner.street || partner.city || partner.website || partner.firstName || partner.phone || partner.phoneNumber)
+    );
+
+    let approvalStatus = "pending";
     if (partner.isBlocked || partner.accountStatus === "inactive") {
-      return res.status(403).json({
-        success: false,
-        message: "Your account is currently inactive. Please contact administrator.",
-      });
+      approvalStatus = existingApproval?.status === "rejected" ? "rejected" : "deactivated";
+    } else if (isInternal) {
+      approvalStatus = "approved";
+    } else if (existingApproval && existingApproval.status) {
+      approvalStatus = existingApproval.status;
+    } else if (partner.accountStatus === "active" && partner.status === true) {
+      approvalStatus = "approved";
+    } else {
+      approvalStatus = "pending";
+      // Create pending Approval record if missing so partner appears in Super Admin approvals
+      await Approval.create({
+        role: "Partner",
+        email: partner.email,
+        businessName: partner.businessName || partner.username,
+        type: partner.partnerType || "Distributor",
+        firstName: partner.firstName || partner.username,
+        lastName: partner.lastName || "",
+        website: partner.website || "",
+        country: partner.country || "India",
+        position: partner.yourPosition || "",
+        status: "pending",
+        date: new Date().toLocaleDateString("en-US", {
+          weekday: "short", month: "short", day: "numeric", year: "numeric",
+        }),
+      }).catch(() => {});
     }
 
-    const isInternal = partner.creationSource === "admin_created";
-    const approval       = await Approval.findOne({ email: cleanEmail });
-    const profileCreated = Boolean(partner.businessName && partner.website);
-    
-    let approvalStatus = "not_submitted";
-    if (isInternal) {
-      approvalStatus = "approved";
-    } else if (approval) {
-      approvalStatus = approval.status || "pending";
+    const effectivePartnerType = partner.partnerType || (existingApproval && existingApproval.type) || "Distributor";
+    const effectiveBusinessName = approvalStatus === "approved"
+      ? (partner.businessName || (existingApproval && existingApproval.businessName) || partner.username)
+      : (partner.businessName || "");
+    const effectiveFirstName = approvalStatus === "approved"
+      ? (partner.firstName || (existingApproval && existingApproval.firstName) || partner.username)
+      : (partner.firstName || "");
+    const effectiveLastName = partner.lastName || (existingApproval && existingApproval.lastName) || "";
+    const effectiveWebsite = partner.website || (existingApproval && existingApproval.website) || "";
+    const effectiveCountry = partner.country || (existingApproval && existingApproval.country) || "";
+    const effectivePosition = partner.yourPosition || (existingApproval && existingApproval.position) || "";
+
+    // Sync partner document status strictly with approvalStatus (never auto-approve or reset rejected)
+    let needPartnerSave = false;
+    if (approvalStatus === "approved" && !partner.isBlocked) {
+      if (partner.accountStatus !== "active") { partner.accountStatus = "active"; needPartnerSave = true; }
+      if (!partner.status) { partner.status = true; needPartnerSave = true; }
+      if (!partner.businessName && effectiveBusinessName) { partner.businessName = effectiveBusinessName; needPartnerSave = true; }
+      if (!partner.firstName && effectiveFirstName) { partner.firstName = effectiveFirstName; needPartnerSave = true; }
+    } else if (approvalStatus === "rejected" || approvalStatus === "deactivated") {
+      if (partner.accountStatus !== "inactive") { partner.accountStatus = "inactive"; needPartnerSave = true; }
+      if (partner.status) { partner.status = false; needPartnerSave = true; }
+    } else {
+      if (partner.accountStatus !== "pending") { partner.accountStatus = "pending"; needPartnerSave = true; }
+      if (partner.status) { partner.status = false; needPartnerSave = true; }
     }
+    if (needPartnerSave) {
+      await partner.save();
+    }
+
+    const profileCreated = Boolean(
+      approvalStatus === "approved" ||
+      hasRealProfile ||
+      Boolean(effectiveBusinessName && effectiveBusinessName.trim() !== "" && (partner.street || partner.city || effectiveWebsite || effectiveFirstName || partner.phone || partner.phoneNumber))
+    );
 
     const token = jwt.sign({ id: partner._id }, process.env.JWT_SECRET_KEY, { expiresIn: "1d" });
 
@@ -180,16 +249,16 @@ const login = async (req, res) => {
     await logEvent({
       role:        "partner",
       email:       partner.email,
-      displayName: partner.businessName || partner.username || email,
-      partnerType: partner.partnerType  || "",
+      displayName: effectiveBusinessName || partner.username || email,
+      partnerType: effectivePartnerType,
       eventType:   "login",
       title:       "Partner Logged In",
-      desc:        `${partner.businessName || partner.username || email} signed in to the portal`,
+      desc:        `${effectiveBusinessName || partner.username || email} signed in to the portal`,
     }).catch(err => console.error("Partner login activity log error:", err));
 
     // Ensure partnerId exists on the partner document
     if (!partner.partnerId) {
-      const pType = (partner.partnerType || "GEN").slice(0, 4).toUpperCase();
+      const pType = (effectivePartnerType || "GEN").slice(0, 4).toUpperCase();
       const shortId = String(partner._id).slice(-4).toUpperCase();
       partner.partnerId = `NVP-${pType}-${new Date().getFullYear()}-${shortId}`;
       await partner.save();
@@ -202,17 +271,33 @@ const login = async (req, res) => {
       mustChangePassword: partner.mustChangePassword === true || partner.mustChangePassword === "true",
       partner: {
         id:                 partner._id,
+        _id:                partner._id,
         partnerId:          partner.partnerId,
         username:           partner.username,
-        businessName:       partner.businessName || partner.username,
+        businessName:       effectiveBusinessName,
+        firstName:          effectiveFirstName,
+        lastName:           effectiveLastName,
+        logo:               partner.logo || "",
+        website:            effectiveWebsite,
         email:              partner.email,
-        partnerType:        partner.partnerType,
+        partnerType:        effectivePartnerType,
+        type:               effectivePartnerType,
+        phone:              partner.phone || partner.phoneNumber || "",
+        phoneNumber:        partner.phone || partner.phoneNumber || "",
+        country:            partner.country || "",
+        city:               partner.city || "",
+        state:              partner.state || "",
+        street:             partner.street || "",
+        pincode:            partner.pincode || "",
+        yourPosition:       partner.yourPosition || "",
+        description:        partner.description || "",
         creationSource:     partner.creationSource || (isInternal ? "admin_created" : "self_registered"),
         mustChangePassword: partner.mustChangePassword === true || partner.mustChangePassword === "true",
-        accountStatus:      partner.isBlocked ? "inactive" : (partner.accountStatus || "active"),
+        accountStatus:      partner.accountStatus || "pending",
         profileCreated,
         approvalStatus,
-        status:             approvalStatus,
+        rejectionReason:    existingApproval?.reason || "",
+        status:             approvalStatus === "approved",
       },
     });
   } catch (error) {
@@ -226,29 +311,40 @@ const login = async (req, res) => {
 // FORGOT PASSWORD
 // ─────────────────────────────────────────────────────────────────────────────
 const forgotPassword = async (req, res) => {
-  let partnerFound;
-  if (typeof req.body.email !== "undefined")
-    partnerFound = await Partner.findOne({ email: req.body.email });
+  try {
+    const { email } = req.body;
+    if (!email) return res.status(400).json({ success: false, message: "Email is required" });
 
-  if (!partnerFound) return res.status(400).json({ message: "User Not Found" });
+    const cleanEmail = email.trim().toLowerCase();
+    const emailRegex = new RegExp(`^${cleanEmail.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&')}$`, 'i');
+    const partnerFound = await Partner.findOne({ email: emailRegex });
 
-  const OTP         = generateOTP();
-  const currentTime = new Date();
-  partnerFound.OTP            = OTP;
-  partnerFound.OTPCreatedTime = currentTime;
-  await partnerFound.save();
+    if (!partnerFound) {
+      return res.status(404).json({ success: false, message: "No partner account found with this email address" });
+    }
 
-  const { subject: otpSubject, html: otpHtml } = getOtpEmailContent({
-    type: "partner_forgot",
-    otpCode: OTP,
-    recipientName: partnerFound.username || partnerFound.businessName,
-    expiresIn: "10 minutes",
-  });
+    const OTP         = generateOTP();
+    const currentTime = new Date();
+    partnerFound.OTP            = OTP;
+    partnerFound.OTPCreatedTime = currentTime;
+    await partnerFound.save();
 
-  sendNotificationMail(req.body.email, otpSubject, otpHtml);
+    const { subject: otpSubject, html: otpHtml } = getOtpEmailContent({
+      type: "partner_forgot",
+      otpCode: OTP,
+      recipientName: partnerFound.username || partnerFound.businessName,
+      expiresIn: "10 minutes",
+    });
 
-  const token = jwt.sign({ id: partnerFound._id }, process.env.JWT_SECRET_KEY, { expiresIn: 86400 });
-  return res.status(200).json({ success: true, token, message: "OTP sent to your emailId" });
+    sendNotificationMail(cleanEmail, otpSubject, otpHtml)
+      .catch((err) => console.error("Mail failed:", err));
+
+    const token = jwt.sign({ id: partnerFound._id }, process.env.JWT_SECRET_KEY, { expiresIn: 86400 });
+    return res.status(200).json({ success: true, token, message: "OTP sent to your emailId" });
+  } catch (error) {
+    console.error("Partner forgotPassword Error:", error);
+    return res.status(500).json({ success: false, message: "Failed to send reset code. Please try again." });
+  }
 };
 
 
@@ -348,16 +444,17 @@ const verifyOtp = async (req, res) => {
     const cleanEmail = email.trim().toLowerCase();
     const cleanOtp = otp.toString().trim();
     const emailRegex = new RegExp(`^${cleanEmail.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&')}$`, 'i');
+    const isForgotFlow = req.body.purpose === "forgot_password" || req.body.type === "forgot_password" || req.body.forReset === true;
 
     // 1. Check pending registration first (registration flow)
     const pending = getPendingRegistration(cleanEmail);
-    if (pending) {
+    if (pending && !isForgotFlow) {
       if (pending.otp.toString().trim() !== cleanOtp) {
         pending.attempts = (pending.attempts || 0) + 1;
         if (pending.attempts >= 5) {
           deletePendingRegistration(cleanEmail);
         }
-        return res.status(400).json({ success: false, message: "Invalid OTP. Please try again." });
+        return res.status(400).json({ success: false, message: "Invalid OTP. Please enter the correct OTP." });
       }
 
       // Valid OTP! Create permanent partner in MongoDB now
@@ -374,7 +471,7 @@ const verifyOtp = async (req, res) => {
         password: passwordToUse,
         partnerType: partnerTypeToUse,
         OTPverified: true,
-        status: true,
+        status: false,
         accountStatus: "pending",
         creationSource: "self_registered",
         createdBy: "self_registered",
@@ -393,6 +490,26 @@ const verifyOtp = async (req, res) => {
       newPartner.partnerId = partnerId;
       await newPartner.save();
 
+      // CREATE APPROVAL RECORD IN SUPER ADMIN APPROVALS
+      await Approval.findOneAndUpdate(
+        { email: emailRegex, role: "Partner" },
+        {
+          $setOnInsert: {
+            role: "Partner",
+            email: cleanEmail,
+            firstName: usernameToUse,
+            businessName: usernameToUse,
+            type: partnerTypeToUse,
+            country: "India",
+            status: "pending",
+            date: new Date().toLocaleDateString("en-US", {
+              weekday: "short", month: "short", day: "numeric", year: "numeric",
+            }),
+          }
+        },
+        { upsert: true, new: true }
+      ).catch(() => {});
+
       deletePendingRegistration(cleanEmail);
 
       const token = jwt.sign({ id: newPartner._id }, process.env.JWT_SECRET_KEY, { expiresIn: "1d" });
@@ -407,6 +524,9 @@ const verifyOtp = async (req, res) => {
           username: newPartner.username,
           email: newPartner.email,
           partnerType: newPartner.partnerType,
+          status: false,
+          accountStatus: "pending",
+          approvalStatus: "pending",
         },
       });
     }
@@ -418,17 +538,64 @@ const verifyOtp = async (req, res) => {
     }
 
     if (partner.isOTPExpired()) {
-      return res.status(400).json({ success: false, message: "OTP expired. Please request a new one." });
+      return res.status(400).json({ success: false, message: "OTP expired. Please request a new verification code." });
     }
 
     if (!partner.OTP || partner.OTP.toString().trim() !== cleanOtp) {
-      return res.status(400).json({ success: false, message: "Invalid OTP. Please try again." });
+      return res.status(400).json({ success: false, message: "Invalid OTP. Please enter the correct OTP." });
     }
 
-    partner.status = true;
     partner.OTPverified = true;
+
+    if (isForgotFlow) {
+      partner.resetOtpVerified = true;
+      await partner.save();
+      return res.status(200).json({
+        success: true,
+        message: "OTP verified successfully",
+      });
+    }
+
+    const isInternalPartner = partner.creationSource === "admin_created";
+    const existingApproval = await Approval.findOne({ email: emailRegex, role: "Partner" });
+    let resolvedApprovalStatus = "pending";
+    if (partner.isBlocked || partner.accountStatus === "inactive") {
+      resolvedApprovalStatus = existingApproval?.status === "rejected" ? "rejected" : "deactivated";
+    } else if (isInternalPartner) {
+      resolvedApprovalStatus = "approved";
+    } else if (existingApproval?.status) {
+      resolvedApprovalStatus = existingApproval.status;
+    } else if (partner.accountStatus === "active" && partner.status === true) {
+      resolvedApprovalStatus = "approved";
+    }
+
+    partner.status = resolvedApprovalStatus === "approved";
+    if (!partner.accountStatus || partner.accountStatus === "pending") {
+      partner.accountStatus = resolvedApprovalStatus === "approved" ? "active" : (resolvedApprovalStatus === "rejected" || resolvedApprovalStatus === "deactivated" ? "inactive" : "pending");
+    }
     partner.OTP = null;
     await partner.save();
+
+    if (!isInternalPartner) {
+      await Approval.findOneAndUpdate(
+        { email: emailRegex, role: "Partner" },
+        {
+          $setOnInsert: {
+            role: "Partner",
+            email: partner.email,
+            firstName: partner.firstName || partner.username || cleanEmail.split("@")[0],
+            businessName: partner.businessName || partner.username || cleanEmail.split("@")[0],
+            type: partner.partnerType || "Distributor",
+            country: partner.country || "India",
+            status: resolvedApprovalStatus === "approved" ? "approved" : "pending",
+            date: new Date().toLocaleDateString("en-US", {
+              weekday: "short", month: "short", day: "numeric", year: "numeric",
+            }),
+          }
+        },
+        { upsert: true, new: true }
+      ).catch(() => {});
+    }
 
     const token = jwt.sign({ id: partner._id }, process.env.JWT_SECRET_KEY, { expiresIn: "1d" });
 
@@ -442,6 +609,9 @@ const verifyOtp = async (req, res) => {
         username: partner.username,
         email: partner.email,
         partnerType: partner.partnerType,
+        status: partner.status,
+        accountStatus: partner.accountStatus,
+        approvalStatus: resolvedApprovalStatus,
       },
     });
   } catch (error) {
@@ -460,13 +630,29 @@ const updatePassword = async (req, res) => {
     if (!email || !code || !newPassword)
       return res.status(400).json({ success: false, message: "Email, OTP code, and new password are required" });
 
-    const partner = await Partner.findOne({ email });
+    if (newPassword.length < 10) {
+      return res.status(400).json({ success: false, message: "Password must be at least 10 characters long" });
+    }
+
+    const cleanEmail = (email || "").trim();
+    const emailRegex = new RegExp(`^${cleanEmail.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&')}$`, 'i');
+    const partner = await Partner.findOne({ email: emailRegex });
     if (!partner) return res.status(404).json({ success: false, message: "Partner not found" });
-    if (String(partner.OTP) !== String(code))
-      return res.status(400).json({ success: false, message: "Invalid OTP" });
+
+    const cleanCode = (code || "").toString().trim();
+    const isCodeMatch = partner.OTP && String(partner.OTP).trim() === cleanCode;
+
+    if (!isCodeMatch && !partner.resetOtpVerified) {
+      return res.status(400).json({ success: false, message: "Invalid OTP. Please enter the correct OTP." });
+    }
+
+    if (partner.isOTPExpired()) {
+      return res.status(400).json({ success: false, message: "OTP expired. Please request a new verification code." });
+    }
 
     partner.password = newPassword;
     partner.OTP      = null;
+    partner.resetOtpVerified = false;
     await partner.save();
     return res.status(200).json({ success: true, message: "Password updated successfully" });
   } catch (err) {
@@ -498,8 +684,26 @@ const updatePartnerProfile = async (req, res) => {
     const { email } = req.body;
     if (!email) return res.status(400).json({ success: false, message: "Email is required" });
 
-    const partner = await Partner.findOne({ email });
+    const cleanEmail = email.trim();
+    const emailRegex = new RegExp(`^${cleanEmail.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&")}$`, "i");
+    const partner = await Partner.findOne({ email: emailRegex });
     if (!partner) return res.status(404).json({ success: false, message: "Partner not found" });
+
+    const existingApprovalBefore = await Approval.findOne({ email: emailRegex, role: "Partner" });
+    if (
+      partner.isBlocked ||
+      partner.accountStatus === "inactive" ||
+      existingApprovalBefore?.status === "rejected" ||
+      existingApprovalBefore?.status === "deactivated"
+    ) {
+      return res.status(403).json({
+        success: false,
+        code: existingApprovalBefore?.status === "rejected" ? "PARTNER_APPROVAL_REJECTED" : "PARTNER_ACCOUNT_DEACTIVATED",
+        approvalStatus: existingApprovalBefore?.status || "deactivated",
+        reason: existingApprovalBefore?.reason || "",
+        message: "Your Partner account is rejected or deactivated and cannot be updated.",
+      });
+    }
 
     let logoData = req.body.logo;
     // Automatically sanitize oversized raw base64 strings (>200KB) to prevent DB bloat and Compass UI crashes
@@ -510,7 +714,7 @@ const updatePartnerProfile = async (req, res) => {
 
     let cleanPhone = req.body.phone !== undefined ? req.body.phone : req.body.phoneNumber;
     if (typeof cleanPhone === "string") {
-      cleanPhone = cleanPhone.replace(/\D/g, "").slice(0, 10);
+      cleanPhone = cleanPhone.replace(/[^0-9\s\-()+]/g, "").trim();
     }
 
     if (req.body.firstName !== undefined) {
@@ -529,6 +733,22 @@ const updatePartnerProfile = async (req, res) => {
       req.body.lastName = lNameVal.cleanName;
     }
 
+    if (req.body.businessName !== undefined && req.body.businessName.trim() !== "") {
+      const bNameVal = validateBusinessName(req.body.businessName);
+      if (!bNameVal.isValid) {
+        return res.status(400).json({ success: false, message: bNameVal.message });
+      }
+      req.body.businessName = bNameVal.cleanName;
+    }
+
+    if (req.body.pincode !== undefined && req.body.pincode.trim() !== "") {
+      const pinVal = validatePostalCode(req.body.pincode, req.body.country);
+      if (!pinVal.isValid) {
+        return res.status(400).json({ success: false, message: pinVal.message });
+      }
+      req.body.pincode = pinVal.cleanPostalCode;
+    }
+
     const updatedFields = {
       firstName:    req.body.firstName,
       lastName:     req.body.lastName,
@@ -543,31 +763,64 @@ const updatePartnerProfile = async (req, res) => {
       country:      req.body.country,
       description:  req.body.description,
       website:      req.body.website,
-      type:         req.body.type,
-      yourPosition: req.body.yourPosition,
+      partnerType:  req.body.partnerType || req.body.type,
+      yourPosition: req.body.yourPosition !== undefined ? req.body.yourPosition : req.body.position,
     };
+
+    const isInternal = partner.creationSource === "admin_created";
+    if (!isInternal && String(updatedFields.partnerType || "").trim().toLowerCase() === "internal") {
+      delete updatedFields.partnerType;
+    }
+    delete updatedFields.creationSource;
+    delete updatedFields.createdBy;
+    delete updatedFields.accountStatus;
+    delete updatedFields.status;
+    delete updatedFields.isBlocked;
 
     Object.keys(updatedFields).forEach(
       (key) => updatedFields[key] === undefined && delete updatedFields[key]
     );
 
-    await Partner.updateOne({ email }, { $set: updatedFields });
+    const existingApproval = existingApprovalBefore || await Approval.findOne({ email: emailRegex, role: "Partner" });
+    const targetStatus = isInternal
+      ? "approved"
+      : existingApproval?.status === "approved"
+      ? "approved"
+      : "pending";
 
-    const isInternal = partner.creationSource === "admin_created";
-    const targetStatus = isInternal ? "approved" : "pending";
+    if (!isInternal && targetStatus !== "approved") {
+      updatedFields.status = false;
+      updatedFields.accountStatus = "pending";
+    }
 
-    const existingApproval = await Approval.findOne({ email });
+    await Partner.updateOne({ email: emailRegex }, { $set: updatedFields });
+
+    const approvalUpdates = {
+      businessName: updatedFields.businessName || partner.businessName || partner.username,
+      firstName:    updatedFields.firstName    || partner.firstName    || partner.username,
+      lastName:     updatedFields.lastName     !== undefined ? updatedFields.lastName : (partner.lastName || ""),
+      website:      updatedFields.website      !== undefined ? updatedFields.website  : (partner.website || ""),
+      position:     updatedFields.yourPosition !== undefined ? updatedFields.yourPosition : (partner.yourPosition || ""),
+      country:      updatedFields.country      !== undefined ? updatedFields.country : (partner.country || ""),
+      type:         updatedFields.partnerType  || updatedFields.type || partner.partnerType || "Distributor",
+      phone:        cleanPhone                 !== undefined ? cleanPhone : (partner.phone || partner.phoneNumber || ""),
+      phoneNumber:  cleanPhone                 !== undefined ? cleanPhone : (partner.phone || partner.phoneNumber || ""),
+      city:         updatedFields.city         !== undefined ? updatedFields.city : (partner.city || ""),
+      state:        updatedFields.state        !== undefined ? updatedFields.state : (partner.state || ""),
+      pincode:      updatedFields.pincode      !== undefined ? updatedFields.pincode : (partner.pincode || ""),
+      street:       updatedFields.street       !== undefined ? updatedFields.street : (partner.street || ""),
+      description:  updatedFields.description  !== undefined ? updatedFields.description : (partner.description || ""),
+    };
+
+    Object.keys(approvalUpdates).forEach(
+      (key) => approvalUpdates[key] === undefined && delete approvalUpdates[key]
+    );
+
     if (!existingApproval) {
       await Approval.create({
         role:         "Partner",
-        businessName: updatedFields.businessName || partner.businessName,
-        type:         updatedFields.type         || partner.partnerType || partner.type,
         email:        partner.email,
-        website:      updatedFields.website      || partner.website,
-        firstName:    updatedFields.firstName    || partner.firstName,
-        lastName:     updatedFields.lastName     || partner.lastName,
-        position:     updatedFields.yourPosition || partner.yourPosition,
-        country:      updatedFields.country      || partner.country,
+        ...approvalUpdates,
         date:         new Date().toDateString(),
         status:       targetStatus,
       });
@@ -576,20 +829,27 @@ const updatePartnerProfile = async (req, res) => {
       await logEvent({
         role:        "partner",
         email:       partner.email,
-        displayName: updatedFields.businessName || partner.businessName || partner.username,
-        partnerType: partner.partnerType || "",
+        displayName: approvalUpdates.businessName || partner.businessName || partner.username,
+        partnerType: approvalUpdates.type || partner.partnerType || "",
         eventType:   "approval",
         title:       "Approval request submitted",
-        desc:        `${updatedFields.businessName || partner.businessName} submitted profile for admin review`,
+        desc:        `${approvalUpdates.businessName || partner.businessName} submitted profile for admin review`,
       });
-    } else if (!isInternal && existingApproval.status !== "approved") {
-      existingApproval.status = "pending";
-      existingApproval.businessName = updatedFields.businessName || partner.businessName;
-      existingApproval.website = updatedFields.website || partner.website;
-      await existingApproval.save();
+    } else {
+      if (!isInternal && existingApproval.status !== "approved") {
+        approvalUpdates.status = "pending";
+      }
+      await Approval.updateOne({ email: emailRegex, role: "Partner" }, { $set: approvalUpdates });
     }
 
-    res.status(200).json({ success: true, message: "Profile updated successfully!" });
+    const freshPartner = await Partner.findOne({ email: emailRegex });
+    res.status(200).json({
+      success: true,
+      message: "Profile updated successfully!",
+      approvalStatus: targetStatus,
+      profileCreated: true,
+      data: freshPartner,
+    });
   } catch (error) {
     console.error("Error updating partner profile:", error);
     res.status(500).json({ success: false, message: "Internal server error" });
@@ -605,30 +865,118 @@ const getPartnerByEmail = async (req, res) => {
     const { email } = req.query;
     if (!email) return res.status(400).json({ success: false, message: "Email is required" });
 
-    const partner = await Partner.findOne({ email });
-    if (!partner) return res.status(200).json({ success: false, message: "No profile found" });
+    const cleanEmail = email.trim();
+    const emailRegex = new RegExp(`^${cleanEmail.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&')}$`, 'i');
+    const partner = await Partner.findOne({ email: emailRegex });
+    if (!partner) return res.status(200).json({ success: false, message: "No profile found", data: null });
 
-    const requiredFields = [
-      "firstName", "lastName", "businessName", "logo", "street",
-      "city", "state", "pincode", "country", "description",
-      "website", "type", "yourPosition",
-    ];
-    const missingFields = requiredFields.filter((f) => !partner[f]);
+    const partnerObj = partner.toObject ? partner.toObject() : { ...partner };
 
-    if (missingFields.length > 0) {
-      return res.status(200).json({ success: true, profileIncomplete: true, missingFields, data: partner });
+    const approval = await Approval.findOne({
+      email: emailRegex,
+      role: "Partner",
+    });
+
+    const isInternal = partner.creationSource === "admin_created";
+    let approvalStatus = "pending";
+    if (partner.isBlocked || partner.accountStatus === "inactive") {
+      approvalStatus = approval?.status === "rejected" ? "rejected" : "deactivated";
+    } else if (isInternal) {
+      approvalStatus = "approved";
+    } else if (approval && approval.status) {
+      approvalStatus = approval.status;
+    } else if (partner.accountStatus === "active" && partner.status === true) {
+      approvalStatus = "approved";
+    } else {
+      approvalStatus = "pending";
     }
 
-    const approval = await Approval.findOne({ email: partner.email });
-    if (approval && approval.status !== "approved") {
-      return res.status(403).json({
-        success: false,
-        approvalStatus: approval.status,
-        message: "Your account is waiting for admin approval",
-      });
+    const isApproved = approvalStatus === "approved";
+
+    const hasRealProfile = Boolean(
+      partner.businessName &&
+      partner.businessName.trim() !== "" &&
+      Boolean(partner.firstName || partner.city || partner.street || partner.website || partner.phone || partner.phoneNumber)
+    );
+
+    // Sync fields from Approval only when profile was actually submitted or already approved
+    if (approval && (isApproved || hasRealProfile)) {
+      if (!partnerObj.businessName && approval.businessName) partnerObj.businessName = approval.businessName;
+      if (!partnerObj.firstName && approval.firstName) partnerObj.firstName = approval.firstName;
+      if (!partnerObj.lastName && approval.lastName) partnerObj.lastName = approval.lastName;
+      if (!partnerObj.website && approval.website) partnerObj.website = approval.website;
+      if (!partnerObj.country && approval.country) partnerObj.country = approval.country;
+      if (!partnerObj.yourPosition && approval.position) partnerObj.yourPosition = approval.position;
+      if (!partnerObj.partnerType && approval.type) partnerObj.partnerType = approval.type;
+      if (!partnerObj.type && approval.type) partnerObj.type = approval.type;
+      if (!partnerObj.phone && (approval.phone || approval.phoneNumber)) partnerObj.phone = approval.phone || approval.phoneNumber;
+      if (!partnerObj.phoneNumber && (approval.phone || approval.phoneNumber)) partnerObj.phoneNumber = approval.phone || approval.phoneNumber;
+      if (!partnerObj.street && approval.street) partnerObj.street = approval.street;
+      if (!partnerObj.city && approval.city) partnerObj.city = approval.city;
+      if (!partnerObj.state && approval.state) partnerObj.state = approval.state;
+      if (!partnerObj.pincode && approval.pincode) partnerObj.pincode = approval.pincode;
+      if (!partnerObj.description && approval.description) partnerObj.description = approval.description;
     }
 
-    return res.status(200).json({ success: true, profileIncomplete: false, data: partner });
+    if (isApproved) {
+      if (!partnerObj.businessName) {
+        partnerObj.businessName = partnerObj.username || cleanEmail.split("@")[0];
+      }
+      if (!partnerObj.firstName) {
+        partnerObj.firstName = partnerObj.username || cleanEmail.split("@")[0];
+      }
+    }
+    partnerObj.type = partnerObj.type || partnerObj.partnerType || "Distributor";
+    partnerObj.partnerType = partnerObj.partnerType || partnerObj.type || "Distributor";
+    partnerObj.yourPosition = partnerObj.yourPosition || partnerObj.position || "";
+    partnerObj.position = partnerObj.yourPosition;
+    partnerObj.phone = partnerObj.phone || partnerObj.phoneNumber || "";
+    partnerObj.phoneNumber = partnerObj.phone;
+    partnerObj.country = partnerObj.country || (isApproved ? "India" : "");
+    partnerObj.street = partnerObj.street || "";
+    partnerObj.city = partnerObj.city || "";
+    partnerObj.state = partnerObj.state || "";
+    partnerObj.pincode = partnerObj.pincode || "";
+    partnerObj.description = partnerObj.description || "";
+    partnerObj.approvalStatus = approvalStatus;
+    partnerObj.rejectionReason = approval?.reason || "";
+
+    // Auto-sync back to MongoDB Partner document if approved so fields are permanently populated
+    if (isApproved && !partner.isBlocked) {
+      Partner.updateOne(
+        { _id: partner._id },
+        {
+          $set: {
+            businessName: partnerObj.businessName,
+            firstName: partnerObj.firstName,
+            lastName: partnerObj.lastName || "",
+            website: partnerObj.website || "",
+            country: partnerObj.country || "India",
+            yourPosition: partnerObj.yourPosition || "",
+            partnerType: partnerObj.partnerType || partnerObj.type || "Distributor",
+            phone: partnerObj.phone || "",
+            phoneNumber: partnerObj.phoneNumber || "",
+            street: partnerObj.street || "",
+            city: partnerObj.city || "",
+            state: partnerObj.state || "",
+            pincode: partnerObj.pincode || "",
+            description: partnerObj.description || "",
+            status: true,
+            accountStatus: "active",
+            isBlocked: false,
+          }
+        }
+      ).catch(() => {});
+    }
+
+    const hasProfile = Boolean(isApproved || hasRealProfile);
+
+    return res.status(200).json({
+      success: true,
+      profileIncomplete: !hasProfile,
+      approvalStatus,
+      data: partnerObj,
+    });
   } catch (error) {
     console.error("Error fetching partner:", error);
     res.status(500).json({ success: false, message: "Internal Server Error" });
@@ -770,29 +1118,89 @@ const createInternalPartner = async (req, res) => {
       desc: `Super Admin created internal partner: ${partnerName} (${cleanEmail})`,
     }).catch(() => {});
 
-    // Send Welcome Email with Login Credentials
-    const mailBody = `
-      <div style="font-family: 'Poppins', Arial, sans-serif; max-width: 580px; margin: 0 auto; padding: 28px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; color: #1e293b;">
-        <h2 style="color: #2563eb; margin-top: 0;">Welcome to Naaviverse Partner Network!</h2>
-        <p>Dear <strong>${contactPerson}</strong>,</p>
-        <p>An internal partner account has been created for <strong>${partnerName}</strong> (${organizationName || "Naaviverse Internal"}).</p>
-        
-        <div style="background: #f8fafc; border-left: 4px solid #2563eb; border-radius: 6px; padding: 16px 20px; margin: 20px 0;">
-          <h4 style="margin: 0 0 10px 0; color: #0f172a; text-transform: uppercase; font-size: 13px; letter-spacing: 0.5px;">Your Account Credentials:</h4>
-          <p style="margin: 6px 0; font-size: 14px;"><strong>Login Email:</strong> ${cleanEmail}</p>
-          <p style="margin: 6px 0; font-size: 14px;"><strong>Temporary Password:</strong> <span style="background: #e2e8f0; padding: 3px 8px; border-radius: 4px; font-family: monospace; font-size: 14px; font-weight: bold; color: #d97706;">${tempPassword}</span></p>
-          <p style="margin: 10px 0 0 0; font-size: 12px; color: #64748b;">(Note: You will be prompted to update this password when you log in.)</p>
-        </div>
+    // Send Welcome Email with Login Credentials (with Naaviverse Logo Header)
+    const mailBody = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Welcome to Naaviverse Partner Network!</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #F8F9FB; font-family: 'Poppins', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased;">
+  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #F8F9FB; padding: 24px 12px;">
+    <tr>
+      <td align="center">
+        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 520px; background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.05); border: 1px solid #EAE6DF;">
+          
+          <!-- LIGHT HEADER WITH LOGO -->
+          <tr>
+            <td style="background-color: #ffffff; padding: 24px 24px 16px; text-align: center; border-bottom: 1px solid #EBE5D8;">
+              <img src="cid:naavi_logo" alt="Naaviverse" style="max-height: 44px; width: auto; max-width: 210px; display: block; margin: 0 auto 6px auto;" />
+              <div style="color: #64748B; font-size: 10px; font-weight: 700; letter-spacing: 2.5px; text-transform: uppercase;">
+                PARTNER NETWORK
+              </div>
+            </td>
+          </tr>
 
-        <p>Log in using the link below to access your partner dashboard and manage your offerings:</p>
-        <p style="text-align: center; margin: 24px 0;">
-          <a href="${process.env.PARTNER_LOGIN_URL || "http://localhost:3000/login?type=partner"}" style="background: #2563eb; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">Log In to Partner Portal</a>
-        </p>
-        
-        <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 24px 0;" />
-        <p style="font-size: 12px; color: #94a3b8; text-align: center; margin: 0;">This is an automated invitation email from Naaviverse Super Admin.</p>
-      </div>
-    `;
+          <!-- BODY CONTAINER -->
+          <tr>
+            <td style="padding: 28px 28px 20px; background-color: #ffffff;">
+              <div style="display: inline-block; background-color: #E6F7F5; border-radius: 20px; padding: 5px 14px; margin-bottom: 14px;">
+                <span style="color: #0D6E63; font-size: 12px; font-weight: 700; letter-spacing: 0.5px;">WELCOME TO THE NETWORK</span>
+              </div>
+
+              <h1 style="margin: 0 0 12px 0; color: #0A192F; font-family: 'Poppins', sans-serif; font-size: 22px; font-weight: 700; line-height: 1.25;">
+                Welcome to Naaviverse Partner Network
+              </h1>
+
+              <p style="margin: 0 0 14px 0; color: #4A5568; font-size: 13.5px; line-height: 1.55;">
+                Dear <strong>${contactPerson}</strong>,
+              </p>
+              <p style="margin: 0 0 20px 0; color: #4A5568; font-size: 13.5px; line-height: 1.55;">
+                An internal partner account has been created for <strong>${partnerName}</strong> (${organizationName || "Naaviverse Internal"}). Below are your initial login credentials:
+              </p>
+
+              <div style="background-color: #F7F4EE; border: 1px solid #EBE5D8; border-left: 4px solid #0D6E63; border-radius: 8px; padding: 18px 20px; margin-bottom: 22px;">
+                <div style="color: #8C8275; font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; margin-bottom: 10px;">
+                  YOUR ACCOUNT CREDENTIALS
+                </div>
+                <p style="margin: 6px 0; font-size: 14px; color: #1E293B;">
+                  <strong>Login Email:</strong> ${cleanEmail}
+                </p>
+                <p style="margin: 6px 0; font-size: 14px; color: #1E293B;">
+                  <strong>Temporary Password:</strong> <span style="background: #E2E8F0; padding: 4px 10px; border-radius: 4px; font-family: monospace; font-size: 14px; font-weight: bold; color: #B45309; letter-spacing: 1px;">${tempPassword}</span>
+                </p>
+                <p style="margin: 10px 0 0 0; font-size: 11.5px; color: #64748B;">
+                  * Note: You will be prompted to update this password when you first log in.
+                </p>
+              </div>
+
+              <div style="text-align: center; margin: 24px 0 10px;">
+                <a href="${process.env.PARTNER_LOGIN_URL || "http://localhost:3000/login?type=partner"}" style="background-color: #06152B; color: #ffffff; padding: 12px 28px; text-decoration: none; border-radius: 6px; font-weight: 700; font-size: 13.5px; display: inline-block;">
+                  Log In to Partner Portal
+                </a>
+              </div>
+            </td>
+          </tr>
+
+          <!-- BOTTOM FOOTER -->
+          <tr>
+            <td style="background-color: #F7F4EE; padding: 16px 20px; text-align: center; border-top: 1px solid #EBE5D8;">
+              <p style="margin: 0 0 4px 0; color: #8C8275; font-size: 11.5px; font-weight: 600;">
+                Naaviverse Partner Platform
+              </p>
+              <p style="margin: 0; color: #94A3B8; font-size: 11px;">
+                This is an automated invitation email from Naaviverse Super Admin.
+              </p>
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
 
     await sendNotificationMail(
       cleanEmail,
@@ -946,6 +1354,26 @@ const updateInternalPartner = async (req, res) => {
     if (accountStatus) {
       partner.accountStatus = accountStatus;
       partner.isBlocked = (accountStatus === "inactive");
+      partner.status = (accountStatus === "active");
+      if (accountStatus === "active") {
+        partner.OTPverified = true;
+      }
+
+      const pEmail = (partner.email || "").trim();
+      await Approval.findOneAndUpdate(
+        { email: { $regex: new RegExp("^" + pEmail + "$", "i") } },
+        {
+          $set: {
+            status: accountStatus === "active" ? "approved" : "deactivated",
+            role: "Partner",
+            email: partner.email,
+            businessName: partner.businessName || partner.username,
+            type: partner.partnerType || "Education & Learning",
+            firstName: partner.firstName || partner.username,
+          }
+        },
+        { upsert: true, new: true }
+      ).catch(err => console.log("Approval sync notice:", err.message));
     }
     if (mustChangePassword !== undefined) partner.mustChangePassword = mustChangePassword;
 
@@ -1000,8 +1428,28 @@ const toggleInternalPartnerStatus = async (req, res) => {
     const newStatus = currentStatus === "active" ? "inactive" : "active";
     partner.accountStatus = newStatus;
     partner.isBlocked = (newStatus === "inactive");
+    partner.status = (newStatus === "active");
+    if (newStatus === "active") {
+      partner.OTPverified = true;
+    }
 
     await partner.save();
+
+    const pEmail = (partner.email || "").trim();
+    await Approval.findOneAndUpdate(
+      { email: { $regex: new RegExp("^" + pEmail + "$", "i") } },
+      {
+        $set: {
+          status: newStatus === "active" ? "approved" : "deactivated",
+          role: "Partner",
+          email: partner.email,
+          businessName: partner.businessName || partner.username,
+          type: partner.partnerType || "Education & Learning",
+          firstName: partner.firstName || partner.username,
+        }
+      },
+      { upsert: true, new: true }
+    ).catch(err => console.log("Approval sync notice:", err.message));
 
     return res.status(200).json({
       success: true,
@@ -1025,7 +1473,7 @@ const resetInternalPartnerPassword = async (req, res) => {
     const partner = await Partner.findOne({
       $or: [
         { _id: mongoose.Types.ObjectId.isValid(partnerId) ? partnerId : null },
-        { email: partnerId }
+        { email: typeof partnerId === "string" ? { $regex: new RegExp("^" + partnerId.trim() + "$", "i") } : partnerId }
       ]
     });
 
@@ -1035,30 +1483,101 @@ const resetInternalPartnerPassword = async (req, res) => {
 
     partner.password = newTempPassword; // pre-save hook will hash password!
     partner.mustChangePassword = true;
+    partner.accountStatus = "active";
+    partner.isBlocked = false;
+    partner.status = true;
+    partner.OTPverified = true;
     await partner.save();
 
-    // Send Password Reset Email
-    const resetMailBody = `
-      <div style="font-family: 'Poppins', Arial, sans-serif; max-width: 580px; margin: 0 auto; padding: 28px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; color: #1e293b;">
-        <h2 style="color: #2563eb; margin-top: 0;">Password Reset — Naaviverse Partner Account</h2>
-        <p>Dear <strong>${partner.firstName || partner.username || "Partner"}</strong>,</p>
-        <p>Your password for internal partner account <strong>${partner.username || partner.businessName}</strong> has been reset by the Super Admin.</p>
-        
-        <div style="background: #f8fafc; border-left: 4px solid #2563eb; border-radius: 6px; padding: 16px 20px; margin: 20px 0;">
-          <h4 style="margin: 0 0 10px 0; color: #0f172a; text-transform: uppercase; font-size: 13px; letter-spacing: 0.5px;">New Temporary Credentials:</h4>
-          <p style="margin: 6px 0; font-size: 14px;"><strong>Login Email:</strong> ${partner.email}</p>
-          <p style="margin: 6px 0; font-size: 14px;"><strong>New Temporary Password:</strong> <span style="background: #e2e8f0; padding: 3px 8px; border-radius: 4px; font-family: monospace; font-size: 14px; font-weight: bold; color: #d97706;">${newTempPassword}</span></p>
-          <p style="margin: 10px 0 0 0; font-size: 12px; color: #64748b;">(Note: You will be required to update this temporary password upon login.)</p>
-        </div>
+    const pEmail = (partner.email || "").trim();
+    await Approval.findOneAndUpdate(
+      { email: { $regex: new RegExp("^" + pEmail + "$", "i") } },
+      { $set: { status: "approved" } }
+    ).catch(err => console.log("Approval sync notice:", err.message));
 
-        <p style="text-align: center; margin: 24px 0;">
-          <a href="${process.env.PARTNER_LOGIN_URL || "http://localhost:3000/login?type=partner"}" style="background: #2563eb; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">Log In Now</a>
-        </p>
-        
-        <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 24px 0;" />
-        <p style="font-size: 12px; color: #94a3b8; text-align: center; margin: 0;">This is an automated notification from Naaviverse Super Admin.</p>
-      </div>
-    `;
+    // Send Password Reset Email with Naaviverse Logo Header
+    const resetMailBody = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Password Reset — Naaviverse Partner Account</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #F8F9FB; font-family: 'Poppins', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased;">
+  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #F8F9FB; padding: 24px 12px;">
+    <tr>
+      <td align="center">
+        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 520px; background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.05); border: 1px solid #EAE6DF;">
+          
+          <!-- LIGHT HEADER WITH LOGO -->
+          <tr>
+            <td style="background-color: #ffffff; padding: 24px 24px 16px; text-align: center; border-bottom: 1px solid #EBE5D8;">
+              <img src="cid:naavi_logo" alt="Naaviverse" style="max-height: 44px; width: auto; max-width: 210px; display: block; margin: 0 auto 6px auto;" />
+              <div style="color: #64748B; font-size: 10px; font-weight: 700; letter-spacing: 2.5px; text-transform: uppercase;">
+                PARTNER NETWORK
+              </div>
+            </td>
+          </tr>
+
+          <!-- BODY CONTAINER -->
+          <tr>
+            <td style="padding: 28px 28px 20px; background-color: #ffffff;">
+              <div style="display: inline-block; background-color: #FEF3C7; border-radius: 20px; padding: 5px 14px; margin-bottom: 14px;">
+                <span style="color: #B45309; font-size: 12px; font-weight: 700; letter-spacing: 0.5px;">PASSWORD RESET</span>
+              </div>
+
+              <h1 style="margin: 0 0 12px 0; color: #0A192F; font-family: 'Poppins', sans-serif; font-size: 22px; font-weight: 700; line-height: 1.25;">
+                Password Reset — Partner Credentials
+              </h1>
+
+              <p style="margin: 0 0 14px 0; color: #4A5568; font-size: 13.5px; line-height: 1.55;">
+                Dear <strong>${partner.firstName || partner.username || "Partner"}</strong>,
+              </p>
+              <p style="margin: 0 0 20px 0; color: #4A5568; font-size: 13.5px; line-height: 1.55;">
+                Your password for internal partner account <strong>${partner.username || partner.businessName}</strong> has been reset by the Super Admin. Please use the temporary credentials below to sign in:
+              </p>
+
+              <div style="background-color: #F7F4EE; border: 1px solid #EBE5D8; border-left: 4px solid #0D6E63; border-radius: 8px; padding: 18px 20px; margin-bottom: 22px;">
+                <div style="color: #8C8275; font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; margin-bottom: 10px;">
+                  NEW TEMPORARY CREDENTIALS
+                </div>
+                <p style="margin: 6px 0; font-size: 14px; color: #1E293B;">
+                  <strong>Login Email:</strong> ${partner.email}
+                </p>
+                <p style="margin: 6px 0; font-size: 14px; color: #1E293B;">
+                  <strong>Temporary Password:</strong> <span style="background: #E2E8F0; padding: 4px 10px; border-radius: 4px; font-family: monospace; font-size: 14px; font-weight: bold; color: #B45309; letter-spacing: 1px;">${newTempPassword}</span>
+                </p>
+                <p style="margin: 10px 0 0 0; font-size: 11.5px; color: #64748B;">
+                  * Note: You will be required to update this temporary password upon login.
+                </p>
+              </div>
+
+              <div style="text-align: center; margin: 24px 0 10px;">
+                <a href="${process.env.PARTNER_LOGIN_URL || "http://localhost:3000/login?type=partner"}" style="background-color: #06152B; color: #ffffff; padding: 12px 28px; text-decoration: none; border-radius: 6px; font-weight: 700; font-size: 13.5px; display: inline-block;">
+                  Log In to Partner Portal
+                </a>
+              </div>
+            </td>
+          </tr>
+
+          <!-- BOTTOM FOOTER -->
+          <tr>
+            <td style="background-color: #F7F4EE; padding: 16px 20px; text-align: center; border-top: 1px solid #EBE5D8;">
+              <p style="margin: 0 0 4px 0; color: #8C8275; font-size: 11.5px; font-weight: 600;">
+                Naaviverse Partner Platform
+              </p>
+              <p style="margin: 0; color: #94A3B8; font-size: 11px;">
+                This is an automated notification from Naaviverse Super Admin.
+              </p>
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
 
     await sendNotificationMail(
       partner.email,
@@ -1080,8 +1599,8 @@ const resetInternalPartnerPassword = async (req, res) => {
 const changePartnerPassword = async (req, res) => {
   try {
     const { email, oldPassword, newPassword } = req.body;
-    if (!email || !oldPassword || !newPassword) {
-      return res.status(400).json({ success: false, message: "All fields are required" });
+    if (!email || !newPassword) {
+      return res.status(400).json({ success: false, message: "Email and new password are required" });
     }
 
     const partner = await Partner.findOne({ email: email.toLowerCase() });
@@ -1089,13 +1608,21 @@ const changePartnerPassword = async (req, res) => {
       return res.status(404).json({ success: false, message: "Partner not found" });
     }
 
-    const isMatch = await partner.matchPassword(oldPassword);
-    if (!isMatch) {
-      return res.status(400).json({ success: false, message: "Current password is incorrect" });
+    if (oldPassword) {
+      const isMatch = await partner.matchPassword(oldPassword);
+      if (!isMatch) {
+        return res.status(400).json({ success: false, message: "Current password is incorrect" });
+      }
+    } else if (!partner.mustChangePassword) {
+      return res.status(400).json({ success: false, message: "Current password is required" });
     }
 
     partner.password = newPassword; // pre-save hook will hash it!
     partner.mustChangePassword = false;
+    partner.accountStatus = "active";
+    partner.isBlocked = false;
+    partner.status = true;
+    partner.OTPverified = true;
     await partner.save();
 
     return res.status(200).json({ success: true, message: "Password updated successfully!" });

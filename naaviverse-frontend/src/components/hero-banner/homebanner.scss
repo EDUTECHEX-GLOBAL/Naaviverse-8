@@ -1,32 +1,45 @@
+// Prevent the header/navbar decorative pseudo-element from clipping hero content and badges
+.theme-menu-four:before {
+    display: none !important;
+}
+
+.hero-banner-five {
+    .container {
+        position: relative !important;
+        z-index: 5 !important;
+    }
+}
+
 .hero-badge-container {
     display: flex;
     align-items: center;
-    gap: 5px;
-    flex-wrap: wrap;  // ← ADDED: badges wrap on small screens
+    gap: 8px;
+    flex-wrap: wrap;
+    position: relative;
+    z-index: 10;
+    margin-bottom: 6px;
 }
 
 .hero-badge {
-    display: flex;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    height: 36px; /* fixed height */
-    min-width: 80px; /* ensures even small badges look balanced */
-    padding: 0 10px; /* horizontal padding */
+    height: 28px;
+    min-width: 80px;
+    padding: 0 12px;
     border-radius: 20px;
-    letter-spacing:2px;
+    letter-spacing: 1.5px;
     font-size: 13px;
     font-weight: 700;
     text-transform: uppercase;
     white-space: nowrap;
-    height: 26px; 
-    line-height: 1;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05); /* soft shadow */
+    line-height: normal;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
 }
 
 .routes {
-    color: #1A1A1A;
-    background-color: transparent;
-    box-shadow: none;
+    background-color: #FCE8E6;
+    color: #EA4235;
 }
 
 .essentials {
@@ -86,7 +99,7 @@
 @media (max-width: 991px) {
   .hero-banner-five {
     overflow-x: hidden;
-    padding: 100px 0 60px;  // ← reduced top padding on mobile
+    padding: 125px 0 60px !important;  // ← clean top clearance below fixed header
   }
 
   .main-page-wrapper {
@@ -135,42 +148,54 @@
 }
 
 @media (min-width:801px) and (max-width:900px){
+   .hero-banner-five .illustration-holder {
+     right: 8% !important;
+   }
    .responsive-banner {
-   width: 800%;
-   height: 200% !important;
-   margin-left: -680px !important;
-   margin-top: -65px;
-  }
-
-
+     width: 800%;
+     height: 200% !important;
+     margin-left: -700px !important;
+     margin-top: -65px;
+   }
 }
 
 @media (min-width:901px) and (max-width:1000px){
+   .hero-banner-five .illustration-holder {
+     right: 9% !important;
+   }
    .responsive-banner {
-   width: 800%;
-   height: 200% !important;
-   margin-left: -730px !important;
-   margin-top: -110px;
+     width: 800%;
+     height: 200% !important;
+     margin-left: -760px !important;
+     margin-top: -110px;
+   }
+}
+
+@media (max-width: 1199px) {
+  .hero-banner-five .container {
+    position: relative !important;
+    z-index: 5 !important;
   }
-
-
 }
 
 @media (min-width:1001px) and (max-width:1024px){
+   .hero-banner-five .illustration-holder {
+     right: 8% !important;
+   }
    .responsive-banner {
-   width: 800%;
-   height: 200% !important;
-   margin-left: -830px !important;
-   margin-top: -120px;
-  }
-
-
+     width: 800%;
+     height: 200% !important;
+     margin-left: -760px !important;
+     margin-top: -20px !important;
+     -webkit-mask-image: linear-gradient(to right, transparent 0%, transparent 46%, black 54%, black 100%) !important;
+     mask-image: linear-gradient(to right, transparent 0%, transparent 46%, black 54%, black 100%) !important;
+   }
 }
 
 
 
 /* Medium screens (e.g., 14" laptops) */
-@media (min-width: 1025px) and (max-width:1280px){
+@media (min-width: 1025px) and (max-width: 1280px) {
   .responsive-banner {
     width: 1350px;
     height: 100%;
@@ -214,6 +239,7 @@
   .hero-badge-container {
     justify-content: flex-start;
     flex-wrap: wrap;
+    gap: 6px;
   }
 
   .hero-badge {
@@ -222,6 +248,7 @@
     min-width: auto;
     height: 24px;
   }
+
 }
 
 @media (max-width: 1024px) {

@@ -165,6 +165,7 @@ class AcademicMetricsCollector:
             "call_logs": self.call_logs
         }
 
+<<<<<<< HEAD
     # MATHEMATICAL CAPACITY PROJECTION FORMULAS:
     # -------------------------------------------------------------------------
     # Calculates token throughput, API call demands, and generation duration
@@ -185,6 +186,8 @@ class AcademicMetricsCollector:
     #
     # 4. Projected Execution Time:
     #      proj_time = max(raw_time, min_seconds_for_tokens)
+=======
+>>>>>>> origin/feature/chatbots
     def calculate_capacity_analysis(self, measured_steps: int) -> Dict[str, Any]:
         """Calculates actual generation metrics and provides empirical & theoretical capacity estimates."""
         self.finalize()
@@ -277,6 +280,7 @@ def resolve_model_max_tokens(model: str, requested_tokens: Optional[int] = None)
 # 2. DYNAMIC STEP CAPACITY DETERMINATION (NO FIXED 50 LIMIT)
 # ══════════════════════════════════════════════════════════════════════════════
 
+<<<<<<< HEAD
 # MATHEMATICAL FORMULA FOR DYNAMIC STEP CAPACITY:
 # -----------------------------------------------------------------------------
 #   Effective_Steps = clamp(205, 248, Base(total_months) + Delta_Domain + Seed_Offset + Run_Jitter)
@@ -301,6 +305,8 @@ def resolve_model_max_tokens(model: str, requested_tokens: Optional[int] = None)
 #   Seed_Offset = ((22 * 13) + (35 * 19)) % 7 = (286 + 665) % 7 = 951 % 7 = 6
 #   Run_Jitter = 3
 #   Effective_Steps = 222 + 4 + 6 + 3 = 235 steps (guaranteed in [205, 248]).
+=======
+>>>>>>> origin/feature/chatbots
 def compute_expected_step_capacity(
     current_position: str,
     target_goal: str,
@@ -317,11 +323,17 @@ def compute_expected_step_capacity(
     - Never fixed or static: derives run-time entropy from student profile and goal characteristics
       so the step count dynamically varies on every single generation.
     """
+<<<<<<< HEAD
     # Step 1: If the caller explicitly requested a step count, clamp it to [205, 250].
     if requested_steps and requested_steps > 0:
         return max(205, min(250, requested_steps))
 
     # Step 2: Calculate authoritative pathway duration in months to scale the step count.
+=======
+    if requested_steps and requested_steps > 0:
+        return max(205, min(250, requested_steps))
+
+>>>>>>> origin/feature/chatbots
     dur_info = duration_info or calculate_path_duration(current_position, target_goal, profile, category="academic")
     total_months = dur_info.get("total_duration_months", 24)
     goal_low = (target_goal or "").lower()
@@ -1155,6 +1167,11 @@ EXPANSION MANDATE (HIERARCHICAL DECOMPOSITION):
 5. NO GENERIC FILLER: Never output 'Prepare properly', 'Work hard', 'Learn more', or 'Unit X'. Every task must have a distinct, concrete name.
 6. PARALLEL CAPABILITY: Set 'can_parallel': true for activities that can naturally occur concurrently with other tasks.
 7. IMMEDIATE TASKS: Set 'duration': 'Immediate Action' for instantaneous administrative actions (e.g. portal setup, downloading syllabus).
+<<<<<<< HEAD
+=======
+8. SELECTIVE INSTITUTION RELEVANCE: Mention specific destination universities or institutions ONLY in tasks genuinely concerning application submissions, requirements research, or transcripts. Never repeat or append the destination university name in early foundational, study routine, or general coursework tasks.
+9. DISTINCT MILESTONES: Avoid duplicate, repeated, or overlapping tasks. Every task must provide a distinct purpose and meaningful progress toward the destination goal.
+>>>>>>> origin/feature/chatbots
 
 Respond ONLY with valid JSON:
 {{
@@ -1171,6 +1188,7 @@ Respond ONLY with valid JSON:
   ]
 }}"""
 
+<<<<<<< HEAD
         preferred_model = "openai/gpt-oss-120b"
         if not client:
             return generate_curriculum_subtasks_for_milestone(milestone, subtasks_needed, base_id_start, goal=goal)
@@ -1186,6 +1204,17 @@ Respond ONLY with valid JSON:
             t0 = time.perf_counter()
             if log_llm_request:
                 log_llm_request(agent="Academic Step Expansion Worker", model=preferred_model, key_slot=str(key_id))
+=======
+        preferred_model = "qwen/qwen3.8-27b"
+        if not client:
+            return generate_curriculum_subtasks_for_milestone(milestone, subtasks_needed, base_id_start, goal=goal)
+
+        fallback_model = "openai/gpt-oss-120b"
+        max_tok = resolve_model_max_tokens(preferred_model, 6144)
+
+        try:
+            t0 = time.perf_counter()
+>>>>>>> origin/feature/chatbots
             response = await client.chat.completions.create(
                 model=preferred_model,
                 max_tokens=max_tok,
@@ -1197,6 +1226,7 @@ Respond ONLY with valid JSON:
             )
             latency = time.perf_counter() - t0
             usage = getattr(response, "usage", None)
+<<<<<<< HEAD
             estimated_tok = False
             if usage and (getattr(usage, "prompt_tokens", None) is not None or getattr(usage, "completion_tokens", None) is not None):
                 in_tok = int(getattr(usage, "prompt_tokens", 0) or 0)
@@ -1220,6 +1250,14 @@ Respond ONLY with valid JSON:
                     status="Success",
                     estimated=estimated_tok,
                 )
+=======
+            if usage:
+                in_tok = getattr(usage, "prompt_tokens", len(prompt) // 4)
+                out_tok = getattr(usage, "completion_tokens", len(response.choices[0].message.content or "") // 4)
+            else:
+                in_tok = len(prompt) // 4
+                out_tok = len(response.choices[0].message.content or "") // 4
+>>>>>>> origin/feature/chatbots
 
             if metrics:
                 metrics.record_call(key_id, preferred_model, in_tok, out_tok, latency, status="success")
@@ -1428,11 +1466,17 @@ Respond ONLY with valid JSON:
   ]
 }}"""
 
+<<<<<<< HEAD
     preferred_model = "openai/gpt-oss-120b"
+=======
+    preferred_model = "qwen/qwen3.8-27b"
+    fallback_model = "openai/gpt-oss-120b"
+>>>>>>> origin/feature/chatbots
     max_tok = resolve_model_max_tokens(preferred_model, 4096)
 
     try:
         if client:
+<<<<<<< HEAD
             try:
                 from execution_logger import log_llm_request, log_llm_response
             except Exception:
@@ -1440,6 +1484,9 @@ Respond ONLY with valid JSON:
             t0 = time.perf_counter()
             if log_llm_request:
                 log_llm_request(agent="Primary Academic Architect", model=preferred_model, key_slot="KEY_1")
+=======
+            t0 = time.perf_counter()
+>>>>>>> origin/feature/chatbots
             response = await client.chat.completions.create(
                 model=preferred_model,
                 max_tokens=max_tok,
@@ -1450,6 +1497,7 @@ Respond ONLY with valid JSON:
                 ]
             )
             latency = time.perf_counter() - t0
+<<<<<<< HEAD
             usage = getattr(response, "usage", None)
             estimated_tok = False
             if usage and (getattr(usage, "prompt_tokens", None) is not None or getattr(usage, "completion_tokens", None) is not None):
@@ -1473,6 +1521,8 @@ Respond ONLY with valid JSON:
                     status="Success",
                     estimated=estimated_tok,
                 )
+=======
+>>>>>>> origin/feature/chatbots
             raw = (response.choices[0].message.content or "").strip()
             raw = re.sub(r"^```(?:json)?", "", raw, flags=re.MULTILINE).strip("`").strip()
             match = re.search(r"(\{.*\}|\[.*\])", raw, re.DOTALL)
@@ -1581,7 +1631,10 @@ async def generate_single_academic_pathway(
     groq_clients: List[Tuple[Any, str]]
 ) -> Dict[str, Any]:
     """Generates and validates one complete academic pathway route."""
+<<<<<<< HEAD
     # Step 1: Route Indian high school -> US Bachelor's requests directly to the deterministic pre-admission engine.
+=======
+>>>>>>> origin/feature/chatbots
     current_stage = getattr(req, "academic_stage", None) or getattr(req, "current_position", None) or "Grade 11"
     target_goal = getattr(req, "academic_goal", None) or getattr(req, "target_goal", None) or "Bachelor of Science in Computer Science"
 
@@ -1595,7 +1648,10 @@ async def generate_single_academic_pathway(
             total_steps_target=max(200, target_steps)
         )
 
+<<<<<<< HEAD
     # Step 2: Extract route metadata and authoritative duration targets for LLM-based generation.
+=======
+>>>>>>> origin/feature/chatbots
     route_name = route_config.get("name", "Standard Comprehensive Pathway")
     route_type = route_config.get("type", "Standard Comprehensive")
 

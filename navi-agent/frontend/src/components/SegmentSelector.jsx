@@ -1,5 +1,5 @@
-import React from "react";
-import { SEGMENT_CONFIGS, SEGMENTS } from "../constants/segments";
+import React, { useState, useEffect, useRef } from "react";
+import { SEGMENT_CONFIGS } from "../constants/segments";
 import "./SegmentSelector.scss";
 
 export default function SegmentSelector({
@@ -13,6 +13,40 @@ export default function SegmentSelector({
   useDropdown = false,
   className = "",
 }) {
+  const [openMenu, setOpenMenu] = useState(null); // null | "category" | "subcategory"
+  const dropdownContainerRef = useRef(null);
+
+  useEffect(() => {
+    if (disabled && openMenu) {
+      setOpenMenu(null);
+    }
+  }, [disabled, openMenu]);
+
+  useEffect(() => {
+    if (!openMenu) return;
+
+    const handleOutsideClick = (e) => {
+      if (dropdownContainerRef.current && !dropdownContainerRef.current.contains(e.target)) {
+        setOpenMenu(null);
+      }
+    };
+
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") {
+        setOpenMenu(null);
+      }
+    };
+
+    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("touchstart", handleOutsideClick);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("touchstart", handleOutsideClick);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [openMenu]);
+
   const currentConfig = activeSegment
     ? SEGMENT_CONFIGS.find(s => s.key === activeSegment) || null
     : null;
@@ -33,48 +67,129 @@ export default function SegmentSelector({
     }
   };
 
-  // Dropdown mode — select elements instead of pill buttons
-  if (useDropdown) {
-    return (
-      <div className={`segment-selector-container dropdown-mode ${className}`}>
-        <div className="segment-dropdown-row">
-          <div className="segment-dropdown-group">
-            <label className="segment-dropdown-label">Content Category</label>
-            <select
-              className="segment-dropdown-select"
-              value={activeSegment || ""}
-              onChange={(e) => handleSegmentChange(e.target.value)}
-              disabled={disabled}
-            >
-              <option value="">Select Category</option>
-              {SEGMENT_CONFIGS.map((seg) => (
-                <option key={seg.key} value={seg.key}>
-                  {seg.label}
-                </option>
-              ))}
-            </select>
-          </div>
+  const renderCustomDropdown = ({
+    menuKey,
+    label,
+    value,
+    placeholder,
+    options,
+    isDisabled,
+    onSelect,
+  }) => {
+    const isOpen = openMenu === menuKey && !isDisabled;
+    const selectedOption = options.find((opt) => opt.value === value) || null;
+    const displayText = selectedOption ? selectedOption.label : placeholder;
 
-          {showSubSegments && (
-            <div className="segment-dropdown-group">
-              <label className="segment-dropdown-label">Sub-Category</label>
-              <select
-                className="segment-dropdown-select"
-                value={activeSubSegment || ""}
-                onChange={(e) => handleSubSegmentChange(e.target.value)}
-                disabled={disabled || !activeSegment || !currentConfig?.subSegments?.length}
+    return (
+      <div className="segment-dropdown-group">
+        <label className="segment-dropdown-label">{label}</label>
+        <div className={`segment-custom-dropdown ${isOpen ? "open" : ""}`}>
+          <button
+            type="button"
+            className="segment-dropdown-trigger"
+            aria-haspopup="listbox"
+            aria-expanded={isOpen}
+            disabled={isDisabled}
+            onClick={() => {
+              if (isDisabled) return;
+              setOpenMenu((prev) => (prev === menuKey ? null : menuKey));
+            }}
+          >
+            <span className={`segment-dropdown-value ${!selectedOption ? "is-placeholder" : ""}`}>
+              {displayText}
+            </span>
+            <svg
+              className="segment-dropdown-chevron"
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </button>
+
+          {isOpen && (
+            <div className="segment-dropdown-menu" role="listbox" aria-label={label}>
+              <button
+                type="button"
+                role="option"
+                aria-selected={!value}
+                className={`segment-dropdown-option ${!value ? "active" : ""}`}
+                onClick={() => {
+                  onSelect("");
+                  setOpenMenu(null);
+                }}
               >
-                <option value="">
-                  {!activeSegment ? "Select Category first" : "Select Sub-Category"}
-                </option>
-                {currentConfig?.subSegments?.map((sub) => (
-                  <option key={sub.key} value={sub.label}>
-                    {sub.label}
-                  </option>
-                ))}
-              </select>
+                <span className="segment-dropdown-opt-label">{placeholder}</span>
+              </button>
+              {options.map((opt) => {
+                const isSelected = value === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    role="option"
+                    aria-selected={isSelected}
+                    className={`segment-dropdown-option ${isSelected ? "active" : ""}`}
+                    onClick={() => {
+                      onSelect(opt.value);
+                      setOpenMenu(null);
+                    }}
+                  >
+                    <span className="segment-dropdown-opt-label">{opt.label}</span>
+                  </button>
+                );
+              })}
             </div>
           )}
+        </div>
+      </div>
+    );
+  };
+
+  // Dropdown mode — custom accessible dropdown matching Naavi flow patterns
+  if (useDropdown) {
+    const categoryOptions = SEGMENT_CONFIGS.map((seg) => ({
+      value: seg.key,
+      label: seg.label,
+    }));
+
+    const subCategoryOptions = (currentConfig?.subSegments || []).map((sub) => ({
+      value: sub.label,
+      label: sub.label,
+    }));
+
+    return (
+      <div
+        ref={dropdownContainerRef}
+        className={`segment-selector-container dropdown-mode ${className}`}
+      >
+        <div className="segment-dropdown-row">
+          {renderCustomDropdown({
+            menuKey: "category",
+            label: "Content Category",
+            value: activeSegment || "",
+            placeholder: "Select Category",
+            options: categoryOptions,
+            isDisabled: disabled,
+            onSelect: handleSegmentChange,
+          })}
+
+          {showSubSegments &&
+            renderCustomDropdown({
+              menuKey: "subcategory",
+              label: "Sub-Category",
+              value: activeSubSegment || "",
+              placeholder: !activeSegment ? "Select Category first" : "Select Sub-Category",
+              options: subCategoryOptions,
+              isDisabled: disabled || !activeSegment || subCategoryOptions.length === 0,
+              onSelect: handleSubSegmentChange,
+            })}
         </div>
       </div>
     );

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useCoinContextData } from "../../../context/CoinContext";
 import Skeleton from "react-loading-skeleton";
 import "./mypaths.scss";
@@ -13,7 +13,7 @@ import { useStore } from "../../../components/store/store.ts";
 import { useNavigate, useLocation } from "react-router-dom";
 import MenuNav from "../../../components/MenuNav/index.jsx";
 import stepIcon from '../../../assets/images/assets/naavi-icon3.webp';
-import { SvgClock, SvgPin, SvgLink } from "../../../utils/SvgIcons";
+import { SvgClock, SvgPin, SvgLink, SvgClose } from "../../../utils/SvgIcons";
 const BASE_URL = process.env.REACT_APP_API_BASE_URL;
 
 // ─── Helper: parse duration object → human-readable string ───────────────────
@@ -68,7 +68,7 @@ const LayerCard = ({ type, name, description, length, access }) => {
             {(length || access) && (
                 <div className="layer-meta">
                     {length && (
-                        <span className="meta-chip duration"><SvgClock size={12} style={{ marginRight: 4, verticalAlign: "middle" }} />{length}</span>
+                        <span className="meta-chip duration"><SvgClock size={14} style={{ marginRight: 4, verticalAlign: "middle" }} />{length}</span>
                     )}
                     {access && (
                         <span className={`meta-chip ${isFree ? "free" : "paid"}`}>
@@ -120,6 +120,15 @@ const MyStepsAcc = ({
         mypathsMenu,
         setMypathsMenu,
     } = useCoinContextData();
+
+    const searchInputRef = useRef(null);
+
+    const handleClearSearch = () => {
+        if (setSearch) setSearch("");
+        if (searchInputRef.current) {
+            searchInputRef.current.focus();
+        }
+    };
 
     // ── State ─────────────────────────────────────────────────────────────────
     const [partnerPathData, setPartnerPathData] = useState([]);
@@ -552,10 +561,10 @@ const MyStepsAcc = ({
 
     // ─── Filtered steps: skip path mapping when filterPathId is present ───────
     const filteredSteps = partnerStepsData?.filter((step) => {
-        const title = step?.macro_name || step?.name || "";
+        const title = step?.name || step?.macro_name || "";
         const desc = step?.macro_description || step?.description || "";
         const q = search?.toLowerCase() || "";
-        if (!title.trim()) return false;
+        if (!title.trim() && !desc.trim()) return false;
 
         // When coming from "View Steps", steps are already filtered by path_id
         if (filterPathId) {
@@ -606,17 +615,30 @@ const MyStepsAcc = ({
 
                     {/* Search Bar */}
                     <div className="mp-search-wrapper">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" strokeWidth="2">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" strokeWidth="2" style={{ flexShrink: 0 }}>
                             <circle cx="11" cy="11" r="8" />
                             <path d="M21 21L16.65 16.65" strokeLinecap="round" />
                         </svg>
                         <input
+                            ref={searchInputRef}
                             type="text"
                             placeholder="Search steps..."
                             value={search || ""}
-                            onChange={(e) => setSearch(e.target.value)}
+                            onChange={(e) => setSearch && setSearch(e.target.value)}
                             className="mp-search-input"
+                            aria-label="Search steps"
                         />
+                        {search && (
+                            <button
+                                type="button"
+                                className="mp-search-clear-btn"
+                                onClick={handleClearSearch}
+                                aria-label="Clear search"
+                                title="Clear search"
+                            >
+                                <SvgClose size={13} color="currentColor" strokeWidth={2.5} />
+                            </button>
+                        )}
                     </div>
                 </div>
 
@@ -729,12 +751,25 @@ const MyStepsAcc = ({
                         )}
 
                         {/* Step cards */}
-                        {!loading && filteredSteps?.map((step) => {
+                        {!loading && filteredSteps?.map((step, index) => {
                             const pathName = stepToPathMap[step._id?.toString()] || stepToPathMap[step._id] || null;
                             const macroDuration = parseDuration(step.macro_length) || `${step.length || 0} Days`;
                             const microDuration = parseDuration(step.micro_length);
                             const nanoDuration = parseDuration(step.nano_length);
                             const isActiveStep = mypathsMenu !== "Inactive Steps";
+
+                            // Step Title: prioritize step.name, formatted with step number
+                            const stepTitle = (() => {
+                                const rawName = (step.name || step.macro_name || "Untitled Step").trim();
+                                if (/^step\s*\d+\s*:/i.test(rawName)) {
+                                    return rawName;
+                                }
+                                const order = step.step_order || index + 1;
+                                return `Step ${order}: ${rawName}`;
+                            })();
+
+                            // Macro Name: distinct macro view name with fallback
+                            const macroName = (step.macro_name || "Macro View").trim();
 
                             return (
                                 <div
@@ -750,7 +785,7 @@ const MyStepsAcc = ({
                                     <div className="step-card-header">
                                       <h3 className="step-card-title">
   <img src={stepIcon} alt="step" style={{ width: "18px", height: "18px", objectFit: "contain", opacity: 0.8, flexShrink: 0, verticalAlign: "middle", marginRight: "7px" }} />
-  {step.macro_name || step.name || "Untitled Step"}
+  {stepTitle}
 </h3>
                                         <div className="step-card-badges">
                                             {pathName && (
@@ -766,7 +801,7 @@ const MyStepsAcc = ({
                                     <div className="step-layers-grid">
                                         <LayerCard
                                             type="macro"
-                                            name={step.macro_name || step.name}
+                                            name={macroName}
                                             description={step.macro_description || step.description}
                                             length={macroDuration}
                                             access={step.macro_access || step.cost || "Free"}

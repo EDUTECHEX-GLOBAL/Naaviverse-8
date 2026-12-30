@@ -3,8 +3,8 @@ import axios from "axios";
 import "./InternalPartners.scss";
 import { toast } from "react-toastify";
 import { Country } from "country-state-city";
-import { getCountryPhoneRules } from "../../UserProfile/LevelOneModal";
-import { validatePersonName } from "../../../utils/emailValidator";
+import { getCountryPhoneRules, sanitizePhoneInput, validatePhoneDigits, isPhoneKeyAllowed } from "../../UserProfile/LevelOneModal";
+import { validatePersonName, sanitizePostalCode, validatePostalCode } from "../../../utils/emailValidator";
 import { SvgClose } from "../../../utils/SvgIcons";
 
 const BASE_URL = process.env.REACT_APP_API_BASE_URL || "";
@@ -38,6 +38,7 @@ const InternalPartners = () => {
 
   const [isFormModalOpen, setIsFormModalOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [formData, setFormData] = useState({
     id: "",
     partnerName: "",
@@ -56,6 +57,7 @@ const InternalPartners = () => {
   const [resetTargetPartner, setResetTargetPartner] = useState(null);
   const [newTempPassword, setNewTempPassword] = useState("");
   const [showPasswordText, setShowPasswordText] = useState(false);
+  const [isResetSubmitting, setIsResetSubmitting] = useState(false);
 
   // ── Existing country data and calling code options ────────────────────────
   const allCountries = useMemo(() => {
@@ -186,41 +188,18 @@ const InternalPartners = () => {
     if (countryObj) {
       setFormData((prev) => ({
         ...prev,
-        phone: (prev.phone || "").slice(0, countryObj.maxLength),
+        phone: sanitizePhoneInput(prev.phone || "", countryObj.maxLength),
       }));
     }
   };
 
   const handlePartnerPhoneChange = (val) => {
     const max = currentPhoneCountry.maxLength;
-    const cleanDigits = (val || "").replace(/\D/g, "").slice(0, max);
-    setFormData((prev) => ({ ...prev, phone: cleanDigits }));
+    setFormData((prev) => ({ ...prev, phone: sanitizePhoneInput(val, max) }));
   };
 
   const handlePhoneKeyDown = (e) => {
-    if (
-      e.key === "Backspace" ||
-      e.key === "Delete" ||
-      e.key === "Tab" ||
-      e.key === "ArrowLeft" ||
-      e.key === "ArrowRight" ||
-      e.key === "ArrowUp" ||
-      e.key === "ArrowDown" ||
-      e.key === "Enter" ||
-      e.ctrlKey ||
-      e.metaKey
-    ) {
-      return;
-    }
-    // Block non-digits
-    if (!/^\d$/.test(e.key)) {
-      e.preventDefault();
-      return;
-    }
-    // Block if current digit length has reached the country's max limit
-    const max = currentPhoneCountry.maxLength;
-    const hasSelection = e.target.selectionStart !== e.target.selectionEnd;
-    if ((formData.phone || "").length >= max && !hasSelection) {
+    if (!isPhoneKeyAllowed(e, formData.phone, currentPhoneCountry.maxLength)) {
       e.preventDefault();
     }
   };
@@ -228,14 +207,13 @@ const InternalPartners = () => {
   const handlePhonePaste = (e) => {
     e.preventDefault();
     const pasted = (e.clipboardData || window.clipboardData).getData("text") || "";
-    const cleanPasted = pasted.replace(/\D/g, "");
     const max = currentPhoneCountry.maxLength;
     const target = e.target;
     const start = target.selectionStart || 0;
     const end = target.selectionEnd || 0;
     const current = formData.phone || "";
-    const merged = current.slice(0, start) + cleanPasted + current.slice(end);
-    setFormData((prev) => ({ ...prev, phone: merged.slice(0, max) }));
+    const merged = current.slice(0, start) + pasted + current.slice(end);
+    setFormData((prev) => ({ ...prev, phone: sanitizePhoneInput(merged, max) }));
   };
 
   // Fetch partners from real backend
@@ -443,9 +421,10 @@ const InternalPartners = () => {
   };
 
   const handlePincodeChange = (val) => {
-    setFormData((prev) => ({ ...prev, pincode: val }));
+    const sanitized = sanitizePostalCode(val);
+    setFormData((prev) => ({ ...prev, pincode: sanitized }));
     clearTimeout(internalPostalTimerRef.current);
-    const trimmed = (val || "").trim();
+    const trimmed = sanitized.trim();
     if (trimmed.length >= 3) {
       internalPostalTimerRef.current = setTimeout(() => {
         lookupInternalPartnerPostal(trimmed, formData.country);
@@ -455,6 +434,8 @@ const InternalPartners = () => {
 
   const handleFormSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
+
     if (!formData.partnerName || !formData.email || !formData.contactPerson) {
       toast.error("Please fill in all required fields (*)");
       return;
@@ -474,16 +455,18 @@ const InternalPartners = () => {
       }
     }
 
-    if (formData.phone) {
-      const phoneDigits = (formData.phone || "").replace(/\D/g, "");
-      const isPhoneValid = currentPhoneCountry.lengths
-        ? currentPhoneCountry.lengths.includes(phoneDigits.length)
-        : phoneDigits.length === currentPhoneCountry.maxLength;
+    if (formData.pincode && formData.pincode.trim()) {
+      const pinVal = validatePostalCode(formData.pincode, false, "Pincode");
+      if (!pinVal.isValid) {
+        toast.error(pinVal.message);
+        return;
+      }
+    }
 
-      if (!isPhoneValid) {
-        toast.error(
-          `Phone number for ${currentPhoneCountry.name} must be ${currentPhoneCountry.formatDescription || `${currentPhoneCountry.maxLength} digits`}`
-        );
+    if (formData.phone) {
+      const phoneVal = validatePhoneDigits(formData.phone, currentPhoneCountry, currentPhoneCountry.name, true);
+      if (!phoneVal.isValid) {
+        toast.error(phoneVal.message);
         return;
       }
     }
@@ -498,6 +481,7 @@ const InternalPartners = () => {
       phoneNumber: formattedPhone,
     };
 
+    setIsSubmitting(true);
     try {
       if (isEditing) {
         const res = await axios.put(`${BASE_URL}/api/partner/internal/update/${formData.id}`, payload);
@@ -512,6 +496,7 @@ const InternalPartners = () => {
             }));
           }
           fetchPartners();
+          setIsFormModalOpen(false);
         } else {
           toast.error(res.data?.message || "Failed to update partner");
         }
@@ -520,6 +505,7 @@ const InternalPartners = () => {
         if (res.data && res.data.success) {
           toast.success(`Internal Partner "${formData.partnerName}" created successfully!`);
           fetchPartners();
+          setIsFormModalOpen(false);
         } else {
           toast.error(res.data?.message || "Failed to create partner");
         }
@@ -527,9 +513,9 @@ const InternalPartners = () => {
     } catch (err) {
       console.error("API error submitting form:", err);
       toast.error(err.response?.data?.message || "Operation failed");
+    } finally {
+      setIsSubmitting(false);
     }
-
-    setIsFormModalOpen(false);
   };
 
   const handleToggleStatus = async (partner, e) => {
@@ -557,24 +543,31 @@ const InternalPartners = () => {
   };
 
   const handleConfirmPasswordReset = async () => {
+    if (isResetSubmitting) return;
     if (!newTempPassword) {
       toast.error("Password cannot be blank.");
       return;
     }
+    if (!resetTargetPartner) return;
     try {
+      setIsResetSubmitting(true);
       const res = await axios.post(`${BASE_URL}/api/partner/internal/reset-password`, {
         partnerId: resetTargetPartner.id || resetTargetPartner.email,
         newTempPassword,
       });
       if (res.data && res.data.success) {
-        toast.success(`Password reset for ${resetTargetPartner.partnerName}`);
+        toast.success(`Password reset for ${resetTargetPartner.partnerName || resetTargetPartner.email}`);
+        setIsResetModalOpen(false);
         fetchPartners();
+      } else {
+        toast.error(res.data?.message || "Failed to reset password");
       }
     } catch (err) {
       console.error("Reset password error:", err);
       toast.error(err.response?.data?.message || "Failed to reset password");
+    } finally {
+      setIsResetSubmitting(false);
     }
-    setIsResetModalOpen(false);
   };
 
   const handleCopyCredentials = () => {
@@ -885,14 +878,19 @@ const InternalPartners = () => {
 
       {/* ── CREATE / EDIT MODAL ── */}
       {isFormModalOpen && (
-        <div className="ip-modal-backdrop" onClick={() => setIsFormModalOpen(false)}>
+        <div className="ip-modal-backdrop" onClick={() => !isSubmitting && setIsFormModalOpen(false)}>
           <div className="ip-modal-box" onClick={(e) => e.stopPropagation()}>
             <div className="m-header">
               <div>
                 <h3>{isEditing ? "Edit Internal Partner" : "Create Internal Partner"}</h3>
                 <p className="m-sub">Directly provision internal partner credentials & assignment</p>
               </div>
-              <button className="m-close" onClick={() => setIsFormModalOpen(false)} aria-label="Close modal">
+              <button
+                className="m-close"
+                disabled={isSubmitting}
+                onClick={() => !isSubmitting && setIsFormModalOpen(false)}
+                aria-label="Close modal"
+              >
                 <SvgClose size={18} />
               </button>
             </div>
@@ -1143,10 +1141,9 @@ const InternalPartners = () => {
                       {/* Phone Number Input */}
                       <input
                         type="tel"
-                        inputMode="numeric"
                         placeholder="Phone Number"
                         value={formData.phone}
-                        maxLength={currentPhoneCountry.maxLength}
+                        maxLength={currentPhoneCountry.maxLength + 8}
                         onChange={(e) => handlePartnerPhoneChange(e.target.value)}
                         onKeyDown={handlePhoneKeyDown}
                         onPaste={handlePhonePaste}
@@ -1346,7 +1343,7 @@ const InternalPartners = () => {
                   </div>
                   <div className="m-field">
                     <label>City / State / Pincode</label>
-                    <div style={{ display: "flex", gap: "6px" }}>
+                    <div className="m-input-triplet">
                       <input
                         type="text"
                         placeholder="City"
@@ -1361,6 +1358,7 @@ const InternalPartners = () => {
                       />
                       <input
                         type="text"
+                        maxLength={10}
                         placeholder="Pincode"
                         value={formData.pincode}
                         onChange={(e) => handlePincodeChange(e.target.value)}
@@ -1417,11 +1415,30 @@ const InternalPartners = () => {
               </div>
 
               <div className="m-actions">
-                <button type="button" className="ip-btn-secondary" onClick={() => setIsFormModalOpen(false)}>
+                <button
+                  type="button"
+                  className="ip-btn-secondary"
+                  disabled={isSubmitting}
+                  onClick={() => !isSubmitting && setIsFormModalOpen(false)}
+                >
                   Cancel
                 </button>
-                <button type="submit" className="ip-btn-primary">
-                  {isEditing ? "Save Changes" : "Create Partner"}
+                <button
+                  type="submit"
+                  className={`ip-btn-primary ${isSubmitting ? "loading" : ""}`}
+                  disabled={isSubmitting}
+                >
+                  {isSubmitting ? (
+                    <>
+                      <svg className="ip-btn-spinner" width="15" height="15" viewBox="0 0 24 24" fill="none">
+                        <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" opacity="0.25" />
+                        <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+                      </svg>
+                      <span>{isEditing ? "Saving Changes..." : "Creating Partner..."}</span>
+                    </>
+                  ) : (
+                    <span>{isEditing ? "Save Changes" : "Create Partner"}</span>
+                  )}
                 </button>
               </div>
             </form>
@@ -1431,14 +1448,22 @@ const InternalPartners = () => {
 
       {/* ── RESET PASSWORD MODAL ── */}
       {isResetModalOpen && resetTargetPartner && (
-        <div className="ip-modal-backdrop" onClick={() => setIsResetModalOpen(false)}>
+        <div
+          className="ip-modal-backdrop"
+          onClick={() => !isResetSubmitting && setIsResetModalOpen(false)}
+        >
           <div className="ip-modal-box reset" onClick={(e) => e.stopPropagation()}>
             <div className="m-header">
               <div>
                 <h3>Reset Password</h3>
                 <p className="m-sub">Issue new temporary access credentials</p>
               </div>
-              <button className="m-close" onClick={() => setIsResetModalOpen(false)} aria-label="Close modal">
+              <button
+                className="m-close"
+                disabled={isResetSubmitting}
+                onClick={() => !isResetSubmitting && setIsResetModalOpen(false)}
+                aria-label="Close modal"
+              >
                 <SvgClose size={18} />
               </button>
             </div>
@@ -1455,9 +1480,15 @@ const InternalPartners = () => {
                     <input
                       type={showPasswordText ? "text" : "password"}
                       value={newTempPassword}
+                      disabled={isResetSubmitting}
                       onChange={(e) => setNewTempPassword(e.target.value)}
                     />
-                    <button type="button" className="btn-opt highlight" onClick={() => setNewTempPassword(generateStrongPassword())}>
+                    <button
+                      type="button"
+                      className="btn-opt highlight"
+                      disabled={isResetSubmitting}
+                      onClick={() => setNewTempPassword(generateStrongPassword())}
+                    >
                       Generate
                     </button>
                   </div>
@@ -1466,15 +1497,45 @@ const InternalPartners = () => {
                 <div className="copy-snippet-box">
                   <div className="snippet-top">
                     <span>Credentials Snippet</span>
-                    <button type="button" className="btn-copy" onClick={handleCopyCredentials}>Copy</button>
+                    <button
+                      type="button"
+                      className="btn-copy"
+                      disabled={isResetSubmitting}
+                      onClick={handleCopyCredentials}
+                    >
+                      Copy
+                    </button>
                   </div>
                   <code>{`Email: ${resetTargetPartner.email}\nPass: ${newTempPassword}`}</code>
                 </div>
               </div>
 
               <div className="m-actions">
-                <button type="button" className="ip-btn-secondary" onClick={() => setIsResetModalOpen(false)}>Cancel</button>
-                <button type="submit" className="ip-btn-primary">Confirm Reset</button>
+                <button
+                  type="button"
+                  className="ip-btn-secondary"
+                  disabled={isResetSubmitting}
+                  onClick={() => !isResetSubmitting && setIsResetModalOpen(false)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className={`ip-btn-primary ${isResetSubmitting ? "loading" : ""}`}
+                  disabled={isResetSubmitting}
+                >
+                  {isResetSubmitting ? (
+                    <>
+                      <svg className="ip-btn-spinner" width="15" height="15" viewBox="0 0 24 24" fill="none">
+                        <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" opacity="0.25" />
+                        <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+                      </svg>
+                      <span>Resetting...</span>
+                    </>
+                  ) : (
+                    <span>Confirm Reset</span>
+                  )}
+                </button>
               </div>
             </form>
           </div>
@@ -1488,8 +1549,8 @@ const InternalPartners = () => {
           <div className={`ip-drawer-clean ${getFamilyClass(selectedPartner.id)}`}>
             <div className="d-head">
               <div className="d-user">
-                <div className="avatar-sm">{getInitials(selectedPartner.partnerName)}</div>
-                <div>
+                <div className="avatar-sm" style={{ width: "40px", minWidth: "40px", maxWidth: "40px", height: "40px", minHeight: "40px", maxHeight: "40px", flexShrink: 0, flexGrow: 0 }}>{getInitials(selectedPartner.partnerName)}</div>
+                <div className="d-user-info">
                   <h3>{selectedPartner.partnerName}</h3>
                   <span className="d-sub">{selectedPartner.organizationName}</span>
                 </div>
@@ -1546,8 +1607,18 @@ const InternalPartners = () => {
             </div>
 
             <div className="d-foot">
-              <button className="ip-btn-secondary" onClick={() => handleOpenEditModal(selectedPartner)}>Edit</button>
-              <button className={`ip-btn-primary ${selectedPartner.accountStatus === "active" ? "danger" : ""}`} onClick={(e) => handleToggleStatus(selectedPartner, e)}>
+              <button
+                className="ip-btn-secondary"
+                style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", textAlign: "center" }}
+                onClick={() => handleOpenEditModal(selectedPartner)}
+              >
+                Edit
+              </button>
+              <button
+                className={`ip-btn-primary ${selectedPartner.accountStatus === "active" ? "danger" : ""}`}
+                style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", textAlign: "center" }}
+                onClick={(e) => handleToggleStatus(selectedPartner, e)}
+              >
                 {selectedPartner.accountStatus === "active" ? "Deactivate" : "Activate"}
               </button>
             </div>

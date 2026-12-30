@@ -1,3 +1,4 @@
+import CustomSelect from '../accDashbaoard/CustomSelect';
 /* eslint-disable no-unused-vars, react-hooks/exhaustive-deps, array-callback-return */
 import React, { useState, useRef, useEffect, useContext, useMemo } from "react";
 import axios from "axios";
@@ -26,7 +27,8 @@ import "react-toastify/dist/ReactToastify.css";
 import Skeleton from "react-loading-skeleton";
 import "react-loading-skeleton/dist/skeleton.css";
 import AccDashsidebar from "../../components/accDashsidebar/accDashsidebar";
-import { validatePersonName } from "../../utils/emailValidator";
+import { PendingApprovalScreen } from "../dashboard/dashboard";
+import { validatePersonName, validateBusinessName, validatePostalCode, validateWebsite } from "../../utils/emailValidator";
 import {
   GetFollowersPerAccount,
   GetCategoriesAcc,
@@ -64,7 +66,7 @@ import classNames from "../../components/createAccountant/components.module.scss
 import trash from "../accDashbaoard/trash.svg";
 import { Country, State } from "country-state-city";
 import MenuNav from "../../components/MenuNav/index.jsx";
-import { getCountryPhoneRules } from "../UserProfile/LevelOneModal";
+import { getCountryPhoneRules, sanitizePhoneInput, validatePhoneDigits, isPhoneKeyAllowed } from "../UserProfile/LevelOneModal";
 import { SvgCheck, SvgCheckCircle, SvgClose } from "../../utils/SvgIcons";
 
 const BASE_URL = process.env.REACT_APP_API_BASE_URL;
@@ -192,6 +194,7 @@ const AccProfile = () => {
   const [rejectionReason, setRejectionReason] = useState("");
   // Loading state while we check approval / fetch profile
   const [isLoadingProfile, setIsLoadingProfile] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   // create brand profile
   const [createBrandProfile, setCreateBrandProfile] = useState(false);
@@ -457,12 +460,20 @@ const AccProfile = () => {
   };
 
   const handlePartnerPinCodeChange = (val) => {
-    setPinCode(val);
+    const isIndia = (businessCountry || "").toLowerCase().includes("india");
+    let cleanVal = val || "";
+    if (isIndia) {
+      // Numbers only, strictly max 6 digits
+      cleanVal = cleanVal.replace(/\D/g, "").slice(0, 6);
+    } else {
+      // Alphanumeric, space, hyphen only, strictly max 10 chars
+      cleanVal = cleanVal.replace(/[^a-zA-Z0-9\s-]/g, "").slice(0, 10);
+    }
+    setPinCode(cleanVal);
     clearTimeout(partnerPostalTimerRef.current);
-    const trimmed = (val || "").trim();
-    if (trimmed.length >= 3) {
+    if (cleanVal.length >= 3) {
       partnerPostalTimerRef.current = setTimeout(() => {
-        lookupPartnerPostalCode(trimmed, businessCountry);
+        lookupPartnerPostalCode(cleanVal, businessCountry);
       }, 250);
     }
   };
@@ -553,40 +564,17 @@ const AccProfile = () => {
     setSelectedPhoneIso(isoCode);
     const countryObj = dialCodeOptions.find((c) => c.isoCode === isoCode);
     if (countryObj) {
-      setPhone((prev) => prev.slice(0, countryObj.maxLength));
+      setPhone((prev) => sanitizePhoneInput(prev, countryObj.maxLength));
     }
   };
 
   const handlePartnerPhoneChange = (val) => {
     const max = currentPhoneCountry.maxLength;
-    const cleanDigits = (val || "").replace(/\D/g, "").slice(0, max);
-    setPhone(cleanDigits);
+    setPhone(sanitizePhoneInput(val, max));
   };
 
   const handlePhoneKeyDown = (e) => {
-    if (
-      e.key === "Backspace" ||
-      e.key === "Delete" ||
-      e.key === "Tab" ||
-      e.key === "ArrowLeft" ||
-      e.key === "ArrowRight" ||
-      e.key === "ArrowUp" ||
-      e.key === "ArrowDown" ||
-      e.key === "Enter" ||
-      e.ctrlKey ||
-      e.metaKey
-    ) {
-      return;
-    }
-    // Block non-digits
-    if (!/^\d$/.test(e.key)) {
-      e.preventDefault();
-      return;
-    }
-    // Block if current digit length has reached the country's max limit
-    const max = currentPhoneCountry.maxLength;
-    const hasSelection = e.target.selectionStart !== e.target.selectionEnd;
-    if (phone.length >= max && !hasSelection) {
+    if (!isPhoneKeyAllowed(e, phone, currentPhoneCountry.maxLength)) {
       e.preventDefault();
     }
   };
@@ -594,14 +582,13 @@ const AccProfile = () => {
   const handlePhonePaste = (e) => {
     e.preventDefault();
     const pasted = (e.clipboardData || window.clipboardData).getData("text") || "";
-    const cleanPasted = pasted.replace(/\D/g, "");
     const max = currentPhoneCountry.maxLength;
     const target = e.target;
     const start = target.selectionStart || 0;
     const end = target.selectionEnd || 0;
     const current = phone || "";
-    const merged = current.slice(0, start) + cleanPasted + current.slice(end);
-    setPhone(merged.slice(0, max));
+    const merged = current.slice(0, start) + pasted + current.slice(end);
+    setPhone(sanitizePhoneInput(merged, max));
   };
 
   // ── Custom Dropdowns for Country, Phone Code, and Business Type (top box size only, strictly downward) ──
@@ -672,36 +659,54 @@ const AccProfile = () => {
     );
   }, [dialCodeOptions, phoneCodeSearch]);
 
-  const isPhoneValid = Boolean(
-    phone &&
-    (currentPhoneCountry.lengths
-      ? currentPhoneCountry.lengths.includes(phone.length)
-      : phone.length === currentPhoneCountry.maxLength)
-  );
+  const isPhoneValid = validatePhoneDigits(phone, currentPhoneCountry, currentPhoneCountry.name, true).isValid;
 
   const isFirstNameValid = validatePersonName(firstName, "First Name").isValid;
   const isLastNameValid = validatePersonName(lastName, "Last Name").isValid;
+  const isBusinessNameValid = validateBusinessName(businessName).isValid;
+  const isPostalCodeValid = validatePostalCode(pinCode, businessCountry).isValid;
+  const isWebsiteValid = validateWebsite(website).isValid;
 
-  const allSelected = businessName && businessDesc && website &&
-    businessType && businessLogo && street && city && pinCode &&
-    businessState && businessCountry && isFirstNameValid && isLastNameValid && position &&
-    isPhoneValid;
+  const allSelected = Boolean(
+    isBusinessNameValid &&
+    businessType &&
+    businessLogo &&
+    isPostalCodeValid &&
+    businessCountry &&
+    (city && city.trim()) &&
+    (businessState && businessState.trim()) &&
+    isFirstNameValid &&
+    isLastNameValid &&
+    (position && position.trim()) &&
+    isPhoneValid &&
+    isWebsiteValid
+  );
 
   // ─── Approval Flow Helpers ──────────────────────────────────────────────────
 
   /**
-   * Helper to verify if partner has actually submitted all essential onboarding details.
-   * Prevents accounts with dummy or partial data from getting stuck in pending review.
+   * Helper to verify if partner has actually submitted onboarding details.
    */
   const checkIsProfileComplete = (raw, profileRes) => {
     if (!raw) return false;
-    if (profileRes?.data?.profileIncomplete === true) return false;
+    const isApproved =
+      profileRes?.data?.approvalStatus === "approved" ||
+      raw?.approvalStatus === "approved" ||
+      (raw?.accountStatus === "active" && raw?.status === true);
+    if (isApproved) return true;
+    if (profileRes?.data?.profileIncomplete === false) return true;
+
     return Boolean(
       raw.businessName &&
-      raw.businessName.trim() !== "" &&
-      raw.website &&
-      raw.website.trim() !== "" &&
-      (raw.city || raw.street || raw.firstName)
+      String(raw.businessName).trim() !== "" &&
+      Boolean(
+        (raw.firstName && String(raw.firstName).trim() !== "") ||
+        (raw.city && String(raw.city).trim() !== "") ||
+        (raw.street && String(raw.street).trim() !== "") ||
+        (raw.website && String(raw.website).trim() !== "") ||
+        (raw.phone && String(raw.phone).trim() !== "") ||
+        (raw.phoneNumber && String(raw.phoneNumber).trim() !== "")
+      )
     );
   };
 
@@ -711,7 +716,7 @@ const AccProfile = () => {
    */
   const updateLocalStorage = (status) => {
     const existing = JSON.parse(localStorage.getItem("partner") || "{}");
-    localStorage.setItem("partner", JSON.stringify({ ...existing, approvalStatus: status }));
+    localStorage.setItem("partner", JSON.stringify({ ...existing, approvalStatus: status, status }));
   };
 
   /**
@@ -720,50 +725,76 @@ const AccProfile = () => {
    * (approved partners can edit; pending/rejected see read-only).
    */
   const fetchAndShowProfile = (mailId, targetStatus = "approved") => {
+    setIsLoadingProfile(true);
     axios
       .get(`${BASE_URL}/api/partner/get?email=${mailId}`)
       .then((profileRes) => {
         const raw = profileRes.data?.data || {};
+        const isApprovedStatus =
+          targetStatus === "approved" ||
+          profileRes.data?.approvalStatus === "approved" ||
+          raw?.approvalStatus === "approved" ||
+          raw?.accountStatus === "active" ||
+          raw?.status === true ||
+          userDetails?.approvalStatus === "approved" ||
+          userDetails?.status === "approved";
 
-        if (!checkIsProfileComplete(raw, profileRes)) {
+        if (!isApprovedStatus && !checkIsProfileComplete(raw, profileRes)) {
           // API returned empty or incomplete data - no complete profile exists yet
           setIsProfileData(false);
           setProfileData({});
-          setCreateBrandProfile(true);
+          setCreateBrandProfile(false);
           setAccStatus("");
           setIsLoadingProfile(false);
           return;
         }
 
+        const effectiveStatus = isApprovedStatus ? "approved" : targetStatus;
         const normalized = {
           ...raw,
-          type: raw.type || raw.partnerType || raw.businessType || "",
+          businessName: raw.businessName || raw.username || userDetails?.businessName || userDetails?.username || "Partner",
+          firstName: raw.firstName || raw.username || userDetails?.firstName || userDetails?.username || "Partner",
+          type: raw.type || raw.partnerType || raw.businessType || "Distributor",
         };
         setIsProfileData(true);
         setProfileData(normalized);
         setprofileSpecalities(raw.specialities || []);
         setCreateBrandProfile(false);
-        setAccStatus(targetStatus);
+        setAccStatus(effectiveStatus);
 
         // Always sync to localStorage for ALL statuses so the sidebar shows
         // the business name correctly and approvalStatus survives logout/re-login
         const existing = JSON.parse(localStorage.getItem("partner") || "{}");
         localStorage.setItem("partner", JSON.stringify({
           ...existing,
-          approvalStatus: targetStatus,
-          firstName: raw.firstName || existing.firstName,
-          lastName: raw.lastName || existing.lastName,
-          businessName: raw.businessName || existing.businessName,
+          approvalStatus: effectiveStatus,
+          status: effectiveStatus,
+          accountStatus: effectiveStatus === "approved" ? "active" : existing.accountStatus,
+          firstName: normalized.firstName,
+          lastName: raw.lastName || existing.lastName || "",
+          businessName: normalized.businessName,
         }));
 
         setIsLoadingProfile(false);
       })
       .catch((err) => {
         console.error("Error fetching profile:", err);
-        // Network error - show empty state
-        setIsProfileData(false);
-        setProfileData({});
-        setAccStatus("");
+        if (targetStatus === "approved") {
+          const existing = JSON.parse(localStorage.getItem("partner") || "{}");
+          setProfileData({
+            businessName: existing.businessName || existing.username || "Partner",
+            firstName: existing.firstName || existing.username || "Partner",
+            type: existing.partnerType || "Distributor",
+          });
+          setIsProfileData(true);
+          setAccStatus("approved");
+          setCreateBrandProfile(false);
+        } else {
+          setIsProfileData(false);
+          setProfileData({});
+          setAccStatus("");
+          setCreateBrandProfile(false);
+        }
         setIsLoadingProfile(false);
       });
   };
@@ -774,8 +805,9 @@ const AccProfile = () => {
    * displayed in read-only mode with a status banner on top.
    */
   const loadApprovalThenProfile = (mailId) => {
+    setIsLoadingProfile(true);
     axios
-      .get(`${BASE_URL}/api/approvals/status?email=${mailId}`)
+      .get(`${BASE_URL}/api/approvals/status?email=${mailId}&role=Partner`)
       .then((approvalRes) => {
         const liveStatus = approvalRes.data?.data?.status;
         // Grab any rejection reason the admin may have left
@@ -785,28 +817,31 @@ const AccProfile = () => {
         if (liveStatus === "approved") {
           updateLocalStorage("approved");
           fetchAndShowProfile(mailId, "approved");
-        } else if (liveStatus === "rejected") {
+        } else if (liveStatus === "rejected" || liveStatus === "deactivated") {
           setRejectionReason(reason);
-          updateLocalStorage("rejected");
+          updateLocalStorage(liveStatus);
           setCreateBrandProfile(false);
-          // Still load the profile so the partner can see what they submitted
-          fetchAndShowProfile(mailId, "rejected");
+          // Still load the profile so state populates; gate renders PendingApprovalScreen
+          fetchAndShowProfile(mailId, liveStatus);
         } else if (liveStatus === "pending") {
-          // Verify they actually submitted a complete profile before locking into pending view
+          // Verify they actually submitted a profile before locking into pending view
           axios
             .get(`${BASE_URL}/api/partner/get?email=${mailId}`)
             .then((profileRes) => {
               const raw = profileRes.data?.data || {};
-              if (checkIsProfileComplete(raw, profileRes)) {
+              if (profileRes.data?.approvalStatus === "approved" || raw.accountStatus === "active" || raw.status === true) {
+                updateLocalStorage("approved");
+                setCreateBrandProfile(false);
+                fetchAndShowProfile(mailId, "approved");
+              } else if (checkIsProfileComplete(raw, profileRes)) {
                 updateLocalStorage("pending");
                 setCreateBrandProfile(false);
                 fetchAndShowProfile(mailId, "pending");
               } else {
-                // Profile incomplete -> open profile creation modal
                 setIsProfileData(false);
                 setProfileData({});
                 setAccStatus("");
-                setCreateBrandProfile(true);
+                setCreateBrandProfile(false);
                 setIsLoadingProfile(false);
               }
             })
@@ -816,78 +851,68 @@ const AccProfile = () => {
               fetchAndShowProfile(mailId, "pending");
             });
         } else {
-          // No approval record yet — check whether partner has a completed profile
+          // No approval record yet — check whether partner has an approved/active status directly in Partner collection
           axios
             .get(`${BASE_URL}/api/partner/get?email=${mailId}`)
             .then((profileRes) => {
               const raw = profileRes.data?.data || {};
-              if (checkIsProfileComplete(raw, profileRes)) {
-                // Profile exists and is complete, but no approval record yet — treat as pending
+              const isApproved =
+                profileRes.data?.approvalStatus === "approved" ||
+                raw.accountStatus === "active" ||
+                raw.status === true ||
+                userDetails?.accountStatus === "active" ||
+                userDetails?.approvalStatus === "approved" ||
+                userDetails?.status === "approved";
+
+              if (isApproved) {
+                console.log("Partner active in DB -> treating as approved");
+                updateLocalStorage("approved");
+                fetchAndShowProfile(mailId, "approved");
+              } else if (checkIsProfileComplete(raw, profileRes)) {
                 console.log("Profile found but no approval record -> pending");
-                const normalized = { ...raw, type: raw.type || raw.partnerType || raw.businessType || "" };
-                setIsProfileData(true);
-                setProfileData(normalized);
-                setprofileSpecalities(raw.specialities || []);
-                setCreateBrandProfile(false);
-                setAccStatus("pending");
-                // Write pending + profile fields so sidebar shows businessName
-                // and approvalStatus survives logout/re-login
-                const existingLS = JSON.parse(localStorage.getItem("partner") || "{}");
-                localStorage.setItem("partner", JSON.stringify({
-                  ...existingLS,
-                  approvalStatus: "pending",
-                  firstName: raw.firstName || existingLS.firstName,
-                  lastName: raw.lastName || existingLS.lastName,
-                  businessName: raw.businessName || existingLS.businessName,
-                }));
+                updateLocalStorage("pending");
+                fetchAndShowProfile(mailId, "pending");
               } else {
-                // Genuinely no profile yet or incomplete -> show create form
                 setIsProfileData(false);
                 setProfileData({});
                 setAccStatus("");
-                setCreateBrandProfile(true);
+                setCreateBrandProfile(false);
               }
               setIsLoadingProfile(false);
             })
             .catch(() => {
-              // Cannot fetch profile -> show create form as fallback
               setIsProfileData(false);
               setProfileData({});
               setAccStatus("");
-              setCreateBrandProfile(true);
+              setCreateBrandProfile(false);
               setIsLoadingProfile(false);
             });
         }
       })
       .catch((err) => {
         console.log("Error fetching approval status:", err);
-        // Approvals API failed — fall back to checking the partner profile
-        // directly so we don't wrongly show the create form to a partner
-        // who already submitted (e.g. approval service is slow / down).
+        // Approvals API failed — fall back to checking the partner profile directly
         axios
           .get(`${BASE_URL}/api/partner/get?email=${mailId}`)
           .then((profileRes) => {
             const raw = profileRes.data?.data || {};
-            if (checkIsProfileComplete(raw, profileRes)) {
-              const normalized = { ...raw, type: raw.type || raw.partnerType || raw.businessType || "" };
-              setIsProfileData(true);
-              setProfileData(normalized);
-              setprofileSpecalities(raw.specialities || []);
-              setCreateBrandProfile(false);
-              setAccStatus("pending"); // treat as pending when approval API is unreachable
-              const existingLS = JSON.parse(localStorage.getItem("partner") || "{}");
-              localStorage.setItem("partner", JSON.stringify({
-                ...existingLS,
-                approvalStatus: "pending",
-                firstName: raw.firstName || existingLS.firstName,
-                lastName: raw.lastName || existingLS.lastName,
-                businessName: raw.businessName || existingLS.businessName,
-              }));
+            const existingLS = JSON.parse(localStorage.getItem("partner") || "{}");
+            const isApproved =
+              profileRes.data?.approvalStatus === "approved" ||
+              (raw.accountStatus === "active" && raw.status === true);
+
+            if (isApproved) {
+              fetchAndShowProfile(mailId, "approved");
+            } else if (raw.approvalStatus === "rejected" || raw.approvalStatus === "deactivated") {
+              fetchAndShowProfile(mailId, raw.approvalStatus);
+            } else if (checkIsProfileComplete(raw, profileRes)) {
+              const fallbackStatus = existingLS.approvalStatus || "pending";
+              fetchAndShowProfile(mailId, fallbackStatus);
             } else {
               setIsProfileData(false);
               setProfileData({});
               setAccStatus("");
-              setCreateBrandProfile(true);
+              setCreateBrandProfile(false);
             }
             setIsLoadingProfile(false);
           })
@@ -895,6 +920,7 @@ const AccProfile = () => {
             setIsProfileData(false);
             setProfileData({});
             setAccStatus("");
+            setCreateBrandProfile(false);
             setIsLoadingProfile(false);
           });
       });
@@ -915,7 +941,7 @@ const AccProfile = () => {
     if (isInternal) {
       fetchAndShowProfile(mailId, "approved");
     } else {
-      // External self-registered partner — check live approval pipeline
+      // External self-registered partner — always verify live approval status
       loadApprovalThenProfile(mailId);
     }
   };
@@ -1344,6 +1370,24 @@ const AccProfile = () => {
     let email = userDetails?.email || localStorage.getItem("loginEmail");
     if (!email) return;
 
+    const bNameVal = validateBusinessName(businessName);
+    if (!bNameVal.isValid) {
+      toast.error(bNameVal.message);
+      return;
+    }
+
+    const pinVal = validatePostalCode(pinCode, businessCountry);
+    if (!pinVal.isValid) {
+      toast.error(pinVal.message);
+      return;
+    }
+
+    const webVal = validateWebsite(website);
+    if (!webVal.isValid) {
+      toast.error(webVal.message);
+      return;
+    }
+
     const firstVal = validatePersonName(firstName, "First Name");
     if (!firstVal.isValid) {
       toast.error(firstVal.message);
@@ -1390,15 +1434,17 @@ const AccProfile = () => {
             type: businessType,
             yourPosition: position,
           };
+          const nextStatus = data.approvalStatus || "pending";
           setProfileData(freshProfile);
           setIsProfileData(true);
-          setAccStatus("pending");
+          setAccStatus(nextStatus);
           // Write pending + businessName so sidebar shows correct name
           // immediately and survives logout/re-login
           const existingLS = JSON.parse(localStorage.getItem("partner") || "{}");
           localStorage.setItem("partner", JSON.stringify({
             ...existingLS,
-            approvalStatus: "pending",
+            approvalStatus: nextStatus,
+            profileCreated: true,
             firstName: firstName || existingLS.firstName,
             lastName: lastName || existingLS.lastName,
             businessName: businessName || existingLS.businessName,
@@ -1500,7 +1546,8 @@ const AccProfile = () => {
       .post(`${BASE_URL}/api/paths/add`, {
         ...pathSteps,
         performance: gradeAvg, curriculum, grade, stream,
-        financialSituation: finance, personality,
+        financialSituation: finance,
+        personality: Array.isArray(personality) ? personality.join(', ') : (personality || ''),
         the_ids: pathSteps.the_ids.map(step => ({
           step_id: step.step_id, stepName: step.stepName,
           stepDescription: step.stepDescription, backup_pathId: step.backup_pathId,
@@ -1522,14 +1569,79 @@ const AccProfile = () => {
 
   // ─── JSX ────────────────────────────────────────────────────────────────────
 
+  if (
+    !isLoadingProfile &&
+    (accStatus === "rejected" ||
+      accStatus === "deactivated" ||
+      (isProfileData && accStatus !== "approved"))
+  ) {
+    const partnerEmail = userDetails?.email || localStorage.getItem("loginEmail") || "";
+    return (
+      <PendingApprovalScreen
+        email={partnerEmail}
+        role="Partner"
+        status={accStatus || "pending"}
+        reason={rejectionReason}
+        onLogout={() => {
+          import('../../components/LogoutModal/LogoutManager').then(({ triggerLogout }) => {
+            triggerLogout(() => {
+              localStorage.removeItem("partner");
+              localStorage.removeItem("userType");
+              localStorage.removeItem("loginEmail");
+              localStorage.removeItem("authToken");
+              localStorage.removeItem("token");
+              navigate("/login");
+            });
+          });
+        }}
+      />
+    );
+  }
+
   return (
     <div style={{ height: "100vh", overflow: "hidden", display: "flex", flexDirection: "column" }}>
+      {/* ── MOBILE TOPBAR ── only visible on ≤768px via CSS when sidebar is closed ── */}
+      {!sidebarOpen && (
+        <div className="mobile-topbar">
+          <div className="mobile-topbar-left">
+            <button
+              className="hamburger-btn"
+              onClick={() => setSidebarOpen((prev) => !prev)}
+              aria-label="Open menu"
+              title="Open menu"
+              type="button"
+            >
+              {/* Hamburger icon */}
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                <line x1="3" y1="6" x2="21" y2="6" />
+                <line x1="3" y1="12" x2="21" y2="12" />
+                <line x1="3" y1="18" x2="21" y2="18" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="dashboard-main" style={{ flex: 1, display: "flex", minHeight: 0 }}>
+        {sidebarOpen && (
+          <div
+            onClick={() => setSidebarOpen(false)}
+            style={{
+              position: "fixed",
+              inset: 0,
+              background: "rgba(0, 0, 0, 0.3)",
+              zIndex: 1000,
+              pointerEvents: "all",
+            }}
+          />
+        )}
         <div className="dashboard-body">
           <div>
             <AccDashsidebar
               handleChangeAccDashsidebar={handleChangeAccDashsidebar}
               accStatus={accStatus}
+              isOpen={sidebarOpen}
+              onClose={() => setSidebarOpen(false)}
             />
           </div>
           <div className="dashboard-screens" onClick={() => resetpop()} style={{ background: "#F8FAFC" }}>
@@ -1548,7 +1660,7 @@ const AccProfile = () => {
                 </div>
 
                 /* ── APPROVED: show full profile ── */
-              ) : isProfileData && accStatus === "approved" ? (
+              ) : (isProfileData || accStatus === "approved") && accStatus === "approved" ? (
                 <div className="profile-modern-container" style={{
                   maxWidth: "100%", width: "100%", padding: "20px 28px",
                   boxSizing: "border-box", overflowY: "auto", flex: 1, minHeight: 0,
@@ -1595,7 +1707,25 @@ const AccProfile = () => {
                     </div>
 
                     <button
-                      onClick={() => { setEditMode("all"); setEditValue({}); }}
+                      onClick={() => {
+                        setEditMode("all");
+                        setEditValue({
+                          businessName: profileData?.businessName || "",
+                          website: profileData?.website || "",
+                          description: profileData?.description || "",
+                          firstName: profileData?.firstName || "",
+                          lastName: profileData?.lastName || "",
+                          yourPosition: profileData?.yourPosition || profileData?.position || "",
+                          phone: profileData?.phone || profileData?.phoneNumber || "",
+                          phoneNumber: profileData?.phone || profileData?.phoneNumber || "",
+                          country: profileData?.country || "",
+                          street: profileData?.street || "",
+                          city: profileData?.city || "",
+                          state: profileData?.state || "",
+                          pincode: profileData?.pincode || "",
+                          type: profileData?.type || profileData?.partnerType || "Distributor",
+                        });
+                      }}
                       style={{
                         display: "flex", alignItems: "center", gap: "5px",
                         padding: "6px 14px", background: "#e0f2fe",
@@ -1623,33 +1753,63 @@ const AccProfile = () => {
                       display: "flex", alignItems: "center", justifyContent: "space-between",
                     }}>
                       <span style={{ fontSize: "13px", fontWeight: "600", color: "#1e293b" }}>Business & Company Information</span>
-                      <span style={{
-                        fontSize: "11px", fontWeight: "500", color: "#475569",
-                        background: "#f1f5f9", padding: "2px 8px", borderRadius: "4px",
-                      }}>{profileData?.type || "Business"}</span>
+                      {editMode === "all" ? (
+                        <select
+                          value={editValue.type !== undefined ? editValue.type : (profileData?.type || profileData?.partnerType || "Distributor")}
+                          onChange={e => setEditValue(prev => ({ ...prev, type: e.target.value, partnerType: e.target.value }))}
+                          style={{
+                            fontSize: "12px", border: "1px solid #cbd5e1", borderRadius: "4px",
+                            padding: "2px 6px", outline: "none", background: "#fff", color: "#1e293b",
+                          }}
+                        >
+                          <option value="Distributor">Distributor</option>
+                          <option value="Education Consultant">Education Consultant</option>
+                          <option value="High School">High School</option>
+                          <option value="University">University</option>
+                          <option value="Financial Institution">Financial Institution</option>
+                          <option value="Accommodation Provider">Accommodation Provider</option>
+                          <option value="Other">Other</option>
+                        </select>
+                      ) : (
+                        <span style={{
+                          fontSize: "11px", fontWeight: "500", color: "#475569",
+                          background: "#f1f5f9", padding: "2px 8px", borderRadius: "4px",
+                        }}>{profileData?.type || profileData?.partnerType || "Business"}</span>
+                      )}
                     </div>
 
                     <div style={{ padding: "16px 18px 6px" }}>
                       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "20px", marginBottom: "14px" }}>
-                        {[
-                          { label: "Business Name", value: profileData?.businessName, field: "businessName" },
-                          { label: "Email Address", value: userDetails?.email, field: null },
-                        ].map((item) => (
-                          <div key={item.label}>
-                            <div style={{ fontSize: "11px", fontWeight: "500", color: "#64748b", marginBottom: "3px" }}>{item.label}</div>
-                            {editMode === "all" && item.field ? (
-                              <input defaultValue={item.value || ""} onChange={e => setEditValue(prev => ({ ...prev, [item.field]: e.target.value }))} style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", border: "none", borderBottom: "1px solid #cbd5e1", padding: "4px 0", width: "100%", outline: "none", background: "transparent" }} />
-                            ) : (
-                              <div style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", borderBottom: "1px solid #f1f5f9", paddingBottom: "4px", wordBreak: "break-all" }}>{item.value || "—"}</div>
-                            )}
+                        <div>
+                          <div style={{ fontSize: "11px", fontWeight: "500", color: "#64748b", marginBottom: "3px" }}>Business Name</div>
+                          {editMode === "all" ? (
+                            <input
+                              value={editValue.businessName !== undefined ? editValue.businessName : (profileData?.businessName || "")}
+                              onChange={e => setEditValue(prev => ({ ...prev, businessName: e.target.value }))}
+                              placeholder="Business Name"
+                              style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", border: "none", borderBottom: "1px solid #cbd5e1", padding: "4px 0", width: "100%", outline: "none", background: "transparent" }}
+                            />
+                          ) : (
+                            <div style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", borderBottom: "1px solid #f1f5f9", paddingBottom: "4px", wordBreak: "break-all" }}>{profileData?.businessName || "—"}</div>
+                          )}
+                        </div>
+                        <div>
+                          <div style={{ fontSize: "11px", fontWeight: "500", color: "#64748b", marginBottom: "3px" }}>Email Address</div>
+                          <div style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", borderBottom: "1px solid #f1f5f9", paddingBottom: "4px", wordBreak: "break-all" }}>
+                            {profileData?.email || userDetails?.email || localStorage.getItem("loginEmail") || "—"}
                           </div>
-                        ))}
+                        </div>
                       </div>
 
                       <div style={{ marginBottom: "14px" }}>
                         <div style={{ fontSize: "11px", fontWeight: "500", color: "#64748b", marginBottom: "3px" }}>Website</div>
                         {editMode === "all" ? (
-                          <input defaultValue={profileData?.website || ""} onChange={e => setEditValue(prev => ({ ...prev, website: e.target.value }))} style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", border: "none", borderBottom: "1px solid #cbd5e1", padding: "4px 0", width: "100%", outline: "none", background: "transparent" }} />
+                          <input
+                            value={editValue.website !== undefined ? editValue.website : (profileData?.website || "")}
+                            onChange={e => setEditValue(prev => ({ ...prev, website: e.target.value }))}
+                            placeholder="https://example.com"
+                            style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", border: "none", borderBottom: "1px solid #cbd5e1", padding: "4px 0", width: "100%", outline: "none", background: "transparent" }}
+                          />
                         ) : (
                           <div style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", borderBottom: "1px solid #f1f5f9", paddingBottom: "4px", wordBreak: "break-all" }}>{profileData?.website || "—"}</div>
                         )}
@@ -1659,8 +1819,9 @@ const AccProfile = () => {
                         <div style={{ fontSize: "11px", fontWeight: "500", color: "#64748b", marginBottom: "3px" }}>Description</div>
                         {editMode === "all" ? (
                           <textarea
-                            defaultValue={profileData?.description || ""}
+                            value={editValue.description !== undefined ? editValue.description : (profileData?.description || "")}
                             onChange={e => setEditValue(prev => ({ ...prev, description: e.target.value }))}
+                            placeholder="Business Description"
                             style={{ fontSize: "13px", color: "#0f172a", lineHeight: "1.5", border: "none", borderBottom: "1px solid #cbd5e1", padding: "4px 0", width: "100%", outline: "none", resize: "vertical", minHeight: "50px", background: "transparent" }}
                           />
                         ) : (
@@ -1686,54 +1847,80 @@ const AccProfile = () => {
 
                     <div style={{ padding: "16px 18px 6px" }}>
                       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "20px", marginBottom: "14px" }}>
-                        {[
-                          { label: "First Name", value: profileData?.firstName, field: "firstName" },
-                          { label: "Last Name", value: profileData?.lastName, field: "lastName" },
-                        ].map((item) => (
-                          <div key={item.label}>
-                            <div style={{ fontSize: "11px", fontWeight: "500", color: "#64748b", marginBottom: "3px" }}>{item.label}</div>
-                            {editMode === "all" && item.field ? (
-                              <input defaultValue={item.value || ""} onChange={e => setEditValue(prev => ({ ...prev, [item.field]: e.target.value }))} style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", border: "none", borderBottom: "1px solid #cbd5e1", padding: "4px 0", width: "100%", outline: "none", background: "transparent" }} />
-                            ) : (
-                              <div style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", borderBottom: "1px solid #f1f5f9", paddingBottom: "4px" }}>{item.value || "—"}</div>
-                            )}
-                          </div>
-                        ))}
+                        <div>
+                          <div style={{ fontSize: "11px", fontWeight: "500", color: "#64748b", marginBottom: "3px" }}>First Name</div>
+                          {editMode === "all" ? (
+                            <input
+                              value={editValue.firstName !== undefined ? editValue.firstName : (profileData?.firstName || "")}
+                              onChange={e => setEditValue(prev => ({ ...prev, firstName: e.target.value }))}
+                              placeholder="First Name"
+                              style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", border: "none", borderBottom: "1px solid #cbd5e1", padding: "4px 0", width: "100%", outline: "none", background: "transparent" }}
+                            />
+                          ) : (
+                            <div style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", borderBottom: "1px solid #f1f5f9", paddingBottom: "4px" }}>{profileData?.firstName || "—"}</div>
+                          )}
+                        </div>
+                        <div>
+                          <div style={{ fontSize: "11px", fontWeight: "500", color: "#64748b", marginBottom: "3px" }}>Last Name</div>
+                          {editMode === "all" ? (
+                            <input
+                              value={editValue.lastName !== undefined ? editValue.lastName : (profileData?.lastName || "")}
+                              onChange={e => setEditValue(prev => ({ ...prev, lastName: e.target.value }))}
+                              placeholder="Last Name"
+                              style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", border: "none", borderBottom: "1px solid #cbd5e1", padding: "4px 0", width: "100%", outline: "none", background: "transparent" }}
+                            />
+                          ) : (
+                            <div style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", borderBottom: "1px solid #f1f5f9", paddingBottom: "4px" }}>{profileData?.lastName || "—"}</div>
+                          )}
+                        </div>
                       </div>
 
                       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "20px", marginBottom: "14px" }}>
-                        {[
-                          { label: "Position", value: profileData?.yourPosition, field: "yourPosition" },
-                          { label: "Phone Number", value: profileData?.phone || profileData?.phoneNumber, field: "phone" },
-                          { label: "Country", value: profileData?.country, field: "country" },
-                        ].map((item) => (
-                          <div key={item.label}>
-                            <div style={{ fontSize: "11px", fontWeight: "500", color: "#64748b", marginBottom: "3px" }}>{item.label}</div>
-                            {editMode === "all" && item.field ? (
-                              <input
-                                defaultValue={item.value || ""}
-                                type={item.field === "phone" ? "tel" : "text"}
-                                inputMode={item.field === "phone" ? "numeric" : undefined}
-                                maxLength={item.field === "phone" ? 10 : undefined}
-                                onChange={e => {
-                                  let val = e.target.value;
-                                  if (item.field === "phone") {
-                                    val = val.replace(/\D/g, "").slice(0, 10);
-                                    e.target.value = val;
-                                  }
-                                  setEditValue(prev => ({
-                                    ...prev,
-                                    [item.field]: val,
-                                    ...(item.field === "phone" ? { phoneNumber: val } : {})
-                                  }));
-                                }}
-                                style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", border: "none", borderBottom: "1px solid #cbd5e1", padding: "4px 0", width: "100%", outline: "none", background: "transparent" }}
-                              />
-                            ) : (
-                              <div style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", borderBottom: "1px solid #f1f5f9", paddingBottom: "4px" }}>{item.value || "—"}</div>
-                            )}
-                          </div>
-                        ))}
+                        <div>
+                          <div style={{ fontSize: "11px", fontWeight: "500", color: "#64748b", marginBottom: "3px" }}>Position</div>
+                          {editMode === "all" ? (
+                            <input
+                              value={editValue.yourPosition !== undefined ? editValue.yourPosition : (profileData?.yourPosition || profileData?.position || "")}
+                              onChange={e => setEditValue(prev => ({ ...prev, yourPosition: e.target.value, position: e.target.value }))}
+                              placeholder="e.g. Director"
+                              style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", border: "none", borderBottom: "1px solid #cbd5e1", padding: "4px 0", width: "100%", outline: "none", background: "transparent" }}
+                            />
+                          ) : (
+                            <div style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", borderBottom: "1px solid #f1f5f9", paddingBottom: "4px" }}>{profileData?.yourPosition || profileData?.position || "—"}</div>
+                          )}
+                        </div>
+                        <div>
+                          <div style={{ fontSize: "11px", fontWeight: "500", color: "#64748b", marginBottom: "3px" }}>Phone Number</div>
+                          {editMode === "all" ? (
+                            <input
+                              value={editValue.phone !== undefined ? editValue.phone : (profileData?.phone || profileData?.phoneNumber || "")}
+                              type="tel"
+                              inputMode="numeric"
+                              maxLength={15}
+                              onChange={e => {
+                                let val = e.target.value.replace(/[^0-9+\s\-()]/g, "");
+                                setEditValue(prev => ({ ...prev, phone: val, phoneNumber: val }));
+                              }}
+                              placeholder="Phone Number"
+                              style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", border: "none", borderBottom: "1px solid #cbd5e1", padding: "4px 0", width: "100%", outline: "none", background: "transparent" }}
+                            />
+                          ) : (
+                            <div style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", borderBottom: "1px solid #f1f5f9", paddingBottom: "4px" }}>{profileData?.phone || profileData?.phoneNumber || "—"}</div>
+                          )}
+                        </div>
+                        <div>
+                          <div style={{ fontSize: "11px", fontWeight: "500", color: "#64748b", marginBottom: "3px" }}>Country</div>
+                          {editMode === "all" ? (
+                            <input
+                              value={editValue.country !== undefined ? editValue.country : (profileData?.country || "")}
+                              onChange={e => setEditValue(prev => ({ ...prev, country: e.target.value }))}
+                              placeholder="Country"
+                              style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", border: "none", borderBottom: "1px solid #cbd5e1", padding: "4px 0", width: "100%", outline: "none", background: "transparent" }}
+                            />
+                          ) : (
+                            <div style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", borderBottom: "1px solid #f1f5f9", paddingBottom: "4px" }}>{profileData?.country || "—"}</div>
+                          )}
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -1755,20 +1942,56 @@ const AccProfile = () => {
                     <div style={{ padding: "16px 18px 6px" }}>
                       <div style={{ marginBottom: "14px" }}>
                         <div style={{ fontSize: "11px", fontWeight: "500", color: "#64748b", marginBottom: "3px" }}>Street Address</div>
-                        <div style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", borderBottom: "1px solid #f1f5f9", paddingBottom: "4px" }}>{profileData?.street || "—"}</div>
+                        {editMode === "all" ? (
+                          <input
+                            value={editValue.street !== undefined ? editValue.street : (profileData?.street || "")}
+                            onChange={e => setEditValue(prev => ({ ...prev, street: e.target.value }))}
+                            placeholder="Street Address"
+                            style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", border: "none", borderBottom: "1px solid #cbd5e1", padding: "4px 0", width: "100%", outline: "none", background: "transparent" }}
+                          />
+                        ) : (
+                          <div style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", borderBottom: "1px solid #f1f5f9", paddingBottom: "4px" }}>{profileData?.street || "—"}</div>
+                        )}
                       </div>
                       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "20px", marginBottom: "14px" }}>
                         <div>
                           <div style={{ fontSize: "11px", fontWeight: "500", color: "#64748b", marginBottom: "3px" }}>City</div>
-                          <div style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", borderBottom: "1px solid #f1f5f9", paddingBottom: "4px" }}>{profileData?.city || "—"}</div>
+                          {editMode === "all" ? (
+                            <input
+                              value={editValue.city !== undefined ? editValue.city : (profileData?.city || "")}
+                              onChange={e => setEditValue(prev => ({ ...prev, city: e.target.value }))}
+                              placeholder="City"
+                              style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", border: "none", borderBottom: "1px solid #cbd5e1", padding: "4px 0", width: "100%", outline: "none", background: "transparent" }}
+                            />
+                          ) : (
+                            <div style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", borderBottom: "1px solid #f1f5f9", paddingBottom: "4px" }}>{profileData?.city || "—"}</div>
+                          )}
                         </div>
                         <div>
                           <div style={{ fontSize: "11px", fontWeight: "500", color: "#64748b", marginBottom: "3px" }}>State</div>
-                          <div style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", borderBottom: "1px solid #f1f5f9", paddingBottom: "4px" }}>{profileData?.state || "—"}</div>
+                          {editMode === "all" ? (
+                            <input
+                              value={editValue.state !== undefined ? editValue.state : (profileData?.state || "")}
+                              onChange={e => setEditValue(prev => ({ ...prev, state: e.target.value }))}
+                              placeholder="State"
+                              style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", border: "none", borderBottom: "1px solid #cbd5e1", padding: "4px 0", width: "100%", outline: "none", background: "transparent" }}
+                            />
+                          ) : (
+                            <div style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", borderBottom: "1px solid #f1f5f9", paddingBottom: "4px" }}>{profileData?.state || "—"}</div>
+                          )}
                         </div>
                         <div>
                           <div style={{ fontSize: "11px", fontWeight: "500", color: "#64748b", marginBottom: "3px" }}>PIN Code</div>
-                          <div style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", borderBottom: "1px solid #f1f5f9", paddingBottom: "4px" }}>{profileData?.pincode || "—"}</div>
+                          {editMode === "all" ? (
+                            <input
+                              value={editValue.pincode !== undefined ? editValue.pincode : (profileData?.pincode || "")}
+                              onChange={e => setEditValue(prev => ({ ...prev, pincode: e.target.value }))}
+                              placeholder="PIN Code"
+                              style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", border: "none", borderBottom: "1px solid #cbd5e1", padding: "4px 0", width: "100%", outline: "none", background: "transparent" }}
+                            />
+                          ) : (
+                            <div style={{ fontSize: "13px", fontWeight: "500", color: "#0f172a", borderBottom: "1px solid #f1f5f9", paddingBottom: "4px" }}>{profileData?.pincode || "—"}</div>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -1786,33 +2009,76 @@ const AccProfile = () => {
                         Cancel
                       </button>
                       <button
-                        onClick={() => {
-                          const email = userDetails?.email;
-                          const updates = editValue || {};
-                          if (updates.firstName !== undefined) {
+                        onClick={async () => {
+                          const email = profileData?.email || userDetails?.email || localStorage.getItem("loginEmail") || "";
+                          if (!email) {
+                            toast.error("Account email not found. Please log in again.");
+                            return;
+                          }
+                          const updates = { ...editValue };
+                          if (updates.firstName !== undefined && updates.firstName.trim() !== "") {
                             const fnRes = validatePersonName(updates.firstName, "First name");
                             if (!fnRes.isValid) {
                               toast.error(fnRes.message);
                               return;
                             }
+                            updates.firstName = fnRes.cleanName;
                           }
-                          if (updates.lastName !== undefined) {
+                          if (updates.lastName !== undefined && updates.lastName.trim() !== "") {
                             const lnRes = validatePersonName(updates.lastName, "Last name");
                             if (!lnRes.isValid) {
                               toast.error(lnRes.message);
                               return;
                             }
+                            updates.lastName = lnRes.cleanName;
                           }
-                          axios.put(`${BASE_URL}/api/partner/add`, { email, ...updates })
-                            .then(({ data }) => {
-                              if (data.success) {
-                                setEditMode(null);
-                                setEditValue({});
-                                handleAccountantData();
-                                toast.success("Profile has been updated!", { position: toast.POSITION.TOP_RIGHT, autoClose: 3000 });
-                              }
-                            })
-                            .catch(err => console.error("Update error:", err));
+                          if (updates.businessName !== undefined && updates.businessName.trim() !== "") {
+                            const bnRes = validateBusinessName(updates.businessName);
+                            if (!bnRes.isValid) {
+                              toast.error(bnRes.message);
+                              return;
+                            }
+                            updates.businessName = bnRes.cleanName;
+                          }
+                          if (updates.website !== undefined && updates.website.trim() !== "") {
+                            const webRes = validateWebsite(updates.website);
+                            if (!webRes.isValid) {
+                              toast.error(webRes.message);
+                              return;
+                            }
+                            updates.website = webRes.cleanWebsite;
+                          }
+                          if (updates.pincode !== undefined && updates.pincode.trim() !== "") {
+                            const pinRes = validatePostalCode(updates.pincode, updates.country || profileData?.country);
+                            if (!pinRes.isValid) {
+                              toast.error(pinRes.message);
+                              return;
+                            }
+                            updates.pincode = pinRes.cleanPostalCode;
+                          }
+
+                          try {
+                            const { data } = await axios.put(`${BASE_URL}/api/partner/add`, { email, ...updates });
+                            if (data.success) {
+                              setEditMode(null);
+                              setEditValue({});
+                              const existing = JSON.parse(localStorage.getItem("partner") || "{}");
+                              localStorage.setItem("partner", JSON.stringify({
+                                ...existing,
+                                ...updates,
+                                businessName: updates.businessName || existing.businessName,
+                                firstName: updates.firstName || existing.firstName,
+                                lastName: updates.lastName || existing.lastName,
+                              }));
+                              handleAccountantData();
+                              toast.success("Profile has been updated!", { position: toast.POSITION.TOP_RIGHT, autoClose: 3000 });
+                            } else {
+                              toast.error(data.message || "Failed to update profile");
+                            }
+                          } catch (err) {
+                            console.error("Update error:", err);
+                            toast.error(err.response?.data?.message || "Failed to update profile");
+                          }
                         }}
                         style={{
                           display: "flex", alignItems: "center", gap: "4px",
@@ -1832,7 +2098,11 @@ const AccProfile = () => {
 
                 /* ── PENDING: profile visible in read-only + yellow banner ── */
               ) : accStatus === "pending" && isProfileData ? (
-                <div className="profile-modern-container" style={{ maxWidth: "100%", width: "100%", padding: "0 24px", boxSizing: "border-box" }}>
+                <div className="profile-modern-container" style={{
+                  maxWidth: "100%", width: "100%", padding: "20px 28px",
+                  boxSizing: "border-box", overflowY: "auto", flex: 1, minHeight: 0,
+                  scrollbarWidth: "none", msOverflowStyle: "none",
+                }}>
 
                   {/* ── Pending status banner ── */}
                   <div style={{
@@ -1853,19 +2123,10 @@ const AccProfile = () => {
                   </div>
 
                   {/* Cover Banner — no Edit button */}
-                  <div style={{ position: "relative", marginBottom: "0" }}>
-                    <div style={{
-                      height: "160px",
-                      background: "linear-gradient(135deg, #d1d5db 0%, #9ca3af 100%)",
-                      borderRadius: "16px", width: "100%",
-                    }} />
+                  <div className="profile-header-banner">
+                    <div className="profile-cover" />
                     {/* Avatar */}
-                    <div style={{
-                      position: "absolute", bottom: "-44px", left: "36px",
-                      width: "88px", height: "88px", borderRadius: "14px",
-                      border: "3px solid #fff", background: "#fff",
-                      boxShadow: "0 4px 16px rgba(0,0,0,0.12)", overflow: "hidden",
-                    }}>
+                    <div className="profile-avatar-wrapper">
                       <img
                         src={profileData?.logo}
                         alt={profileData?.businessName}
@@ -1880,11 +2141,7 @@ const AccProfile = () => {
                   </div>
 
                   {/* Name + pending badge */}
-                  <div style={{
-                    paddingLeft: "140px", paddingRight: "24px",
-                    paddingTop: "10px", paddingBottom: "20px",
-                    display: "flex", alignItems: "center", gap: "16px", flexWrap: "wrap",
-                  }}>
+                  <div className="profile-header-info">
                     <h1 style={{ fontSize: "20px", fontWeight: "700", color: "#1a1f36", margin: 0 }}>
                       {profileData?.businessName}
                     </h1>
@@ -1902,47 +2159,42 @@ const AccProfile = () => {
                   </div>
 
                   {/* Read-only profile details card */}
-                  <div style={{
-                    background: "#fff", borderRadius: "16px",
-                    border: "1px solid #eef0f3", boxShadow: "0 1px 6px rgba(0,0,0,0.06)",
-                    margin: "0 0 24px 0", overflow: "hidden",
-                    opacity: 0.85,
-                  }}>
-                    <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", borderBottom: "1px solid #f0f2f5" }}>
+                  <div className="profile-details-card">
+                    <div className="profile-grid-4col">
                       {[
                         { label: "Business Name", value: profileData?.businessName },
                         { label: "Business Type", value: profileData?.type },
                         { label: "Website", value: profileData?.website },
                         { label: "Email", value: userDetails?.email },
-                      ].map((item, i, arr) => (
-                        <div key={item.label} style={{ padding: "18px 20px", borderRight: i < arr.length - 1 ? "1px solid #f0f2f5" : "none" }}>
+                      ].map((item) => (
+                        <div key={item.label} className="profile-cell">
                           <div style={{ fontSize: "11px", fontWeight: "600", color: "#9aa0ac", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "6px" }}>{item.label}</div>
-                          <span style={{ fontSize: "14px", fontWeight: "500", color: "#1a1f36", wordBreak: "break-all" }}>{item.value || "—"}</span>
+                          <span style={{ fontSize: "14px", fontWeight: "500", color: "#1a1f36", wordBreak: "break-word" }}>{item.value || "—"}</span>
                         </div>
                       ))}
                     </div>
-                    <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", borderBottom: "1px solid #f0f2f5" }}>
+                    <div className="profile-grid-5col">
                       {[
                         { label: "First Name", value: profileData?.firstName },
                         { label: "Last Name", value: profileData?.lastName },
                         { label: "Position", value: profileData?.yourPosition },
                         { label: "Phone Number", value: profileData?.phone || profileData?.phoneNumber },
                         { label: "Country", value: profileData?.country },
-                      ].map((item, i, arr) => (
-                        <div key={item.label} style={{ padding: "18px 20px", borderRight: i < arr.length - 1 ? "1px solid #f0f2f5" : "none" }}>
+                      ].map((item) => (
+                        <div key={item.label} className="profile-cell">
                           <div style={{ fontSize: "11px", fontWeight: "600", color: "#9aa0ac", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "6px" }}>{item.label}</div>
-                          <span style={{ fontSize: "14px", fontWeight: "500", color: "#1a1f36" }}>{item.value || "—"}</span>
+                          <span style={{ fontSize: "14px", fontWeight: "500", color: "#1a1f36", wordBreak: "break-word" }}>{item.value || "—"}</span>
                         </div>
                       ))}
                     </div>
-                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr" }}>
-                      <div style={{ padding: "18px 20px", borderRight: "1px solid #f0f2f5" }}>
+                    <div className="profile-grid-2col">
+                      <div className="profile-cell">
                         <div style={{ fontSize: "11px", fontWeight: "600", color: "#9aa0ac", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "6px" }}>Description</div>
-                        <span style={{ fontSize: "14px", color: "#1a1f36", lineHeight: "1.6" }}>{profileData?.description || "—"}</span>
+                        <span style={{ fontSize: "14px", color: "#1a1f36", lineHeight: "1.6", wordBreak: "break-word" }}>{profileData?.description || "—"}</span>
                       </div>
-                      <div style={{ padding: "18px 20px" }}>
+                      <div className="profile-cell">
                         <div style={{ fontSize: "11px", fontWeight: "600", color: "#9aa0ac", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "6px" }}>Address</div>
-                        <div style={{ fontSize: "14px", color: "#1a1f36", lineHeight: "1.7" }}>
+                        <div style={{ fontSize: "14px", color: "#1a1f36", lineHeight: "1.7", wordBreak: "break-word" }}>
                           <div>{profileData?.street || "—"}</div>
                           <div>{[profileData?.city, profileData?.state].filter(Boolean).join(", ")}</div>
                           <div>{[profileData?.country, profileData?.pincode].filter(Boolean).join(" ")}</div>
@@ -1954,7 +2206,11 @@ const AccProfile = () => {
 
                 /* ── REJECTED: profile visible in read-only + red banner with reason ── */
               ) : accStatus === "rejected" && isProfileData ? (
-                <div className="profile-modern-container" style={{ maxWidth: "100%", width: "100%", padding: "0 24px", boxSizing: "border-box" }}>
+                <div className="profile-modern-container" style={{
+                  maxWidth: "100%", width: "100%", padding: "20px 28px",
+                  boxSizing: "border-box", overflowY: "auto", flex: 1, minHeight: 0,
+                  scrollbarWidth: "none", msOverflowStyle: "none",
+                }}>
 
                   {/* ── Rejection banner with reason ── */}
                   <div style={{
@@ -1978,18 +2234,9 @@ const AccProfile = () => {
                   </div>
 
                   {/* Cover Banner — no Edit button, greyed out */}
-                  <div style={{ position: "relative", marginBottom: "0" }}>
-                    <div style={{
-                      height: "160px",
-                      background: "linear-gradient(135deg, #fca5a5 0%, #f87171 100%)",
-                      borderRadius: "16px", width: "100%",
-                    }} />
-                    <div style={{
-                      position: "absolute", bottom: "-44px", left: "36px",
-                      width: "88px", height: "88px", borderRadius: "14px",
-                      border: "3px solid #fff", background: "#fff",
-                      boxShadow: "0 4px 16px rgba(0,0,0,0.12)", overflow: "hidden",
-                    }}>
+                  <div className="profile-header-banner">
+                    <div className="profile-cover" style={{ background: "linear-gradient(135deg, #fca5a5 0%, #f87171 100%)" }} />
+                    <div className="profile-avatar-wrapper">
                       <img
                         src={profileData?.logo}
                         alt={profileData?.businessName}
@@ -2004,11 +2251,7 @@ const AccProfile = () => {
                   </div>
 
                   {/* Name + rejected badge */}
-                  <div style={{
-                    paddingLeft: "140px", paddingRight: "24px",
-                    paddingTop: "10px", paddingBottom: "20px",
-                    display: "flex", alignItems: "center", gap: "16px", flexWrap: "wrap",
-                  }}>
+                  <div className="profile-header-info">
                     <h1 style={{ fontSize: "20px", fontWeight: "700", color: "#1a1f36", margin: 0 }}>
                       {profileData?.businessName}
                     </h1>
@@ -2024,45 +2267,41 @@ const AccProfile = () => {
                   </div>
 
                   {/* Read-only profile details card */}
-                  <div style={{
-                    background: "#fff", borderRadius: "16px",
-                    border: "1px solid #fee2e2", boxShadow: "0 1px 6px rgba(0,0,0,0.06)",
-                    margin: "0 0 24px 0", overflow: "hidden", opacity: 0.75,
-                  }}>
-                    <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", borderBottom: "1px solid #f0f2f5" }}>
+                  <div className="profile-details-card" style={{ borderColor: "#fee2e2", opacity: 0.85 }}>
+                    <div className="profile-grid-4col">
                       {[
                         { label: "Business Name", value: profileData?.businessName },
                         { label: "Business Type", value: profileData?.type },
                         { label: "Website", value: profileData?.website },
                         { label: "Email", value: userDetails?.email },
-                      ].map((item, i, arr) => (
-                        <div key={item.label} style={{ padding: "18px 20px", borderRight: i < arr.length - 1 ? "1px solid #f0f2f5" : "none" }}>
+                      ].map((item) => (
+                        <div key={item.label} className="profile-cell">
                           <div style={{ fontSize: "11px", fontWeight: "600", color: "#9aa0ac", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "6px" }}>{item.label}</div>
-                          <span style={{ fontSize: "14px", fontWeight: "500", color: "#1a1f36", wordBreak: "break-all" }}>{item.value || "—"}</span>
+                          <span style={{ fontSize: "14px", fontWeight: "500", color: "#1a1f36", wordBreak: "break-word" }}>{item.value || "—"}</span>
                         </div>
                       ))}
                     </div>
-                    <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", borderBottom: "1px solid #f0f2f5" }}>
+                    <div className="profile-grid-4col">
                       {[
                         { label: "First Name", value: profileData?.firstName },
                         { label: "Last Name", value: profileData?.lastName },
                         { label: "Position", value: profileData?.yourPosition },
                         { label: "Country", value: profileData?.country },
-                      ].map((item, i, arr) => (
-                        <div key={item.label} style={{ padding: "18px 20px", borderRight: i < arr.length - 1 ? "1px solid #f0f2f5" : "none" }}>
+                      ].map((item) => (
+                        <div key={item.label} className="profile-cell">
                           <div style={{ fontSize: "11px", fontWeight: "600", color: "#9aa0ac", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "6px" }}>{item.label}</div>
-                          <span style={{ fontSize: "14px", fontWeight: "500", color: "#1a1f36" }}>{item.value || "—"}</span>
+                          <span style={{ fontSize: "14px", fontWeight: "500", color: "#1a1f36", wordBreak: "break-word" }}>{item.value || "—"}</span>
                         </div>
                       ))}
                     </div>
-                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr" }}>
-                      <div style={{ padding: "18px 20px", borderRight: "1px solid #f0f2f5" }}>
+                    <div className="profile-grid-2col">
+                      <div className="profile-cell">
                         <div style={{ fontSize: "11px", fontWeight: "600", color: "#9aa0ac", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "6px" }}>Description</div>
-                        <span style={{ fontSize: "14px", color: "#1a1f36", lineHeight: "1.6" }}>{profileData?.description || "—"}</span>
+                        <span style={{ fontSize: "14px", color: "#1a1f36", lineHeight: "1.6", wordBreak: "break-word" }}>{profileData?.description || "—"}</span>
                       </div>
-                      <div style={{ padding: "18px 20px" }}>
+                      <div className="profile-cell">
                         <div style={{ fontSize: "11px", fontWeight: "600", color: "#9aa0ac", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "6px" }}>Address</div>
-                        <div style={{ fontSize: "14px", color: "#1a1f36", lineHeight: "1.7" }}>
+                        <div style={{ fontSize: "14px", color: "#1a1f36", lineHeight: "1.7", wordBreak: "break-word" }}>
                           <div>{profileData?.street || "—"}</div>
                           <div>{[profileData?.city, profileData?.state].filter(Boolean).join(", ")}</div>
                           <div>{[profileData?.country, profileData?.pincode].filter(Boolean).join(" ")}</div>
@@ -2317,22 +2556,63 @@ const AccProfile = () => {
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
-                    if (!allSelected) {
-                      const fnRes = validatePersonName(firstName, "First name");
-                      const lnRes = validatePersonName(lastName, "Last name");
-                      if (!fnRes.isValid) {
-                        toast.error(fnRes.message);
-                      } else if (!lnRes.isValid) {
-                        toast.error(lnRes.message);
-                      } else if (!phone) {
-                        toast.error("Please enter your mobile number");
-                      } else if (!isPhoneValid) {
-                        toast.error(
-                          `Mobile number for ${currentPhoneCountry.name} must be ${currentPhoneCountry.formatDescription || `${currentPhoneCountry.maxLength} digits`}`
-                        );
-                      } else {
-                        toast.error("Please fill in all required fields (*)");
-                      }
+                    const bNameRes = validateBusinessName(businessName);
+                    if (!bNameRes.isValid) {
+                      toast.error(bNameRes.message);
+                      return;
+                    }
+                    if (!businessType) {
+                      toast.error("Please select a business type (*)");
+                      return;
+                    }
+                    if (!businessLogo) {
+                      toast.error("Please upload a company logo (*)");
+                      return;
+                    }
+                    if (!businessCountry) {
+                      toast.error("Please select your country (*)");
+                      return;
+                    }
+                    const pinRes = validatePostalCode(pinCode, businessCountry);
+                    if (!pinRes.isValid) {
+                      toast.error(pinRes.message);
+                      return;
+                    }
+                    if (!city || !city.trim()) {
+                      toast.error("City is required (*)");
+                      return;
+                    }
+                    if (!businessState || !businessState.trim()) {
+                      toast.error("State / Province is required (*)");
+                      return;
+                    }
+                    const fnRes = validatePersonName(firstName, "First name");
+                    if (!fnRes.isValid) {
+                      toast.error(fnRes.message);
+                      return;
+                    }
+                    const lnRes = validatePersonName(lastName, "Last name");
+                    if (!lnRes.isValid) {
+                      toast.error(lnRes.message);
+                      return;
+                    }
+                    if (!position || !position.trim()) {
+                      toast.error("Your designation / position is required (*)");
+                      return;
+                    }
+                    if (!phone) {
+                      toast.error("Please enter your mobile number (*)");
+                      return;
+                    }
+                    if (!isPhoneValid) {
+                      toast.error(
+                        `Mobile number for ${currentPhoneCountry.name} must be ${currentPhoneCountry.formatDescription || `${currentPhoneCountry.maxLength} digits`}`
+                      );
+                      return;
+                    }
+                    const webRes = validateWebsite(website);
+                    if (!webRes.isValid) {
+                      toast.error(webRes.message);
                       return;
                     }
                     createPartnerProfile();
@@ -2348,9 +2628,10 @@ const AccProfile = () => {
                     </div>
 
                     <InputDivsCreatePartner
-                      placeholderText="Business Name (e.g. Acme EdTech Inc.)"
+                      placeholderText="Business Name * (e.g. Acme EdTech Inc.)"
                       setFunc={setBusinessName}
                       funcValue={businessName}
+                      maxLength={100}
                       containerStyle={{ marginBottom: "12px" }}
                       style={{
                         height: "48px",
@@ -2360,7 +2641,7 @@ const AccProfile = () => {
                       }}
                     />
                     <InputDivsTextAreaPartner
-                      placeholderText="Short Business Description & Overview..."
+                      placeholderText="Short Business Description & Overview (Optional)..."
                       setFunc={setBusinessDesc}
                       funcValue={businessDesc}
                       style={{
@@ -2372,7 +2653,12 @@ const AccProfile = () => {
                     />
 
                     <div className="partner-modal-grid-row">
-                      <InputDivsCreatePartner placeholderText="Website (e.g. https://example.com)" setFunc={setWebsite} funcValue={website} />
+                      <InputDivsCreatePartner
+                        placeholderText="Website (e.g. https://example.com) (Optional)"
+                        setFunc={setWebsite}
+                        funcValue={website}
+                        maxLength={150}
+                      />
                       <div
                         ref={businessTypeDropdownRef}
                         style={{
@@ -2411,7 +2697,7 @@ const AccProfile = () => {
                               textOverflow: "ellipsis",
                             }}
                           >
-                            {businessType || "Business Type (e.g. Vendor, Institution)"}
+                            {businessType || "Business Type * (e.g. Vendor, Institution)"}
                           </span>
                           <svg
                             width="14"
@@ -2512,15 +2798,22 @@ const AccProfile = () => {
                       <MapPinIcon /> Business Address
                     </div>
 
-                    <InputDivsCreatePartner placeholderText="Street Address..." setFunc={setStreet} funcValue={street} />
+                    <InputDivsCreatePartner placeholderText="Street Address (Optional)..." setFunc={setStreet} funcValue={street} maxLength={150} />
 
                     <div className="partner-modal-grid-row">
-                      <InputDivsCreatePartner placeholderText="City..." setFunc={setCity} funcValue={city} />
-                      <InputDivsCreatePartner placeholderText="Pincode / Postal Code..." setFunc={handlePartnerPinCodeChange} onBlur={() => lookupPartnerPostalCode(pinCode, businessCountry)} funcValue={pinCode} />
+                      <InputDivsCreatePartner placeholderText="City *..." setFunc={setCity} funcValue={city} maxLength={60} />
+                      <InputDivsCreatePartner
+                        placeholderText="Pincode / Postal Code *..."
+                        setFunc={handlePartnerPinCodeChange}
+                        onBlur={() => lookupPartnerPostalCode(pinCode, businessCountry)}
+                        funcValue={pinCode}
+                        maxLength={(businessCountry || "").toLowerCase().includes("india") ? 6 : 10}
+                        inputMode={(businessCountry || "").toLowerCase().includes("india") ? "numeric" : "text"}
+                      />
                     </div>
 
                     <div className="partner-modal-grid-row">
-                      <InputDivsCreatePartner placeholderText="State / Province..." setFunc={setBusinessState} funcValue={businessState} />
+                      <InputDivsCreatePartner placeholderText="State / Province *..." setFunc={setBusinessState} funcValue={businessState} maxLength={60} />
                       <div
                         ref={countryDropdownRef}
                         style={{
@@ -2710,11 +3003,11 @@ const AccProfile = () => {
                     </div>
 
                     <div className="partner-modal-grid-row" style={{ marginTop: "0px" }}>
-                      <InputDivsCreatePartner placeholderText="First Name..." setFunc={setFirstName} funcValue={firstName} />
-                      <InputDivsCreatePartner placeholderText="Last Name..." setFunc={setLastName} funcValue={lastName} />
+                      <InputDivsCreatePartner placeholderText="First Name *..." setFunc={setFirstName} funcValue={firstName} maxLength={50} />
+                      <InputDivsCreatePartner placeholderText="Last Name *..." setFunc={setLastName} funcValue={lastName} maxLength={50} />
                     </div>
                     <div className="partner-modal-grid-row">
-                      <InputDivsCreatePartner placeholderText="Your Designation / Position (e.g. Director, Partner)" setFunc={setPosition} funcValue={position} />
+                      <InputDivsCreatePartner placeholderText="Your Designation / Position * (e.g. Director, Partner)" setFunc={setPosition} funcValue={position} maxLength={80} />
                       <div
                         ref={phoneContainerRef}
                         style={{
@@ -2786,9 +3079,9 @@ const AccProfile = () => {
                         <input
                           type="tel"
                           inputMode="numeric"
-                          placeholder="Phone Number"
+                          placeholder="Phone Number *"
                           value={phone}
-                          maxLength={currentPhoneCountry.maxLength}
+                          maxLength={currentPhoneCountry.maxLength + 8}
                           onChange={(e) => handlePartnerPhoneChange(e.target.value)}
                           onKeyDown={handlePhoneKeyDown}
                           onPaste={handlePhonePaste}
@@ -2963,7 +3256,7 @@ const AccProfile = () => {
                       fontSize: "0.95rem",
                       fontWeight: "700",
                       textAlign: "center",
-                      cursor: allSelected ? "pointer" : "not-allowed",
+                      cursor: "pointer",
                       transition: "all 0.2s ease",
                       boxShadow: allSelected ? "0 4px 14px rgba(44, 124, 178, 0.35)" : "none",
                       marginTop: "10px",
@@ -3009,11 +3302,21 @@ const AccProfile = () => {
                   <InputDivsTextArea1 heading="Naavi Bio *" placeholderText="Bio..." setFunc={setBrandDescription} funcValue={brandDescription} />
                   <InputDivsWithColorCode heading="Colour Code *" placeholderText="#000000" setFunc={setBrandColorCode} funcValue={brandColorCode} colorCode={brandColorCode} />
                   <div style={{ paddingTop: '30px' }}>Select Country *</div>
-                  <div className={styles.inputDivs} style={{ border: '1px solid #e7e7e7', borderRadius: '30px', fontSize: "13px", fontWeight: "500", paddingLeft: '10px' }}>
-                    <select name="country" style={{ border: "none", padding: '1rem', width: '90%', fontSize: "16px" }} onChange={(e) => setHeadquarter(e.target.value)}>
-                      <option value="">Click to Select</option>
-                      {countryApiValue?.map((item) => <option key={item.cca2} value={item?.name?.common}>{item?.name?.common}</option>)}
-                    </select>
+                  <div className="project-desktop-custom-select" style={{ marginTop: '8px' }}>
+                    <CustomSelect
+                      value={headquarter}
+                      onChange={(e) => setHeadquarter(e.target.value)}
+                      options={countryApiValue || []}
+                      placeholder="Click to Select"
+                    />
+                  </div>
+                  <div className="project-mobile-native-select">
+                    <div className={styles.inputDivs} style={{ border: '1px solid #e7e7e7', borderRadius: '30px', fontSize: "13px", fontWeight: "500", paddingLeft: '10px' }}>
+                      <select name="country" style={{ border: "none", padding: '1rem', width: '90%', fontSize: "16px" }} onChange={(e) => setHeadquarter(e.target.value)}>
+                        <option value="">Click to Select</option>
+                        {countryApiValue?.map((item) => <option key={item.cca2} value={item?.name?.common}>{item?.name?.common}</option>)}
+                      </select>
+                    </div>
                   </div>
                   <InputDivsWithMT heading="What is your office address? *" placeholderText="Enter address..." setFunc={setBrandAddress} funcValue={brandAddress} />
                   <div style={{ marginTop: "3rem", marginBottom: "0.5rem", fontSize: "1.1rem" }}>Upload white profile picture *</div>
@@ -3049,10 +3352,20 @@ const AccProfile = () => {
           <div className="overall-div" style={{ height: "calc(100% - 10.5rem)" }}>
             <div className="each-action1"><div>{profileData?.country}</div></div>
             <div className="line-container"><div className="linee"></div><div className="new-txt">New</div><div className="linee"></div></div>
-            <div className="each-action1">
-              <select name="country" style={{ border: "none", padding: '1.5rem', width: '90%', fontSize: "16px" }} onChange={(e) => setNewCountry(e.target.value)}>
-                {countryApiValue?.map((item) => <option key={item.cca2} value={item?.name?.common}>{item?.name?.common}</option>)}
-              </select>
+            <div className="project-desktop-custom-select" style={{ margin: '12px 0' }}>
+              <CustomSelect
+                value={newCountry}
+                onChange={(e) => setNewCountry(e.target.value)}
+                options={countryApiValue || []}
+                placeholder="Click to Select"
+              />
+            </div>
+            <div className="project-mobile-native-select">
+              <div className="each-action1">
+                <select name="country" style={{ border: "none", padding: '1.5rem', width: '90%', fontSize: "16px" }} onChange={(e) => setNewCountry(e.target.value)}>
+                  {countryApiValue?.map((item) => <option key={item.cca2} value={item?.name?.common}>{item?.name?.common}</option>)}
+                </select>
+              </div>
             </div>
           </div>
           <div className="stepBtns" style={{ height: "4.5rem" }}><div style={{ opacity: newCountry ? "1" : "0.25", cursor: newCountry ? "pointer" : "not-allowed", background: "#59A2DD" }} onClick={() => { if (newCountry) editData("country", newCountry); }}>Submit Edit</div></div>
@@ -3092,9 +3405,45 @@ const AccProfile = () => {
           <div className="overall-div" style={{ height: "calc(100% - 10.5rem)" }}>
             <div className="each-action1"><div>{profileData?.phone}</div></div>
             <div className="line-container"><div className="linee"></div><div className="new-txt">New</div><div className="linee"></div></div>
-            <div className="each-action1"><input type="number" placeholder="New Phone Number.." value={newPhoneNo} onChange={(e) => setNewPhoneNo(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && newPhoneNo) editData("phone", newPhoneNo); }} /></div>
+            <div className="each-action1">
+              <input
+                type="tel"
+                placeholder={currentPhoneCountry.placeholder || "New Phone Number.."}
+                value={newPhoneNo}
+                maxLength={currentPhoneCountry.maxLength + 8}
+                onChange={(e) => setNewPhoneNo(sanitizePhoneInput(e.target.value, currentPhoneCountry.maxLength))}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && newPhoneNo) {
+                    const phoneVal = validatePhoneDigits(newPhoneNo, currentPhoneCountry, currentPhoneCountry.name, true);
+                    if (!phoneVal.isValid) {
+                      toast.error(phoneVal.message);
+                      return;
+                    }
+                    editData("phone", newPhoneNo);
+                  } else if (!isPhoneKeyAllowed(e, newPhoneNo, currentPhoneCountry.maxLength)) {
+                    e.preventDefault();
+                  }
+                }}
+              />
+            </div>
           </div>
-          <div className="stepBtns" style={{ height: "4.5rem" }}><div style={{ opacity: newPhoneNo ? "1" : "0.25", cursor: newPhoneNo ? "pointer" : "not-allowed", background: "#59A2DD" }} onClick={() => { if (newPhoneNo) editData("phone", newPhoneNo); }}>Submit Edit</div></div>
+          <div className="stepBtns" style={{ height: "4.5rem" }}>
+            <div
+              style={{ opacity: newPhoneNo ? "1" : "0.25", cursor: newPhoneNo ? "pointer" : "not-allowed", background: "#59A2DD" }}
+              onClick={() => {
+                if (newPhoneNo) {
+                  const phoneVal = validatePhoneDigits(newPhoneNo, currentPhoneCountry, currentPhoneCountry.name, true);
+                  if (!phoneVal.isValid) {
+                    toast.error(phoneVal.message);
+                    return;
+                  }
+                  editData("phone", newPhoneNo);
+                }
+              }}
+            >
+              Submit Edit
+            </div>
+          </div>
           {loading && <div className="loading-component" style={{ top: "0", right: "0", width: "100%", height: "calc(100% - 70px)", position: "absolute", display: "flex" }}><LoadingAnimation1 icon={lg1} width={200} /></div>}
         </div>
       )}

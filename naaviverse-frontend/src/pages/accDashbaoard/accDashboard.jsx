@@ -31,6 +31,7 @@ import "react-toastify/dist/ReactToastify.css";
 import Skeleton from "react-loading-skeleton";
 import "react-loading-skeleton/dist/skeleton.css";
 import AccDashsidebar from "../../components/accDashsidebar/accDashsidebar";
+import { PendingApprovalScreen } from "../dashboard/dashboard";
 import logo from "../../assets/images/logo/naavi_final_logo2.png";
 import CreateNewPath from './CreateNewPath';
 import CreateNewService from './CreateNewService';
@@ -38,6 +39,8 @@ import "./CreateNewPath.scss";
 import PartnerHome from "./partnerHome";
 import CRMPage from './partnercrm';
 import PartnerFeedback from './PartnerFeedback';
+import tickMark from "../Registration/tick.svg";
+import tickMarkValid from "../Registration/tickMarkValid.svg";
 import MenuNav from "../../components/MenuNav/index.jsx";
 import {
   GetFollowersPerAccount,
@@ -121,6 +124,90 @@ const AccDashboard = () => {
   const [dashPasswordLoading, setDashPasswordLoading] = useState(false);
   const [dashPasswordError, setDashPasswordError] = useState("");
 
+  // Partner approval status checking
+  const getCachedPartnerApproval = () => {
+    try {
+      const currentPartner = getPartner();
+      if (!currentPartner || !currentPartner.email) return "";
+      const isInternal = currentPartner.creationSource === "admin_created";
+      if (isInternal) return "approved";
+      return currentPartner.approvalStatus || "";
+    } catch {
+      return "";
+    }
+  };
+
+  const [partnerApprovalStatus, setPartnerApprovalStatus] = useState(getCachedPartnerApproval);
+  const [partnerRejectionReason, setPartnerRejectionReason] = useState("");
+
+  useEffect(() => {
+    let isMounted = true;
+    const checkApproval = async () => {
+      try {
+        const currentPartner = getPartner();
+        const email = currentPartner?.email || localStorage.getItem("loginEmail");
+        if (!email) {
+          navigate("/login", { replace: true });
+          return;
+        }
+
+        const isInternal = currentPartner?.creationSource === "admin_created";
+        if (isInternal) {
+          if (isMounted) setPartnerApprovalStatus("approved");
+          return;
+        }
+
+        let liveStatus = currentPartner?.approvalStatus || "pending";
+        let reason = currentPartner?.rejectionReason || "";
+        try {
+          const res = await axios.get(`${BASE_URL}/api/approvals/status?email=${encodeURIComponent(email)}&role=Partner`);
+          if (res.data?.data?.status) {
+            liveStatus = res.data.data.status;
+            reason = res.data.data.reason || res.data.data.rejectionReason || "";
+          }
+        } catch (e) {
+          console.warn("Could not fetch partner approval status:", e?.message);
+        }
+
+        let isProfileComplete = true;
+        if (liveStatus !== "approved" && liveStatus !== "rejected" && liveStatus !== "deactivated") {
+          try {
+            const profileRes = await axios.get(`${BASE_URL}/api/partner/get?email=${encodeURIComponent(email)}`);
+            const raw = profileRes.data?.data || {};
+            isProfileComplete =
+              profileRes.data?.profileIncomplete === false ||
+              Boolean(
+                raw.businessName &&
+                String(raw.businessName).trim() !== "" &&
+                Boolean(raw.firstName || raw.city || raw.street || raw.website || raw.phone || raw.phoneNumber)
+              );
+          } catch (_) {}
+        }
+
+        if (isMounted) {
+          setPartnerApprovalStatus(liveStatus);
+          setPartnerRejectionReason(reason);
+          const updated = {
+            ...currentPartner,
+            approvalStatus: liveStatus,
+            rejectionReason: reason,
+            profileCreated: isProfileComplete,
+          };
+          localStorage.setItem("partner", JSON.stringify(updated));
+
+          if (!isProfileComplete && liveStatus !== "approved" && liveStatus !== "rejected" && liveStatus !== "deactivated") {
+            navigate("/dashboard/accountants/profile", { replace: true });
+          }
+        }
+      } catch (err) {
+        console.error("Partner approval check error:", err);
+      }
+    };
+
+    checkApproval();
+    return () => { isMounted = false; };
+  }, []);
+
   useEffect(() => {
     const currentPartner = getPartner();
     if (
@@ -131,14 +218,30 @@ const AccDashboard = () => {
     }
   }, []);
 
+  const checkDashPasswordRequirements = (pwd) => {
+    const password = pwd || "";
+    const capitalLetter = /[A-Z]/.test(password);
+    const specialCharacter = /[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(password);
+    const tenCharacters = password.length >= 10;
+    const oneNumber = /[0-9]/.test(password);
+    return {
+      capitalLetter,
+      specialCharacter,
+      tenCharacters,
+      oneNumber,
+      isValid: capitalLetter && specialCharacter && tenCharacters && oneNumber,
+    };
+  };
+
   const handleDashForcePasswordSubmit = async (e) => {
     if (e) e.preventDefault();
     if (!dashNewPassword || !dashConfirmPassword) {
       setDashPasswordError("Please enter and confirm your new password.");
       return;
     }
-    if (dashNewPassword.length < 6) {
-      setDashPasswordError("Password must be at least 6 characters long.");
+    const reqs = checkDashPasswordRequirements(dashNewPassword);
+    if (!reqs.isValid) {
+      setDashPasswordError("Password must be at least 10 characters and contain a capital letter, number, and special character.");
       return;
     }
     if (dashNewPassword !== dashConfirmPassword) {
@@ -339,7 +442,7 @@ const AccDashboard = () => {
   const [curriculum, setCurriculum] = useState([]);
   const [stream, setStream] = useState([]);
   const [finance, setFinance] = useState([]);
-  const [personality, setPersonality] = useState("");
+  const [personality, setPersonality] = useState([]);
   const streamList = ["MPC", "BIPC", "CEC", "MEC", "HEC"];
   const curriculumList = ["IB", "IGCSE", "CBSE", "ICSE", "Nordic"];
   const gradeList = ["9", "10", "11", "12"];
@@ -495,14 +598,16 @@ const AccDashboard = () => {
   };
 
   const handlePersonality = (item) => {
-    setPersonality(item);
-    // if (personality.includes(item)) {
-    //   // If the personality is already selected, remove it
-    //   setPersonality(personality.filter((o) => o !== item));
-    // } else {
-    //   // If the personality is not selected, add it
-    //   setPersonality([...personality, item]);
-    // }
+    const current = Array.isArray(personality) ? personality : (personality ? [personality] : []);
+    if (current.includes(item)) {
+      setPersonality(current.filter((o) => o !== item));
+    } else {
+      if (current.length >= 2) {
+        toast.info("You can select up to 2 personalities");
+      } else {
+        setPersonality([...current, item]);
+      }
+    }
   };
 
   // useEffect(() => {
@@ -701,7 +806,7 @@ const AccDashboard = () => {
     setCurriculum([]);
     setStream([]);
     setFinance([]);
-    setPersonality("");
+    setPersonality([]);
     setSearchCurrency("");
     setSelectedServiceCurrency(null)
     setServicePrice(null)
@@ -1440,7 +1545,7 @@ const AccDashboard = () => {
       });
   }, []);
 
-  const pathSubmission = (totalStepsOverride) => {
+  const pathSubmission = (totalStepsOverride, pathStepsOverride) => {
     console.log("[rocket] ---- PATH SUBMISSION TRIGGERED ----");
 
     // [check] FIX: Use partner email from localStorage (same source as MyPaths, Marketplace, MyStepsAcc)
@@ -1448,65 +1553,82 @@ const AccDashboard = () => {
     const finalEmail =
       currentPartner?.email ||
       currentPartner?.user?.email ||
-      localStorage.getItem("loginEmail");
+      localStorage.getItem("loginEmail") ||
+      user?.email;
 
     console.log("[fire] FINAL EMAIL USED:", finalEmail);
 
     if (!finalEmail) {
       console.log("[error] Partner email missing. Cannot create path.");
-      alert("Partner email missing. Please login again.");
+      toast.error("Partner email missing. Please login again.");
       return;
     }
+
+    const currentPathSteps = pathStepsOverride || pathSteps || {};
+    const finalTotalSteps = Number(totalStepsOverride ?? stepCount ?? 5);
+    const totalDays = Number(
+      currentPathSteps.length ||
+      currentPathSteps.duration?.totalDays ||
+      0
+    );
+
+    const personalityStr = Array.isArray(personality)
+      ? personality.join(', ')
+      : (typeof personality === 'string' ? personality : '');
 
     // Build the payload
     const payload = {
       email: finalEmail,
-      nameOfPath: pathSteps.nameOfPath,
-      description: pathSteps.description,
-      total_steps: Number(totalStepsOverride ?? stepCount),
+      nameOfPath: currentPathSteps.nameOfPath,
+      description: currentPathSteps.description || "",
+      total_steps: finalTotalSteps,
       current_coordinates: {
         grade: grade,
         curriculum: curriculum,
         stream: stream,
         grade_avg: gradeAvg,
         financialSituation: finance,
-        personality: personality,
+        personality: personalityStr,
+        city: currentPathSteps.preferredLocation?.city || currentPathSteps.city || "",
+        country: currentPathSteps.preferredLocation?.country || currentPathSteps.country || "",
       },
 
       feature_coordinates: {
-        program: pathSteps.program,
-        destination_degree: pathSteps.destination_degree || "unknown",
-        destination_institution: pathSteps.destination_institution,
-        path_type: pathSteps.path_type || "education",
-        path_cat: pathSteps.path_cat || "K12",
-        city: pathSteps.city,
-        country: pathSteps.country,
+        program: currentPathSteps.program,
+        destination_degree: currentPathSteps.destination_degree || "unknown",
+        destination_institution: currentPathSteps.destination_institution,
+        path_type: currentPathSteps.path_type || "education",
+        path_cat: currentPathSteps.path_cat || "K12",
+        city: currentPathSteps.city || "",
+        country: currentPathSteps.country || "",
       },
 
-      program: pathSteps.program,
+      program: currentPathSteps.program,
       university: [],
-      the_ids: pathSteps.the_ids.map((step) => ({
-        step_id: step.step_id,
-        stepName: step.stepName || "",
-        stepDescription: step.stepDescription || "",
-        backup_pathId: step.backup_pathId || null,
-        backupPathName: step.backupPathName || "",
-        backupPathDescription: step.backupPathDescription || ""
-      })),
-      path_type: pathSteps.path_type || "education",
-      path_cat: pathSteps.path_cat || "K12",
-      personality: personality,
-      destination_degree: pathSteps.destination_degree || "unknown",
-      destination_institution: pathSteps.destination_institution,
-      length: Number(pathSteps.length),
-      city: pathSteps.city,
-      country: pathSteps.country,
+      the_ids: (currentPathSteps.the_ids || currentPathSteps.step_ids || [])
+        .filter((step) => step && (step.step_id || step._id))
+        .map((step) => ({
+          step_id: step.step_id || step._id,
+          stepName: step.stepName || step.name || "",
+          stepDescription: step.stepDescription || step.description || "",
+          backup_pathId: (step.backup_pathId && step.backup_pathId !== "") ? step.backup_pathId : null,
+          backupPathName: step.backupPathName || "",
+          backupPathDescription: step.backupPathDescription || ""
+        })),
+      path_type: currentPathSteps.path_type || "education",
+      path_cat: currentPathSteps.path_cat || "K12",
+      personality: personalityStr,
+      destination_degree: currentPathSteps.destination_degree || "unknown",
+      destination_institution: currentPathSteps.destination_institution,
+      length: totalDays,
+      city: currentPathSteps.city || "",
+      country: currentPathSteps.country || "",
       financialSituation: finance,
       curriculum: curriculum,
       grade: grade,
       stream: stream,
       grade_avg: gradeAvg,
-      performance: gradeAvg[0],
+      performance: Array.isArray(gradeAvg) && gradeAvg.length > 0 ? gradeAvg[0] : "",
     };
 
     // 9️ Log the payload before sending
@@ -1533,6 +1655,7 @@ const AccDashboard = () => {
           resetpop();
 
           // 4️ Set viewPathMode to true to show the path view
+          setaccsideNav("Paths");
           setViewPathMode(true);
 
           // 5️ Navigate to view path
@@ -1541,11 +1664,18 @@ const AccDashboard = () => {
               replace: true,
             });
           }, 0);
+        } else {
+          setCreatingPath(false);
+          alert(response.data?.message || "Failed to create path. Please try again.");
         }
       })
       .catch((err) => {
         console.log("[error] API ERROR:", err.response?.data || err);
         setCreatingPath(false);
+        const errMsg = (err.response?.data?.message && err.response?.data?.message !== "Internal server error")
+          ? err.response.data.message
+          : (err.response?.data?.error || err.message || "Failed to create path. Please try again.");
+        alert(errMsg);
       });
   };
 
@@ -1762,6 +1892,31 @@ const AccDashboard = () => {
     }, 300);
   };
 
+  if (partnerApprovalStatus !== "approved") {
+    const currentPartner = getPartner();
+    const partnerEmail = currentPartner?.email || localStorage.getItem("loginEmail") || "";
+    return (
+      <PendingApprovalScreen
+        email={partnerEmail}
+        role="Partner"
+        status={partnerApprovalStatus || "pending"}
+        reason={partnerRejectionReason}
+        onLogout={() => {
+          import('../../components/LogoutModal/LogoutManager').then(({ triggerLogout }) => {
+            triggerLogout(() => {
+              localStorage.removeItem("partner");
+              localStorage.removeItem("userType");
+              localStorage.removeItem("loginEmail");
+              localStorage.removeItem("authToken");
+              localStorage.removeItem("token");
+              navigate("/login");
+            });
+          });
+        }}
+      />
+    );
+  }
+
   return (
     <div
       className={`dashboard-root dashboard-root--partner ${accsideNav === "Paths" ? "dashboard-root--mypaths" : ""}`}
@@ -1775,27 +1930,29 @@ const AccDashboard = () => {
     >
 
 
-      {/* ── MOBILE TOPBAR ── only visible on ≤768px via CSS ── */}
-      <div className="mobile-topbar">
-        <div className="mobile-topbar-left">
-          <button
-            className="hamburger-btn"
-            onClick={() => setSidebarOpen(prev => !prev)}
-            aria-label="Open menu"
-          >
-            {/* Hamburger icon */}
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-              <line x1="3" y1="6" x2="21" y2="6" />
-              <line x1="3" y1="12" x2="21" y2="12" />
-              <line x1="3" y1="18" x2="21" y2="18" />
-            </svg>
-          </button>
-          <img className="mobile-topbar-logo" src={logo} alt="Naavi" />
+      {/* ── MOBILE TOPBAR ── only visible on ≤768px via CSS when sidebar is closed and no sub-sections are opened ── */}
+      {!sidebarOpen && !viewPathMode && !createStepForPathId && accsideNav !== "CREATE_PATH" && accsideNav !== "CREATE_STEP" && accsideNav !== "CREATE_SERVICE" && (
+        <div className="mobile-topbar">
+          <div className="mobile-topbar-left">
+            <button
+              className="hamburger-btn"
+              onClick={() => setSidebarOpen(prev => !prev)}
+              aria-label="Open menu"
+            >
+              {/* Hamburger icon */}
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                <line x1="3" y1="6" x2="21" y2="6" />
+                <line x1="3" y1="12" x2="21" y2="12" />
+                <line x1="3" y1="18" x2="21" y2="18" />
+              </svg>
+            </button>
+            <img className="mobile-topbar-logo" src={logo} alt="Naavi" />
+          </div>
+          <div className="mobile-topbar-right">
+            {/* Optional: user avatar or notification icon */}
+          </div>
         </div>
-        <div className="mobile-topbar-right">
-          {/* Optional: user avatar or notification icon */}
-        </div>
-      </div>
+      )}
 
 
       <div
@@ -2072,7 +2229,7 @@ const AccDashboard = () => {
     />
   </>
              ) : accsideNav === "Home" ? (
-  <div style={{ flex: 1, minHeight: 0, overflowY: "auto", overflowX: "hidden", width: "100%", maxWidth: "100%" }}>
+  <div style={{ flex: 1, minHeight: 0, overflowY: "auto", overflowX: "hidden", width: "100%", maxWidth: "100%", display: "flex", flexDirection: "column" }}>
      <PartnerHome setispopular={setispopular} />
   </div>
               ) : accsideNav === "Marketplace" ? (
@@ -3465,7 +3622,7 @@ const AccDashboard = () => {
                 <label style={{ display: "block", fontSize: "0.78rem", fontWeight: "600", color: "#475569", marginBottom: "6px", textTransform: "uppercase" }}>New Password</label>
                 <input
                   type="password"
-                  placeholder="Enter new password (min. 6 characters)"
+                  placeholder="Enter new password (min. 10 characters)"
                   value={dashNewPassword}
                   onChange={(e) => {
                     setDashPasswordError("");
@@ -3481,6 +3638,40 @@ const AccDashboard = () => {
                   }}
                   required
                 />
+                {dashNewPassword && (
+                  <div style={{
+                    background: "#e8f1f8",
+                    border: "1px solid rgba(44, 124, 178, 0.2)",
+                    padding: "10px 14px",
+                    borderRadius: "8px",
+                    marginTop: "8px",
+                    fontSize: "12px"
+                  }}>
+                    {(() => {
+                      const reqs = checkDashPasswordRequirements(dashNewPassword);
+                      return (
+                        <>
+                          <div style={{ display: "flex", alignItems: "center", gap: "8px", padding: "3px 0", color: reqs.capitalLetter ? "#1e293b" : "#64748b", fontWeight: reqs.capitalLetter ? "600" : "400" }}>
+                            <img src={reqs.capitalLetter ? tickMarkValid : tickMark} alt="" style={{ width: "15px", height: "15px" }} />
+                            One Capital Letter
+                          </div>
+                          <div style={{ display: "flex", alignItems: "center", gap: "8px", padding: "3px 0", color: reqs.specialCharacter ? "#1e293b" : "#64748b", fontWeight: reqs.specialCharacter ? "600" : "400" }}>
+                            <img src={reqs.specialCharacter ? tickMarkValid : tickMark} alt="" style={{ width: "15px", height: "15px" }} />
+                            One Special Character
+                          </div>
+                          <div style={{ display: "flex", alignItems: "center", gap: "8px", padding: "3px 0", color: reqs.tenCharacters ? "#1e293b" : "#64748b", fontWeight: reqs.tenCharacters ? "600" : "400" }}>
+                            <img src={reqs.tenCharacters ? tickMarkValid : tickMark} alt="" style={{ width: "15px", height: "15px" }} />
+                            Ten Characters
+                          </div>
+                          <div style={{ display: "flex", alignItems: "center", gap: "8px", padding: "3px 0", color: reqs.oneNumber ? "#1e293b" : "#64748b", fontWeight: reqs.oneNumber ? "600" : "400" }}>
+                            <img src={reqs.oneNumber ? tickMarkValid : tickMark} alt="" style={{ width: "15px", height: "15px" }} />
+                            One Number
+                          </div>
+                        </>
+                      );
+                    })()}
+                  </div>
+                )}
               </div>
 
               <div style={{ marginBottom: "24px" }}>

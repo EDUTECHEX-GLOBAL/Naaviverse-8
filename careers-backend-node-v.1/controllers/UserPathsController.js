@@ -4,64 +4,72 @@
 // Only blocks if the exact same path is already active (duplicate guard).
 // ─────────────────────────────────────────────────────────────────────────────
 
-const pathModel     = require('../models/PathModel');
+const pathModel = require('../models/PathModel');
 const userPathModel = require('../models/UserPathsModel');
-const userModel     = require('../models/UsersModel');
-const mongoose      = require('mongoose');
+const userModel = require('../models/UsersModel');
+const mongoose = require('mongoose');
 const { pushUserPathToPythonSjte } = require('../utils/sjteSync');
 
 // ─────────────────────────────────────────────────────────────────────────────
 // ADD / SELECT A PATH
 // ─────────────────────────────────────────────────────────────────────────────
 const addUserPath = async (req, res) => {
+    const cleanEmail = (req.body.email || "").trim();
+    const emailRegex = new RegExp("^" + cleanEmail.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&") + "$", "i");
+    const pathObjId = mongoose.Types.ObjectId.isValid(req.body.pathId) ? new mongoose.Types.ObjectId(req.body.pathId) : req.body.pathId;
 
-    // ── Block exact duplicate only ────────────────────────────────────────
-    const duplicateCheck = await userPathModel.findOne({
-        email:  req.body.email,
-        pathId: req.body.pathId,
-        status: "active",
+    // ── Check if already active ───────────────────────────────────────────
+    let existingUserPath = await userPathModel.findOne({
+        email: emailRegex,
+        pathId: pathObjId,
     });
 
-    if (duplicateCheck) {
+    if (existingUserPath) {
+        existingUserPath.status = "active";
+        existingUserPath.updatedAt = new Date();
+        await existingUserPath.save();
+        await userModel.findOneAndUpdate({ email: emailRegex }, { selectedPath: req.body.pathId });
         return res.json({
-            status:  false,
-            message: "You have already selected this path",
+            status: true,
+            message: "Path selected successfully",
+            data: existingUserPath,
         });
     }
 
     // ── Verify path exists and is active ─────────────────────────────────
     const existingPath = await pathModel.findOne({
-        _id:    req.body.pathId,
+        _id: pathObjId,
         status: "active",
     });
 
     if (!existingPath) {
         return res.json({
-            status:  false,
+            status: false,
             message: "Path not found or not active",
         });
     }
 
     // ── Create a new userPath doc (allows multiple active paths) ──────────
     const path = await userPathModel.create({
-        email:          req.body.email,
-        pathId:         req.body.pathId,
-        status:         "active",
+        email: cleanEmail.toLowerCase(),
+        pathId: pathObjId,
+        status: "active",
         completedSteps: [],
-        currentStep:    "",
+        currentStep: "",
     });
+    await userModel.findOneAndUpdate({ email: emailRegex }, { selectedPath: req.body.pathId });
 
     if (!path) {
         return res.json({
-            status:  false,
+            status: false,
             message: "Error creating user path",
         });
     }
 
     return res.json({
-        status:  true,
+        status: true,
         message: "Path selected successfully",
-        data:    path,
+        data: path,
     });
 };
 
@@ -76,7 +84,10 @@ const getUserPath = async (req, res) => {
     } else {
         filter.status = "active";
     }
-    if (req.query.email) filter.email = req.query.email;
+    if (req.query.email) {
+        const cleanEmail = req.query.email.trim();
+        filter.email = new RegExp("^" + cleanEmail.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&") + "$", "i");
+    }
 
     userPathModel.aggregate([
         { $match: filter },
@@ -125,10 +136,10 @@ const getUserPath = async (req, res) => {
                 return res.json({ status: false, message: "No data found" });
             }
             return res.json({
-                status:  true,
-                total:   userpaths.length,
+                status: true,
+                total: userpaths.length,
                 message: "User Paths data found",
-                data:    userpaths,
+                data: userpaths,
             });
         })
         .catch(err => {
@@ -163,7 +174,7 @@ const getCurrentUserPath = async (req, res) => {
         }
         if (!fetchCurrentStep.currentStep) {
             const fetchPathData = await pathModel.findOne({
-                _id:    fetchCurrentStep.pathId,
+                _id: fetchCurrentStep.pathId,
                 status: "active",
             });
             if (fetchPathData?.the_ids?.length) {
@@ -204,10 +215,10 @@ const getCurrentUserPath = async (req, res) => {
                 return res.json({ status: false, message: "No data found" });
             }
             return res.json({
-                status:  true,
-                total:   userpaths.length,
+                status: true,
+                total: userpaths.length,
                 message: "User Paths data found",
-                data:    userpaths,
+                data: userpaths,
             });
         })
         .catch(err => {
@@ -224,7 +235,7 @@ const completeStep = async (req, res) => {
     try {
         // Find the path doc matching this pathId
         const currentPath = await pathModel.findOne({
-            _id:    req.body.pathId,
+            _id: req.body.pathId,
             status: "active",
         });
 
@@ -240,7 +251,7 @@ const completeStep = async (req, res) => {
             }
         } else {
             return res.json({
-                status:  false,
+                status: false,
                 message: "Step id not found / does not belong to the selected user path",
             });
         }
@@ -277,13 +288,17 @@ const completeStep = async (req, res) => {
     };
 
     // Update the specific path doc for this user
+    const cleanEmail = (req.body.email || "").trim();
+    const emailRegex = new RegExp("^" + cleanEmail.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&") + "$", "i");
+    const pathObjId = mongoose.Types.ObjectId.isValid(req.body.pathId) ? new mongoose.Types.ObjectId(req.body.pathId) : req.body.pathId;
+    const filter = { email: emailRegex, pathId: pathObjId, status: "active" };
     const updated = await userPathModel.findOneAndUpdate(filter, updateData, { new: true });
 
     if (!updated) {
         return res.json({ status: false, message: "User path not found" });
     }
     // Sync step completion into Python Academic SJTE in background
-    pushUserPathToPythonSjte(updated).catch(() => {});
+    pushUserPathToPythonSjte(updated).catch(() => { });
     return res.json({ status: true, message: "Step completed", data: updated });
 };
 
@@ -292,7 +307,7 @@ const completeStep = async (req, res) => {
 // ─────────────────────────────────────────────────────────────────────────────
 const failedStep = async (req, res) => {
     const checkStep = await userPathModel.findOne({
-        email:  req.body.email,
+        email: req.body.email,
         pathId: req.body.pathId,
         status: "active",
     });
@@ -305,9 +320,9 @@ const failedStep = async (req, res) => {
     }
 
     const pathDetail = await pathModel.findOne({
-        _id:              req.body.pathId,
+        _id: req.body.pathId,
         'the_ids.step_id': req.body.step_id,
-        status:           "active",
+        status: "active",
     });
 
     if (!pathDetail) {
@@ -319,9 +334,9 @@ const failedStep = async (req, res) => {
     );
 
     const updateData = {
-        pathId:         selectedStep.backup_pathId,
+        pathId: selectedStep.backup_pathId,
         completedSteps: [],
-        currentStep:    "",
+        currentStep: "",
     };
 
     const updated = await userPathModel.findOneAndUpdate(
@@ -392,13 +407,13 @@ const getUserPathbyPartner = async (req, res) => {
         },
         {
             $project: {
-                _id:                           1,
-                nameOfPath:                    1,
-                "PathDetails._id":             1,
-                "PathDetails.UseDetails._id":  1,
-                "PathDetails.UseDetails.email":    1,
+                _id: 1,
+                nameOfPath: 1,
+                "PathDetails._id": 1,
+                "PathDetails.UseDetails._id": 1,
+                "PathDetails.UseDetails.email": 1,
                 "PathDetails.UseDetails.username": 1,
-                "PathDetails.createdAt":       1,
+                "PathDetails.createdAt": 1,
             },
         },
     ])
@@ -411,19 +426,19 @@ const getUserPathbyPartner = async (req, res) => {
                 for (const pd of up.PathDetails) {
                     if (pd.UseDetails?.[0]) {
                         userdetails.push({
-                            createdAt:  pd.createdAt,
-                            username:   pd.UseDetails[0].username,
-                            email:      pd.UseDetails[0].email,
+                            createdAt: pd.createdAt,
+                            username: pd.UseDetails[0].username,
+                            email: pd.UseDetails[0].email,
                             nameOfPath: up.nameOfPath,
                         });
                     }
                 }
             }
             return res.json({
-                status:  true,
-                total:   userdetails.length,
+                status: true,
+                total: userdetails.length,
                 message: "User Paths data found",
-                data:    userdetails,
+                data: userdetails,
             });
         })
         .catch(err => {
