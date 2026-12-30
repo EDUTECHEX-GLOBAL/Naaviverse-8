@@ -42,6 +42,7 @@ from pathlib import Path
 import os
 import re
 import json
+import logging
 import asyncio
 import datetime
 import time
@@ -157,6 +158,10 @@ GROQ_SYNC_CLIENTS = [Groq(api_key=k) for k in GROQ_KEYS]
 # Expose primary clients for backwards compatibility
 client = GROQ_SYNC_CLIENTS[0]
 async_client = GROQ_ASYNC_CLIENTS[0]
+GROQ_ASYNC_CLIENT_1 = GROQ_ASYNC_CLIENTS[0]
+GROQ_ASYNC_CLIENT_2 = GROQ_ASYNC_CLIENTS[1 % len(GROQ_ASYNC_CLIENTS)]
+
+logger = logging.getLogger(__name__)
 
 # Global round-robin cursor for distributing requests across keys
 _groq_key_cursor = 0
@@ -208,6 +213,8 @@ try:
     db_optimization_service.set_db(db)
     from performance_monitoring_service import performance_monitoring_service
     from groq_key_manager import groq_key_manager
+    from token_telemetry_service import token_telemetry_service
+    from semantic_cache_service import semantic_cache_service
 except Exception as p23_init_err:
     print(f"[Phase 2.3/2.4 Init Notice] {p23_init_err}")
 
@@ -8720,9 +8727,10 @@ def classify_pathway_category(doc: dict) -> str:
     goal = doc.get("target_goal", "") or ""
     if current or goal:
         try:
-            from category_validator import analyze_category_consistency
-            res = analyze_category_consistency(current, goal, "academic")
-            detected = res.get("detected_category")
+            from category_validator import validate_category_consistency
+            res = validate_category_consistency("academic", current, goal)
+            detected_obj = res.get("detected_category")
+            detected = detected_obj.get("key") if isinstance(detected_obj, dict) else detected_obj
             if detected in ["academic", "practical", "jobs", "non_academic"]:
                 return detected
         except Exception:
