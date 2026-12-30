@@ -1796,3 +1796,341 @@ def enforce_centralized_duration_on_roadmap(roadmap: dict, calculated_info: dict
                     m["duration"] = f"Months {start}-{end}"
 
     return roadmap
+
+
+def is_zero_duration_task(dur_str: Any, title_desc: str = "") -> bool:
+    """
+    Identifies whether an activity is an instantaneous, same-period, or administrative action.
+    """
+    s = str(dur_str or "").lower().strip()
+    td = (title_desc or "").lower()
+
+    if "immediate" in s or "instant" in s or s in [
+        "0", "0m", "0 month", "0 months", "0 mo", "0 days", "0 day", "0 weeks", "0 week",
+        "same day", "none", "negligible", "administrative"
+    ]:
+        return True
+    if re.match(r"^0(?:\.0)?\s*(?:month|mo|day|week|m|d|w)s?$", s):
+        return True
+
+    if any(k in td for k in [
+        "portal account", "create account", "download syllabus", "download document",
+        "open website", "click submit", "submit button", "review notification",
+        "save helpline", "bookmark link", "diagnostic link", "portal registration",
+        "application form registration", "submit form", "pay fee", "accept offer"
+    ]) and not any(k in td for k in ["course", "curriculum", "preparation", "internship", "semester", "year"]):
+        return True
+
+    return False
+
+
+def parse_duration_to_months(dur_str: str, title_desc: str = "") -> float:
+    """
+    Converts days, weeks, or months strings to duration in months.
+    """
+    if is_zero_duration_task(dur_str, title_desc):
+        return 0.0
+
+    if not dur_str:
+        return 1.0
+    s = str(dur_str).lower().strip()
+
+    m_mo = re.search(r'([\d\.]+)\s*(?:month|mo)', s)
+    if m_mo:
+        val = float(m_mo.group(1))
+        if val <= 0.0:
+            return 0.0
+        return max(1.0, round(val))
+
+    m_wk = re.search(r'([\d\.]+)\s*(?:week|wk)', s)
+    if m_wk:
+        weeks = float(m_wk.group(1))
+        if weeks <= 0.0:
+            return 0.0
+        elif weeks <= 2:
+            return 0.5
+        elif weeks <= 5:
+            return 1.0
+        elif weeks <= 9:
+            return 2.0
+        else:
+            return max(1.0, round(weeks / 4.0))
+
+    m_day = re.search(r'(\d+)\s*day', s)
+    if m_day:
+        days = int(m_day.group(1))
+        if days <= 1:
+            return 0.0
+        elif days <= 15:
+            return 0.5
+        return max(1.0, round(days / 30.0))
+
+    m_dig = re.search(r'\d+', s)
+    if m_dig:
+        val = float(m_dig.group(0))
+        if val == 0:
+            return 0.0
+        return max(1.0, val)
+
+    return 1.0
+
+
+def schedule_academic_steps_timeline(
+    steps: List[Dict[str, Any]],
+    total_duration_months: int,
+    current_stage: str,
+    target_goal: str,
+    calculation_stages: Optional[List[Dict[str, Any]]] = None
+) -> Tuple[List[Dict[str, Any]], Dict[str, List[Dict[str, Any]]]]:
+    """
+    Dependency-based DAG timeline scheduling algorithm using the Critical Path Method (CPM).
+    """
+    if not steps:
+        return [], {}
+
+    stages_windows = []
+    curr_m = 1
+    if calculation_stages:
+        for st in calculation_stages:
+            st_months = st.get("months", 0)
+            if st_months > 0:
+                end_m = curr_m + st_months - 1
+                stages_windows.append({
+                    "stage_name": st.get("stage", ""),
+                    "stage_type": st.get("stage_type", ""),
+                    "start_month": curr_m,
+                    "end_month": end_m,
+                    "months": st_months
+                })
+                curr_m = end_m + 1
+    if not stages_windows:
+        stages_windows.append({
+            "stage_name": "Academic Progression to Goal",
+            "stage_type": "full_journey",
+            "start_month": 1,
+            "end_month": total_duration_months,
+            "months": total_duration_months
+        })
+
+    num_steps = len(steps)
+    scheduled_steps: List[Dict[str, Any]] = []
+    id_to_step: Dict[int, Dict[str, Any]] = {}
+    num_windows = len(stages_windows)
+
+    for idx, s in enumerate(steps):
+        s_copy = dict(s)
+        s_id = s_copy.get("id", idx + 1)
+        s_copy["id"] = s_id
+
+        p_milestone = s_copy.get("parent_milestone") or s_copy.get("academic_stage") or ""
+        matched_window = None
+        search_blob = f"{p_milestone} {s_copy.get('title', '')} {s_copy.get('description', '')}".lower()
+
+        if len(stages_windows) > 1:
+            for w in stages_windows:
+                w_name = w["stage_name"].lower()
+                if w_name in search_blob:
+                    matched_window = w
+                    break
+
+            if not matched_window:
+                if any(k in search_blob for k in ["grade 9", "9th", "k-9"]):
+                    matched_window = next((w for w in stages_windows if "9" in w["stage_name"]), None)
+                elif any(k in search_blob for k in ["grade 10", "10th", "k-10"]):
+                    matched_window = next((w for w in stages_windows if "10" in w["stage_name"]), None)
+                elif any(k in search_blob for k in ["grade 11", "11th", "k-11"]):
+                    matched_window = next((w for w in stages_windows if "11" in w["stage_name"]), None)
+                elif any(k in search_blob for k in ["grade 12", "12th", "k-12", "admission", "common app", "sat", "toefl", "act", "visa", "enrollment", "matriculation"]):
+                    matched_window = next((w for w in stages_windows if "12" in w["stage_name"] or "admission" in w["stage_name"].lower() or "enrollment" in w["stage_name"].lower()), None)
+
+        if not matched_window:
+            win_idx = min(int(idx * num_windows / max(1, num_steps)), num_windows - 1)
+            matched_window = stages_windows[win_idx]
+
+        s_copy["_window"] = matched_window
+        s_copy["parent_milestone"] = p_milestone or matched_window["stage_name"]
+
+        title_desc = f"{s_copy.get('title', '')} {s_copy.get('description', '')}".lower()
+        can_par = s_copy.get("can_parallel")
+        if can_par is None:
+            if any(k in title_desc for k in [
+                "research", "shortlist", "explore", "english", "ielts", "toefl", "pte",
+                "sat", "act", "standardized", "recommendation", "extracurricular",
+                "portfolio", "profile building", "drafting essay", "reviewing requirements"
+            ]) and not any(k in title_desc for k in ["final submission", "submit application", "visa interview", "enrollment", "matriculation"]):
+                can_par = True
+            else:
+                can_par = False
+        s_copy["can_parallel"] = bool(can_par)
+
+        raw_dur = s_copy.get("duration") or s_copy.get("duration_months") or "1 Month"
+        base_dur_m = parse_duration_to_months(str(raw_dur), title_desc)
+        s_copy["_base_duration_months"] = base_dur_m
+        if base_dur_m == 0.0 or is_zero_duration_task(raw_dur, title_desc):
+            s_copy["is_zero_duration"] = True
+            s_copy["duration_type"] = "immediate"
+        else:
+            s_copy["is_zero_duration"] = False
+            s_copy["duration_type"] = "standard"
+
+        id_to_step[s_id] = s_copy
+        scheduled_steps.append(s_copy)
+
+    for win in stages_windows:
+        stage_steps = [s for s in scheduled_steps if s["_window"] == win]
+        stage_len = len(stage_steps)
+        win_start = win["start_month"]
+        win_end = win["end_month"]
+
+        for pos, s in enumerate(stage_steps):
+            s_id = s["id"]
+            prereqs = s.get("prerequisites", [])
+            if isinstance(prereqs, int):
+                prereqs = [prereqs]
+            elif not isinstance(prereqs, list):
+                prereqs = []
+
+            valid_prereqs = [p for p in prereqs if p in id_to_step and p != s_id]
+            s["prerequisites"] = valid_prereqs
+
+            win_months = win.get("months") or (win_end - win_start + 1)
+            proportional_m = win_start + int(pos * win_months / max(1, stage_len))
+
+            if valid_prereqs:
+                max_prereq_end = win_start
+                for p_id in valid_prereqs:
+                    p_step = id_to_step[p_id]
+                    p_eff_end = p_step.get("end_month", win_start)
+                    if s.get("can_parallel") and p_step.get("can_parallel"):
+                        p_start = p_step.get("start_month", win_start)
+                        max_prereq_end = max(max_prereq_end, p_start)
+                    else:
+                        max_prereq_end = max(max_prereq_end, p_eff_end)
+                earliest_start = max(max_prereq_end, proportional_m)
+            else:
+                earliest_start = proportional_m
+
+            if pos > 0:
+                prev_start = stage_steps[pos - 1].get("start_month", win_start)
+                earliest_start = max(earliest_start, prev_start)
+
+            start_m = min(earliest_start, win_end)
+            if start_m < 1:
+                start_m = 1
+
+            if s.get("is_zero_duration") or s.get("_base_duration_months") == 0.0:
+                s["is_zero_duration"] = True
+                s["duration_type"] = "immediate"
+                s["start_month"] = start_m
+                s["end_month"] = start_m
+                s["timeline_month"] = start_m
+                s["duration_months"] = 0
+                s["duration"] = "Immediate Action"
+            else:
+                is_milestone = (s.get("hierarchy_level") == "milestone" or not s.get("parent_id"))
+                dur_m = 2 if (is_milestone and win_end > start_m and pos % 4 == 0) else 1
+                end_m = min(start_m + dur_m - 1, win_end)
+                if end_m < start_m:
+                    end_m = start_m
+
+                dur_m = end_m - start_m + 1
+                s["start_month"] = start_m
+                s["end_month"] = end_m
+                s["timeline_month"] = start_m
+                s["duration_months"] = dur_m
+
+                if start_m == end_m:
+                    s["duration"] = f"Month {start_m}"
+                else:
+                    s["duration"] = f"Month {start_m}-{end_m}"
+
+    if scheduled_steps:
+        last_step = scheduled_steps[-1]
+        last_step["is_goal_milestone"] = True
+        if not last_step.get("is_zero_duration"):
+            if last_step["end_month"] < total_duration_months:
+                last_step["end_month"] = total_duration_months
+                last_step["duration_months"] = last_step["end_month"] - last_step["start_month"] + 1
+                if last_step["start_month"] == last_step["end_month"]:
+                    last_step["duration"] = f"Month {last_step['start_month']}"
+                else:
+                    last_step["duration"] = f"Month {last_step['start_month']}-{last_step['end_month']}"
+
+    for s in scheduled_steps:
+        s.pop("_window", None)
+        s.pop("_base_duration_months", None)
+        if not s.get("completion_criteria"):
+            s["completion_criteria"] = f"Verified completion of {s.get('title', 'milestone')} objectives."
+
+    month_by_month: Dict[str, List[Dict[str, Any]]] = {}
+    for m in range(1, total_duration_months + 1):
+        month_str = str(m)
+        month_by_month[month_str] = []
+        for s in scheduled_steps:
+            if s["start_month"] <= m <= s["end_month"]:
+                month_by_month[month_str].append({
+                    "step_id": s["id"],
+                    "title": s["title"],
+                    "parent_milestone": s.get("parent_milestone", ""),
+                    "duration": s["duration"],
+                    "duration_type": s.get("duration_type", "standard"),
+                    "is_zero_duration": s.get("is_zero_duration", False),
+                    "can_parallel": s["can_parallel"],
+                    "start_month": s["start_month"],
+                    "end_month": s["end_month"],
+                    "hierarchy_level": s.get("hierarchy_level", "micro_task"),
+                    "completion_criteria": s.get("completion_criteria", "")
+                })
+
+    return scheduled_steps, month_by_month
+
+
+def validate_academic_step_timeline(
+    steps: List[Dict[str, Any]],
+    total_duration_months: int
+) -> Tuple[bool, List[str]]:
+    """
+    Validates step start_month/end_month bounds, zero-duration invariants, and prerequisites.
+    """
+    issues = []
+    id_map = {s["id"]: s for s in steps}
+
+    if not steps:
+        return False, ["No steps provided to validate."]
+
+    for s in steps:
+        s_id = s.get("id")
+        start = s.get("start_month")
+        end = s.get("end_month")
+
+        if start is None or end is None:
+            issues.append(f"Step {s_id} is missing start_month or end_month.")
+            continue
+
+        if start < 1:
+            issues.append(f"Step {s_id} start_month ({start}) is < 1 (Month 0 is forbidden).")
+        if end > total_duration_months:
+            issues.append(f"Step {s_id} end_month ({end}) exceeds total duration ({total_duration_months}m).")
+
+        if s.get("is_zero_duration"):
+            if start != end:
+                issues.append(f"Zero-duration step {s_id} has start_month ({start}) != end_month ({end}).")
+            if s.get("duration_months", 0) != 0:
+                issues.append(f"Zero-duration step {s_id} duration_months should be 0.")
+        else:
+            if start > end:
+                issues.append(f"Step {s_id} start_month ({start}) > end_month ({end}).")
+
+        for p_id in s.get("prerequisites", []):
+            if p_id in id_map:
+                p = id_map[p_id]
+                p_end = p.get("end_month", 0)
+                if not (s.get("can_parallel") or p.get("can_parallel")):
+                    if start < p_end and not p.get("is_zero_duration"):
+                        issues.append(
+                            f"Step {s_id} ('{s.get('title')}', starts M{start}) starts before prerequisite "
+                            f"Step {p_id} ('{p.get('title')}', finishes M{p_end}) is completed."
+                        )
+
+    is_valid = len(issues) == 0
+    return is_valid, issues

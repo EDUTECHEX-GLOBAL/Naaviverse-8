@@ -47,7 +47,6 @@ const ContactList = lazy(() => import("./AdminDashboard/components/ContactList")
 const SubscriptionList = lazy(() => import("./AdminDashboard/components/SubscriptionList"));
 const VisitorsList = lazy(() => import("./AdminDashboard/components/VisitorsList"));
 const MarketplaceAssistance = lazy(() => import("./AdminDashboard/components/MarketplaceAssistance"));
-const ObserverQualityDashboard = lazy(() => import("./AdminDashboard/components/ObserverQualityDashboard"));
 
 /* Template Router */
 const AppRouter = lazy(() => import("./router/AppRouter"));
@@ -203,7 +202,6 @@ function App() {
               <Route path="admin-subscribe" element={<SubscriptionList />} />
               <Route path="admin-visitors" element={<VisitorsList />} />
               <Route path="admin-marketplace-assistance" element={<MarketplaceAssistance />} />
-              <Route path="admin-observer-quality" element={<ObserverQualityDashboard />} />
             </Route>
 
             {/* ================= PURCHASE ================= */}
