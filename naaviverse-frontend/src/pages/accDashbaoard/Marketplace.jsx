@@ -4,6 +4,7 @@ import Skeleton from "react-loading-skeleton";
 import closepop from "../../static/images/dashboard/closepop.svg";
 import axios from "axios";
 import PartnerMarketplacePortal from "../../components/PartnerMarketplacePortal/PartnerMarketplacePortal";
+import { SvgClose } from "../../utils/SvgIcons";
 
 const BASE_URL = process.env.REACT_APP_API_BASE_URL;
 

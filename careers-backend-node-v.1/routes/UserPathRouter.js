@@ -17,6 +17,7 @@ const Purchase = require("../models/PurchaseModel");    // ← For CRM clients
 const { getUserActivity } = require("../controllers/UserActivityController");
 const { getUserPath, completeStep, failedStep } = require("../controllers/UserPathsController");
 const { pushUserPathToPythonSjte } = require("../utils/sjteSync");
+const { requireApprovedUser, requireApprovedPartner } = require("../middlewares/authJwt");
 
 // ─────────────────────────────────────────────────────────────────────────────
 // SELECT A PATH FOR THE USER

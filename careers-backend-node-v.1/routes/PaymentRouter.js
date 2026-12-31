@@ -7,6 +7,7 @@ const Payment = require("../models/PaymentModel");
 const Subscription = require("../models/SubscriptionModel");
 const VaultTransaction = require("../models/VaultTransactionModel");          // [OK] ADDED
 const { sendInvoiceEmail } = require("../utils/sendInvoiceEmail");
+const { requireApprovedUser } = require("../middlewares/authJwt");
 const {
   buildPaymentPurchaseEventId,
   enqueueAndMaybeProcess,

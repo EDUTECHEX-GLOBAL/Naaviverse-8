@@ -13,6 +13,7 @@ const {
   buildSjteFlightMetrics,
   syncAllActiveUserPathsToSjte,
 } = require("../utils/sjteSync");
+const { requireApprovedPartner, requireApprovedUser } = require("../middlewares/authJwt");
 
 const router = express.Router();
 

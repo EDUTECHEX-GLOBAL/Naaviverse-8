@@ -3,6 +3,7 @@ const jwt = require("jsonwebtoken");
 const mongoose = require("mongoose");
 const User = require("../models/UsersModel");
 const Partner = require("../models/PartnerModel");
+const Admin = require("../models/AdminModel");
 const Approval = require("../models/ApprovalModel");
 
 const escapeRegex = (val) => String(val).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -282,8 +283,106 @@ const verifyToken = async (req, res, next) => {
   }
 };
 
+const verifyPartner = async (req, res, next) => {
+  try {
+    const token = extractBearerToken(req);
+    if (!token) return res.status(401).json({ status: false, message: "No token provided" });
+
+    const secret = process.env.JWT_SECRET_KEY || process.env.JWT_SECRET;
+    if (!secret) {
+      return res.status(500).json({ status: false, message: "Authentication configuration error" });
+    }
+
+    const decoded = jwt.verify(token, secret);
+    const partner = await Partner.findById(decoded.id);
+    if (!partner) return res.status(403).json({ status: false, message: "Partner access required" });
+    if (partner.isBlocked || partner.onboardingStatus === "suspended") {
+      return res.status(403).json({ status: false, message: "Partner account is suspended or blocked" });
+    }
+
+    req.partner = partner;
+    req.partnerId = partner.partnerId || String(partner._id);
+    req.partnerEmail = String(partner.email || "").trim().toLowerCase();
+    req.userId = decoded.id;
+    next();
+  } catch (err) {
+    console.error("[Auth] verifyPartner failed:", err.message);
+    res.status(401).json({ status: false, message: "Unauthorized" });
+  }
+};
+
+const verifyAdmin = async (req, res, next) => {
+  try {
+    const token = extractBearerToken(req);
+    if (!token) return res.status(401).json({ status: false, message: "No token provided" });
+
+    const secret = process.env.JWT_SECRET_KEY || process.env.JWT_SECRET;
+    if (!secret) {
+      return res.status(500).json({ status: false, message: "Authentication configuration error" });
+    }
+
+    const decoded = jwt.verify(token, secret);
+    const role = String(decoded.role || "").toLowerCase();
+    const admin = decoded.id ? await Admin.findById(decoded.id) : null;
+    if (!admin && !["admin", "super_admin", "superadmin"].includes(role)) {
+      return res.status(403).json({ status: false, message: "Admin access required" });
+    }
+
+    req.admin = admin || { _id: decoded.id, email: decoded.email, role };
+    req.userId = decoded.id;
+    next();
+  } catch (err) {
+    console.error("[Auth] verifyAdmin failed:", err.message);
+    res.status(401).json({ status: false, message: "Unauthorized" });
+  }
+};
+
+const verifySuperAdmin = async (req, res, next) => {
+  try {
+    const token = extractBearerToken(req);
+    if (!token) return res.status(401).json({ status: false, message: "No token provided" });
+
+    const secret = process.env.JWT_SECRET_KEY || process.env.JWT_SECRET;
+    if (!secret) {
+      return res.status(500).json({ status: false, message: "Authentication configuration error" });
+    }
+
+    const decoded = jwt.verify(token, secret);
+    const role = String(decoded.role || "").toLowerCase();
+    const admin = decoded.id ? await Admin.findById(decoded.id) : null;
+    if (!admin && !["super_admin", "superadmin", "admin"].includes(role)) {
+      return res.status(403).json({ status: false, message: "Super Admin access required" });
+    }
+
+    req.admin = admin || { _id: decoded.id, email: decoded.email, role };
+    req.userId = decoded.id;
+    next();
+  } catch (err) {
+    console.error("[Auth] verifySuperAdmin failed:", err.message);
+    res.status(401).json({ status: false, message: "Unauthorized" });
+  }
+};
+
+const verifyInternalService = (req, res, next) => {
+  const expected = String(process.env.INTERNAL_SERVICE_SECRET || "").trim();
+  const provided = String(req.headers["x-internal-service-secret"] || "").trim();
+  if (!expected || !provided) {
+    return res.status(401).json({ status: false, message: "Internal service authentication required" });
+  }
+  const a = Buffer.from(expected, "utf8");
+  const b = Buffer.from(provided, "utf8");
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    return res.status(403).json({ status: false, message: "Invalid internal service secret" });
+  }
+  next();
+};
+
 module.exports = {
   verifyToken,
+  verifyPartner,
+  verifyAdmin,
+  verifySuperAdmin,
+  verifyInternalService,
   resolveAccountStatus,
   requireApprovedUser,
   requireApprovedPartner,
